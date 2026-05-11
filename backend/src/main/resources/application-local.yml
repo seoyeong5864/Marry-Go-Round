@@ -1,4 +1,10 @@
+openvidu:
+  url: ${OPENVIDU_URL:http://localhost:4443}
+  secret: ${OPENVIDU_SECRET}
+
 spring:
+  config:
+    import: optional:classpath:application-local-secret.yml
   jpa:
     hibernate:
       ddl-auto: update
@@ -10,8 +16,8 @@ spring:
     init:
       mode: never
 
-openvidu:
-  url: http://localhost:4443
+server:
+  address: 0.0.0.0
 
 logging:
   level:
