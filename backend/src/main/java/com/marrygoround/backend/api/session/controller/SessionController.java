@@ -66,7 +66,7 @@ public class SessionController {
     @PostMapping("/test")
     public ResponseEntity<CommonResponse<UUID>> createTestSession(
             @Parameter(description = "세션 슬롯 (FIVE_PM / SEVEN_PM)", example = "FIVE_PM")
-            @RequestParam SessionSlot slot,
+            @RequestParam(defaultValue = "FIVE_PM") SessionSlot slot,
             @Parameter(description = "날짜 (기본: 오늘, 형식: yyyy-MM-dd)", example = "2026-05-11")
             @RequestParam(required = false) LocalDate date
     ) {
