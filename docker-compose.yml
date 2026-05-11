@@ -4,6 +4,7 @@ services:
     container_name: marry-go-round-nginx
     restart: unless-stopped
     depends_on:
+      - frontend
       - spring-api
     ports:
       - "80:80"
@@ -47,6 +48,16 @@ services:
         condition: service_healthy
       openvidu:
         condition: service_started
+    networks:
+      - app-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: marry-go-round-frontend:local
+    container_name: marry-go-round-frontend
+    restart: unless-stopped
     networks:
       - app-net
 
