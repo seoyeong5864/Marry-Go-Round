@@ -60,6 +60,16 @@
       border: 2px solid #28a745;
       box-sizing: border-box;
     }
+    .btn-timer { background: #6610f2; color: white; }
+    .btn-timer-stop { background: #6c757d; color: white; }
+    .timer-result { margin-top: 12px; background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 14px; }
+    .timer-row { display: flex; gap: 12px; margin: 4px 0; font-size: 14px; }
+    .timer-label { color: #888; width: 120px; flex-shrink: 0; }
+    .timer-value { font-weight: bold; }
+    .timer-countdown { margin-top: 14px; text-align: center; }
+    #t-countdown-label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; }
+    #t-countdown { display: block; font-size: 48px; font-weight: bold; letter-spacing: 2px; color: #6610f2; font-variant-numeric: tabular-nums; }
+    #t-countdown.ended { color: #dc3545; }
   </style>
 </head>
 <body>
@@ -99,6 +109,32 @@
   <div class="help-text">
     브라우저 주소창의 카메라 권한 스위치는 같은 <code>localhost:8080</code> 전체에 적용됩니다.
     참가자별 카메라 테스트는 이 페이지의 <strong>카메라 켜기/끄기</strong> 버튼을 사용하세요.
+  </div>
+</div>
+
+<div class="section">
+  <h3>3. 세션 타이머 조회</h3>
+  <label>Session ID (UUID)</label>
+  <div style="display:flex;gap:8px;align-items:center">
+    <input id="timer-sessionId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" style="width:340px" />
+    <button class="btn-init" onclick="createTestSession()" title="테스트 세션을 DB에 생성하고 UUID를 자동 입력합니다">테스트 세션 생성</button>
+  </div>
+  <label>라운드 번호 <span style="font-weight:normal;color:#888">(PROGRESS 상태일 때 잔여 시간 계산에 사용)</span></label>
+  <input id="timer-roundNumber" value="1" type="number" min="1" style="width:80px" />
+  <br>
+  <button class="btn-timer" onclick="fetchTimer()">타이머 조회</button>
+  <button class="btn-timer-stop" id="btn-timer-stop" onclick="stopTimerCountdown()" disabled>카운트다운 중지</button>
+  <div id="timer-api-status"></div>
+  <div id="timer-result" class="timer-result" style="display:none">
+    <div class="timer-row"><span class="timer-label">상태</span><span id="t-status" class="timer-value"></span></div>
+    <div class="timer-row"><span class="timer-label">세션 시작 시각</span><span id="t-scheduled" class="timer-value"></span></div>
+    <div class="timer-row"><span class="timer-label">서버 현재 시각</span><span id="t-server" class="timer-value"></span></div>
+    <div class="timer-row"><span class="timer-label">라운드 시간</span><span id="t-duration" class="timer-value"></span></div>
+    <div class="timer-row"><span class="timer-label">총 라운드</span><span id="t-total" class="timer-value"></span></div>
+    <div class="timer-countdown">
+      <span id="t-countdown-label"></span>
+      <span id="t-countdown"></span>
+    </div>
   </div>
 </div>
 
@@ -537,6 +573,130 @@
       statusEl.textContent = '❌ 카메라 상태 변경 실패: ' + e.message;
       setToggleVideoButton(false, isLocalVideoEnabled);
       console.error(e);
+    }
+  }
+
+  async function createTestSession() {
+    const statusEl = document.getElementById('timer-api-status');
+    statusEl.style.color = '#555';
+    statusEl.textContent = '테스트 세션 생성 중...';
+
+    try {
+      const res = await fetch('/api/sessions/test?minutesFromNow=10', { method: 'POST' });
+      const json = await res.json();
+
+      if (!res.ok) {
+        statusEl.style.color = 'red';
+        statusEl.textContent = '❌ 생성 실패: ' + JSON.stringify(json);
+        return;
+      }
+
+      const uuid = json.data;
+      document.getElementById('timer-sessionId').value = uuid;
+      statusEl.style.color = 'green';
+      statusEl.textContent = '✅ 세션 생성 완료 — 10분 후 시작 (READY)';
+    } catch (e) {
+      statusEl.style.color = 'red';
+      statusEl.textContent = '❌ 오류: ' + e.message;
+    }
+  }
+
+  let timerIntervalId = null;
+
+  function formatCountdown(totalSeconds) {
+    if (totalSeconds < 0) totalSeconds = 0;
+    const m = Math.floor(totalSeconds / 60);
+    const s = totalSeconds % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function stopTimerCountdown() {
+    if (timerIntervalId) {
+      clearInterval(timerIntervalId);
+      timerIntervalId = null;
+    }
+    document.getElementById('btn-timer-stop').disabled = true;
+  }
+
+  async function fetchTimer() {
+    const sessionId = document.getElementById('timer-sessionId').value.trim();
+    const roundNumber = parseInt(document.getElementById('timer-roundNumber').value, 10);
+    const statusEl = document.getElementById('timer-api-status');
+    const resultEl = document.getElementById('timer-result');
+
+    if (!sessionId) {
+      statusEl.style.color = 'red';
+      statusEl.textContent = '❌ Session ID를 입력하세요.';
+      return;
+    }
+
+    stopTimerCountdown();
+    statusEl.style.color = '#555';
+    statusEl.textContent = '조회 중...';
+    resultEl.style.display = 'none';
+
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/timer`);
+      const json = await res.json();
+
+      if (!res.ok) {
+        statusEl.style.color = 'red';
+        statusEl.textContent = '❌ 실패: ' + JSON.stringify(json);
+        return;
+      }
+
+      statusEl.textContent = '';
+      const d = json.data;
+      const clientFetchTime = Date.now();
+      const serverTime = new Date(d.serverTime);
+      const scheduledAt = new Date(d.scheduledAt);
+      // 서버-클라이언트 시계 오차 (ms)
+      const serverOffset = serverTime.getTime() - clientFetchTime;
+
+      document.getElementById('t-status').textContent = d.status;
+      document.getElementById('t-scheduled').textContent = d.scheduledAt;
+      document.getElementById('t-server').textContent = d.serverTime;
+      document.getElementById('t-duration').textContent = d.roundDurationMin + '분';
+      document.getElementById('t-total').textContent = d.totalRounds + '라운드';
+      resultEl.style.display = 'block';
+
+      const countdownEl = document.getElementById('t-countdown');
+      const labelEl = document.getElementById('t-countdown-label');
+
+      function tick() {
+        const nowMs = Date.now() + serverOffset;
+
+        if (d.status === 'READY') {
+          const remaining = Math.floor((scheduledAt.getTime() - nowMs) / 1000);
+          labelEl.textContent = '세션 시작까지';
+          countdownEl.classList.toggle('ended', remaining <= 0);
+          countdownEl.textContent = remaining > 0 ? formatCountdown(remaining) : '곧 시작';
+
+        } else if (d.status === 'PROGRESS') {
+          const roundStartMs = scheduledAt.getTime() + (roundNumber - 1) * d.roundDurationMin * 60 * 1000;
+          const roundEndMs = roundStartMs + d.roundDurationMin * 60 * 1000;
+          const remaining = Math.floor((roundEndMs - nowMs) / 1000);
+          labelEl.textContent = `라운드 ${roundNumber} 종료까지`;
+          countdownEl.classList.toggle('ended', remaining <= 0);
+          countdownEl.textContent = remaining > 0 ? formatCountdown(remaining) : '라운드 종료';
+
+        } else {
+          labelEl.textContent = '';
+          countdownEl.classList.add('ended');
+          countdownEl.textContent = '세션 종료';
+          stopTimerCountdown();
+        }
+      }
+
+      tick();
+      if (d.status !== 'END') {
+        timerIntervalId = setInterval(tick, 1000);
+        document.getElementById('btn-timer-stop').disabled = false;
+      }
+
+    } catch (e) {
+      statusEl.style.color = 'red';
+      statusEl.textContent = '❌ 오류: ' + e.message;
     }
   }
 
