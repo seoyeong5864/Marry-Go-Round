@@ -2,6 +2,7 @@ import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { LoginModal } from './LoginModal';
 import { NotificationPanel } from './NotificationPanel';
+import { getUnreadNotificationCount } from '../../api/notification';
 
 interface HeaderProps {
   isLoggedIn: boolean;
@@ -30,6 +31,7 @@ export function Header({
 }: HeaderProps) {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(notificationCount);
   const notificationRef = useRef<HTMLDivElement>(null);
 
   const handleLoginClick = () => {
@@ -64,6 +66,23 @@ export function Header({
     if (route === 'profile') onProfileClick?.();
     if (route === 'home') onHomeClick?.();
   };
+
+  useEffect(() => {
+    setUnreadNotificationCount(notificationCount);
+  }, [notificationCount]);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setUnreadNotificationCount(0);
+      return;
+    }
+
+    getUnreadNotificationCount()
+      .then(setUnreadNotificationCount)
+      .catch((error) => {
+        console.error('Failed to load unread notification count', error);
+      });
+  }, [isLoggedIn]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -123,9 +142,9 @@ export function Header({
                 aria-label="알림 보기"
               >
                 <Bell className="w-5 h-5" />
-                {notificationCount > 0 && (
+                {unreadNotificationCount > 0 && (
                   <span className="absolute -top-1 -right-1 bg-primary-600 text-white rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center text-[10px] font-bold shadow-sm">
-                    {notificationCount}
+                    {unreadNotificationCount}
                   </span>
                 )}
               </button>
@@ -134,6 +153,7 @@ export function Header({
                 <NotificationPanel
                   onClose={() => setShowNotifications(false)}
                   onNavigate={handleNotificationNavigate}
+                  onUnreadCountChange={setUnreadNotificationCount}
                 />
               )}
             </div>

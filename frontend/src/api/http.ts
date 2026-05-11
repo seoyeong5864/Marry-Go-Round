@@ -1,0 +1,47 @@
+export interface ApiResponse<T> {
+  statusCode?: number;
+  message?: string;
+  data?: T;
+}
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+const API_BASE_URL = ((import.meta as any).env?.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+
+const getAccessToken = () => localStorage.getItem('accessToken');
+
+export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getAccessToken();
+  const headers = new Headers(options.headers);
+
+  if (!headers.has('Content-Type') && options.body && !(options.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    credentials: 'include',
+    ...options,
+    headers,
+  });
+
+  const contentType = response.headers.get('content-type') ?? '';
+  const payload = contentType.includes('application/json') ? await response.json() : null;
+
+  if (!response.ok) {
+    throw new ApiError(payload?.message ?? 'API 요청에 실패했습니다.', response.status);
+  }
+
+  return (payload && 'data' in payload ? (payload as ApiResponse<T>).data : payload) as T;
+}

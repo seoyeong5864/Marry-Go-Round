@@ -1,8 +1,58 @@
+import { useEffect, useState } from 'react';
+import { FeaturedSession, getFeaturedSession, registerFeaturedSession } from '../../api/session';
+
 interface HomePageProps {
   onJoin: () => void;
 }
 
 export function HomePage({ onJoin }: HomePageProps) {
+  const [session, setSession] = useState<FeaturedSession | null>(null);
+  const [isLoadingSession, setIsLoadingSession] = useState(true);
+  const [isJoiningSession, setIsJoiningSession] = useState(false);
+
+  useEffect(() => {
+    const loadSession = async () => {
+      try {
+        setIsLoadingSession(true);
+        const data = await getFeaturedSession();
+        setSession(data);
+      } catch (error) {
+        console.error('Failed to load featured session', error);
+      } finally {
+        setIsLoadingSession(false);
+      }
+    };
+
+    loadSession();
+  }, []);
+
+  const handleJoin = async () => {
+    if (!session) {
+      onJoin();
+      return;
+    }
+
+    if (session.isRegistered) {
+      onJoin();
+      return;
+    }
+
+    try {
+      setIsJoiningSession(true);
+      const updatedSession = await registerFeaturedSession(session.id);
+      setSession(updatedSession);
+      onJoin();
+    } catch (error) {
+      console.error('Failed to join session', error);
+      alert('세션 참여 신청에 실패했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setIsJoiningSession(false);
+    }
+  };
+
+  const sessionDescription = session?.description ?? '';
+  const [firstDescriptionLine, ...restDescriptionLines] = sessionDescription.split(/(?<=요\.)\s+/);
+
   return (
     <>
       <main className="flex-grow flex flex-col items-center w-full max-w-container-max mx-auto px-6 py-8 md:py-12 gap-12">
@@ -10,23 +60,29 @@ export function HomePage({ onJoin }: HomePageProps) {
           <div className="flex flex-col gap-4 max-w-2xl z-10">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-100 text-primary-900 w-max font-label-md text-label-md">
               <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
-              오늘 밤 8시 시작
+              {isLoadingSession ? '세션 정보를 확인 중입니다' : session?.startsAt}
             </div>
-            <h1 className="font-display-lg text-display-lg text-on-surface whitespace-nowrap">새로운 인연을 만나보세요.</h1>
+            <h1 className="font-display-lg text-display-lg text-on-surface whitespace-nowrap">
+              {session?.title ?? '새로운 인연을 만나보세요.'}
+            </h1>
             <p className="font-body-lg text-body-lg text-on-surface-variant mt-4">
-              끝없는 스와이프 대신, 정해진 시간에 시작되는 온라인 소개팅에 참여해보세요.<br />
-              몇 가지 질문을 바탕으로 어울리는 상대와 짧지만 의미 있는 대화를 나눌 수 있습니다.
+              {firstDescriptionLine || '끝없는 스와이프 대신, 정해진 시간에 시작되는 온라인 소개팅에 참여해보세요.'}
+              <br />
+              {restDescriptionLines.join(' ') || '몇 가지 질문을 바탕으로 어울리는 상대와 짧지만 의미 있는 대화를 나눌 수 있습니다.'}
             </p>
           </div>
           <div className="flex flex-col items-start md:items-end gap-3 shrink-0 z-10">
             <button
-              onClick={onJoin}
-              className="bg-primary-600 text-white px-8 py-4 rounded-xl font-label-md text-label-md shadow-[0_4px_14px_rgba(219,39,119,0.3)] hover:bg-primary-700 transition-all active:scale-95 flex items-center gap-2 whitespace-nowrap"
+              onClick={handleJoin}
+              disabled={isLoadingSession || isJoiningSession}
+              className="bg-primary-600 text-white px-8 py-4 rounded-xl font-label-md text-label-md shadow-[0_4px_14px_rgba(219,39,119,0.3)] hover:bg-primary-700 transition-all active:scale-95 flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              온라인 소개팅 참여하기
+              {isJoiningSession ? '참여 신청 중...' : session?.isRegistered ? '대기방 입장하기' : '온라인 소개팅 참여하기'}
               <span className="material-symbols-outlined">arrow_forward</span>
             </button>
-            <span className="font-body-md text-body-md text-zinc-500">참여 인원이 제한되어 있어요</span>
+            <span className="font-body-md text-body-md text-zinc-500">
+              {session?.seatsNotice ?? '참여 인원이 제한되어 있어요'}
+            </span>
           </div>
         </section>
 
@@ -37,11 +93,9 @@ export function HomePage({ onJoin }: HomePageProps) {
           </div>
           <div className="flex flex-col gap-10">
             <div className="flex flex-col gap-4 font-body-lg text-on-surface-variant items-center">
-              <p>1. 세션 시작 10분 전부터 입장할 수 있습니다.</p>
-              <p>2. 시작 시간이 지나면 입장이 제한될 수 있습니다.</p>
-              <p>3. 입장 전에 카메라와 마이크 상태를 한 번 더 확인해주세요.</p>
-              <p>4. 한 사람과 약 5분 동안 대화를 나눕니다.</p>
-              <p>5. 대화 후 기억하고 싶은 점을 간단히 메모해보세요.</p>
+              {(session?.instructions ?? []).map((instruction, index) => (
+                <p key={instruction}>{index + 1}. {instruction}</p>
+              ))}
             </div>
           </div>
         </section>

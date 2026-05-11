@@ -1,22 +1,14 @@
 import { Search } from 'lucide-react';
-
-interface MatchedUser {
-  id: number;
-  name: string;
-  age: number;
-  image: string;
-  lastMessage: string;
-  timestamp: string;
-  unreadCount: number;
-}
+import { MatchedUser } from '../../../api/chat';
 
 interface UserListProps {
   users: MatchedUser[];
   selectedUserId: number | null;
+  isLoading?: boolean;
   onSelectUser: (userId: number) => void;
 }
 
-export function UserList({ users, selectedUserId, onSelectUser }: UserListProps) {
+export function UserList({ users, selectedUserId, isLoading = false, onSelectUser }: UserListProps) {
   return (
     <aside className="w-full md:w-1/3 border-r border-zinc-200 flex flex-col bg-surface-container-lowest h-full overflow-hidden">
       {/* Header */}
@@ -38,7 +30,12 @@ export function UserList({ users, selectedUserId, onSelectUser }: UserListProps)
 
       {/* User List */}
       <div className="flex-grow overflow-y-auto">
-        {users.length === 0 ? (
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center h-full text-center p-8">
+            <span className="material-symbols-outlined text-4xl text-zinc-300 mb-2 animate-pulse">forum</span>
+            <p className="font-label-md text-on-surface mb-1">대화 목록을 불러오는 중입니다</p>
+          </div>
+        ) : users.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center p-8">
             <span className="material-symbols-outlined text-4xl text-zinc-300 mb-2">chat_bubble</span>
             <p className="font-label-md text-on-surface mb-1">아직 매칭된 대화가 없습니다</p>
