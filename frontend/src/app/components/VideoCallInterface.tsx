@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Flag, FileText, Mic, OctagonAlert, PhoneOff, Video } from 'lucide-react';
+import {
+  getVideoCallSession,
+  reportVideoCallPartner,
+  saveVideoCallMemo,
+  VideoCallSession,
+} from '../../api/session';
 
 interface VideoCallInterfaceProps {
   onExit: () => void;
@@ -12,6 +18,7 @@ const myImage =
   'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=1000&q=80';
 
 const partnerProfile = {
+  id: 'partner-fallback',
   name: 'Ji-eun',
   age: 28,
   nickname: 'jieun_28',
@@ -20,6 +27,7 @@ const partnerProfile = {
   physical: '163cm',
   job: '마케터',
   interests: ['음악', '전시', '카페'],
+  imageUrl: partnerImage,
   intro:
     '대화를 진심으로 나누는 마케터입니다. 주말에는 예쁜 카페를 찾아다니거나 전시회를 보는 것을 좋아해요. 함께 즐거운 대화를 나눠봐요!',
 };
@@ -28,7 +36,13 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
   const [memo, setMemo] = useState('');
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportDetail, setReportDetail] = useState('');
+  const [videoSession, setVideoSession] = useState<VideoCallSession | null>(null);
+  const [connectionStatus, setConnectionStatus] = useState<'loading' | 'connected' | 'fallback' | 'error'>('loading');
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState(3 * 60 + 39);
+
+  const currentPartner = videoSession?.partner ?? partnerProfile;
+  const currentPartnerImage = videoSession?.partner.imageUrl ?? partnerImage;
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -37,6 +51,35 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
 
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    const loadVideoCall = async () => {
+      try {
+        setConnectionStatus('loading');
+        const data = await getVideoCallSession();
+        setVideoSession(data);
+        setTimeRemaining(data.remainingSeconds);
+        setConnectionStatus(data.openViduToken ? 'connected' : 'fallback');
+      } catch (error) {
+        console.error('Failed to load video call session', error);
+        setConnectionStatus('error');
+      }
+    };
+
+    loadVideoCall();
+  }, []);
+
+  useEffect(() => {
+    if (!videoSession || memo.length === 0) return;
+
+    const saveTimer = window.setTimeout(() => {
+      saveVideoCallMemo(videoSession.sessionId, videoSession.roundNumber, memo).catch((error) => {
+        console.error('Failed to save video memo', error);
+      });
+    }, 700);
+
+    return () => window.clearTimeout(saveTimer);
+  }, [memo, videoSession]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -48,10 +91,26 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
     setShowReportModal(true);
   };
 
-  const handleSubmitReport = () => {
-    setShowReportModal(false);
-    setReportDetail('');
-    window.alert('신고가 접수되었습니다.');
+  const handleSubmitReport = async () => {
+    if (!reportDetail.trim()) return;
+
+    try {
+      setIsSubmittingReport(true);
+      await reportVideoCallPartner(
+        videoSession?.sessionId ?? 'featured-session',
+        videoSession?.roundNumber ?? 1,
+        videoSession?.partnerId ?? currentPartner.id ?? 'partner-fallback',
+        reportDetail,
+      );
+      setShowReportModal(false);
+      setReportDetail('');
+      window.alert('신고가 접수되었습니다.');
+    } catch (error) {
+      console.error('Failed to submit report', error);
+      window.alert('신고 제출에 실패했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setIsSubmittingReport(false);
+    }
   };
 
   return (
@@ -62,7 +121,7 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
             <div className="flex flex-col items-center gap-3 text-center">
               <div className="relative">
                 <img
-                  src={partnerImage}
+                  src={currentPartnerImage}
                   alt="상대 프로필"
                   className="h-28 w-28 rounded-full border-4 border-white object-cover object-top shadow-sm"
                 />
@@ -70,9 +129,9 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
               </div>
               <div>
                 <h2 className="font-headline-md text-[22px] leading-7 text-on-background">
-                  {partnerProfile.name}, {partnerProfile.age}
+                  {currentPartner.name}, {currentPartner.age}
                 </h2>
-                <p className="mt-1 font-body-md text-sm text-zinc-500">{partnerProfile.job}</p>
+                <p className="mt-1 font-body-md text-sm text-zinc-500">{currentPartner.job}</p>
               </div>
             </div>
 
@@ -83,21 +142,21 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between border-b border-zinc-100 py-1.5">
                   <span className="font-body-md text-xs text-zinc-500">닉네임</span>
-                  <span className="font-body-md text-xs font-medium text-on-background">{partnerProfile.nickname}</span>
+                  <span className="font-body-md text-xs font-medium text-on-background">{currentPartner.nickname}</span>
                 </div>
                 <div className="flex items-center justify-between border-b border-zinc-100 py-1.5">
                   <span className="font-body-md text-xs text-zinc-500">생년월일</span>
-                  <span className="font-body-md text-xs font-medium text-on-background">{partnerProfile.birthday}</span>
+                  <span className="font-body-md text-xs font-medium text-on-background">{currentPartner.birthday}</span>
                 </div>
                 <div className="flex items-center justify-between border-b border-zinc-100 py-1.5">
                   <span className="font-body-md text-xs text-zinc-500">MBTI</span>
                   <span className="rounded-md bg-primary-50 px-2 py-0.5 font-body-md text-xs font-medium text-primary-600">
-                    {partnerProfile.mbti}
+                    {currentPartner.mbti}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-1.5">
                   <span className="font-body-md text-xs text-zinc-500">신체 정보</span>
-                  <span className="font-body-md text-xs font-medium text-on-background">{partnerProfile.physical}</span>
+                  <span className="font-body-md text-xs font-medium text-on-background">{currentPartner.physical}</span>
                 </div>
               </div>
             </section>
@@ -107,7 +166,7 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
             <section className="flex flex-col gap-2">
               <h3 className="font-label-md text-sm text-zinc-500">관심사</h3>
               <div className="flex flex-wrap gap-2">
-                {partnerProfile.interests.map((interest) => (
+                {currentPartner.interests.map((interest) => (
                   <span
                     key={interest}
                     className="rounded-full border border-primary-100 bg-primary-50 px-2.5 py-1 text-xs font-label-md text-primary-700"
@@ -123,7 +182,7 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
             <section className="min-h-0 flex-1">
               <h3 className="font-label-md text-sm text-zinc-500">자기소개</h3>
               <p className="mt-2 max-h-full overflow-hidden rounded-lg bg-zinc-50 p-3 font-body-md text-xs leading-5 text-on-background">
-                {partnerProfile.intro}
+                {currentPartner.intro}
               </p>
             </section>
           </div>
@@ -131,11 +190,16 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
 
         <section className="grid min-h-0 content-center gap-6">
           <div className="relative h-[calc((100vh-80px)/2)] max-h-[calc((100vh-80px)/2)] aspect-video overflow-hidden rounded-[24px] border-4 border-white bg-zinc-200 shadow-[0_18px_50px_rgba(31,41,55,0.08)]">
-            <img src={partnerImage} alt="상대방 비디오" className="h-full w-full object-cover object-top" />
+            <img src={currentPartnerImage} alt="상대방 비디오" className="h-full w-full object-cover object-top" />
             <div className="absolute left-5 top-5 flex items-center gap-2 rounded-full bg-black/25 px-3 py-1.5 text-xs font-label-md text-white">
-              <span className="h-2 w-2 rounded-full bg-red-500" />
-              상대방 비디오
+              <span className={`h-2 w-2 rounded-full ${connectionStatus === 'connected' ? 'bg-emerald-400' : 'bg-red-500'}`} />
+              {connectionStatus === 'loading' ? '연결 준비 중' : '상대방 비디오'}
             </div>
+            {videoSession?.openViduSessionId && (
+              <div className="absolute bottom-5 left-5 rounded-full bg-black/25 px-3 py-1.5 text-xs font-label-md text-white">
+                Round {videoSession.roundNumber}
+              </div>
+            )}
             <button
               type="button"
               onClick={handleReport}
@@ -188,11 +252,11 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
               value={memo}
               onChange={(event) => setMemo(event.target.value)}
               maxLength={500}
-              placeholder="지은님과의 대화에서 기억하고 싶은 점을 적어보세요..."
+              placeholder={videoSession?.memoPlaceholder ?? '지은님과의 대화에서 기억하고 싶은 점을 적어보세요...'}
               className="mt-5 min-h-0 w-full flex-1 resize-none rounded-xl border border-zinc-100 bg-zinc-50 p-4 text-sm leading-6 text-zinc-700 outline-none placeholder:text-zinc-400 focus:border-primary-200 focus:bg-white focus:ring-2 focus:ring-primary-100"
             />
             <div className="mt-4 flex justify-between text-xs text-zinc-400">
-              <span>자동 저장됨</span>
+              <span>{videoSession ? '자동 저장됨' : '로컬 저장 대기'}</span>
               <span>{memo.length}/500</span>
             </div>
           </section>
@@ -239,10 +303,10 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
               <button
                 type="button"
                 onClick={handleSubmitReport}
-                disabled={!reportDetail.trim()}
+                disabled={!reportDetail.trim() || isSubmittingReport}
                 className="rounded-2xl bg-primary-300 px-6 py-4 font-label-md text-sm text-white shadow-[0_10px_24px_rgba(244,114,182,0.35)] transition-colors hover:bg-primary-400 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                신고 제출
+                {isSubmittingReport ? '제출 중...' : '신고 제출'}
               </button>
             </div>
           </div>

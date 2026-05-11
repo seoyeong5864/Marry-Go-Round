@@ -1,32 +1,14 @@
 import { useEffect, useState } from 'react';
 import { FileText, X } from 'lucide-react';
 import { VoteConfirmationModal } from './voting/VoteConfirmationModal';
+import { getVotingSession, saveVotingMemo, submitVotingSelections, VoteCandidate } from '../../api/session';
 
 interface VotingInterfaceProps {
   onSubmit: (selectedIds: number[]) => void;
   onCancel: () => void;
 }
 
-interface Candidate {
-  id: number;
-  name: string;
-  image: string;
-  nickname: string;
-  birthday: string;
-  age: number;
-  mbti: string;
-  physical: string;
-  job: string;
-  company: string;
-  school: string;
-  major: string;
-  intro: string;
-  drinking: string;
-  smoking: string;
-  religion: string;
-  lifestyle: string[];
-  preferredSpots: string[];
-}
+type Candidate = VoteCandidate;
 
 const candidates: Candidate[] = [
   {
@@ -126,8 +108,13 @@ export function VotingInterface({ onSubmit, onCancel }: VotingInterfaceProps) {
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [profileCandidate, setProfileCandidate] = useState<Candidate | null>(null);
   const [memo, setMemo] = useState('');
+  const [sessionId, setSessionId] = useState('featured-session');
+  const [votingCandidates, setVotingCandidates] = useState<Candidate[]>(candidates);
+  const [maxSelections, setMaxSelections] = useState(2);
+  const [memoPlaceholder, setMemoPlaceholder] = useState('대화에서 기억하고 싶은 점을 적어보세요...');
+  const [isLoadingVoting, setIsLoadingVoting] = useState(true);
+  const [isSubmittingVote, setIsSubmittingVote] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState(3 * 60 + 39);
-  const maxSelections = 2;
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -136,6 +123,39 @@ export function VotingInterface({ onSubmit, onCancel }: VotingInterfaceProps) {
 
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    const loadVotingSession = async () => {
+      try {
+        setIsLoadingVoting(true);
+        const data = await getVotingSession();
+        setSessionId(data.sessionId);
+        setVotingCandidates(data.candidates);
+        setMaxSelections(data.maxSelections);
+        setTimeRemaining(data.remainingSeconds);
+        setMemoPlaceholder(data.memoPlaceholder);
+      } catch (error) {
+        console.error('Failed to load voting session', error);
+        alert('투표 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
+      } finally {
+        setIsLoadingVoting(false);
+      }
+    };
+
+    loadVotingSession();
+  }, []);
+
+  useEffect(() => {
+    if (!memo.trim()) return;
+
+    const saveTimer = window.setTimeout(() => {
+      saveVotingMemo(sessionId, memo).catch((error) => {
+        console.error('Failed to save voting memo', error);
+      });
+    }, 700);
+
+    return () => window.clearTimeout(saveTimer);
+  }, [memo, sessionId]);
 
   const handleSelect = (id: number) => {
     setSelectedIds((prev) => {
@@ -149,18 +169,35 @@ export function VotingInterface({ onSubmit, onCancel }: VotingInterfaceProps) {
     if (selectedIds.length > 0) setShowConfirmation(true);
   };
 
+  const handleConfirmVote = async () => {
+    try {
+      setIsSubmittingVote(true);
+      await submitVotingSelections(sessionId, selectedIds, memo);
+      setShowConfirmation(false);
+      onSubmit(selectedIds);
+    } catch (error) {
+      console.error('Failed to submit vote', error);
+      alert('투표 제출에 실패했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setIsSubmittingVote(false);
+    }
+  };
+
   return (
     <div className="h-screen overflow-hidden bg-gradient-to-br from-sky-50 via-white to-primary-50 font-body-md text-on-background">
       <main className="mx-auto grid h-full max-w-[1360px] grid-cols-[minmax(760px,1fr)_300px] gap-8 px-9 py-8">
         <section className="flex min-h-0 flex-col pb-20">
           <div className="mb-6 shrink-0">
             <h1 className="font-headline-lg text-[28px] leading-9 text-zinc-900">
-              매칭을 원하는 분을 선택해주세요 (0~2명)
+              매칭을 원하는 분을 선택해주세요 (0~{maxSelections}명)
             </h1>
+            {isLoadingVoting && (
+              <p className="mt-2 text-sm text-zinc-500">투표 후보를 불러오는 중입니다...</p>
+            )}
           </div>
 
           <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-5 overflow-hidden">
-            {candidates.map((candidate) => {
+            {votingCandidates.map((candidate) => {
               const isSelected = selectedIds.includes(candidate.id);
               const isDisabled = selectedIds.length >= maxSelections && !isSelected;
 
@@ -228,11 +265,11 @@ export function VotingInterface({ onSubmit, onCancel }: VotingInterfaceProps) {
               value={memo}
               onChange={(event) => setMemo(event.target.value)}
               maxLength={500}
-              placeholder="지은님과의 대화에서 기억하고 싶은 점을 적어보세요..."
+              placeholder={memoPlaceholder}
               className="mt-5 min-h-0 w-full flex-1 resize-none rounded-xl border border-zinc-100 bg-zinc-50 p-4 text-sm leading-6 text-zinc-700 outline-none placeholder:text-zinc-400 focus:border-primary-200 focus:bg-white focus:ring-2 focus:ring-primary-100"
             />
             <div className="mt-4 flex justify-between text-xs text-zinc-400">
-              <span>자동 저장됨</span>
+              <span>{memo.trim() ? '자동 저장됨' : '메모 대기 중'}</span>
               <span>{memo.length}/500</span>
             </div>
           </section>
@@ -250,10 +287,10 @@ export function VotingInterface({ onSubmit, onCancel }: VotingInterfaceProps) {
           <button
             type="button"
             onClick={handleSubmitClick}
-            disabled={selectedIds.length === 0}
+            disabled={selectedIds.length === 0 || isSubmittingVote}
             className="rounded-full bg-primary-300 px-6 py-2.5 font-label-md text-sm text-white shadow-[0_10px_22px_rgba(244,114,182,0.35)] transition-colors hover:bg-primary-400 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            투표 완료
+            {isSubmittingVote ? '제출 중...' : '투표 완료'}
           </button>
         </div>
       </div>
@@ -262,7 +299,7 @@ export function VotingInterface({ onSubmit, onCancel }: VotingInterfaceProps) {
         open={showConfirmation}
         onOpenChange={setShowConfirmation}
         selectedCount={selectedIds.length}
-        onConfirm={() => onSubmit(selectedIds)}
+        onConfirm={handleConfirmVote}
       />
 
       {profileCandidate && (

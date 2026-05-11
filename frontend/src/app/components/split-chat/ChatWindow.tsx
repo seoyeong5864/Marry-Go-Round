@@ -2,121 +2,79 @@ import { useState, useEffect } from 'react';
 import { Send, X, Info, ChevronDown, ChevronUp, Flag, Ban, Check, CheckCheck, Clock, AlertCircle } from 'lucide-react';
 import { UserProfilePanel } from './UserProfilePanel';
 import { ReportBlockModal } from './ReportBlockModal';
-
-interface MatchedUser {
-  id: number;
-  name: string;
-  age: number;
-  image: string;
-  lastMessage: string;
-  timestamp: string;
-  unreadCount: number;
-}
+import {
+  ChatMessage,
+  getChatMessages,
+  markChatRoomAsRead,
+  MatchedUser,
+  sendChatMessage,
+} from '../../../api/chat';
 
 interface ChatWindowProps {
   selectedUser?: MatchedUser;
   onExit: () => void;
 }
 
-interface Message {
-  id: number;
-  text: string;
-  sender: 'me' | 'other';
-  timestamp: string;
-  date: string;
-  status?: 'sending' | 'sent' | 'read' | 'failed';
-}
-
-const mockMessages: Message[] = [
-  {
-    id: 1,
-    text: '안녕하세요! 만나서 반가워요 😊',
-    sender: 'other',
-    timestamp: '오후 2:30',
-    date: '2026-04-28',
-    status: 'read',
-  },
-  {
-    id: 2,
-    text: '안녕하세요! 반갑습니다',
-    sender: 'me',
-    timestamp: '오후 2:31',
-    date: '2026-04-28',
-    status: 'read',
-  },
-  {
-    id: 3,
-    text: '소개팅 세션 정말 재미있었어요. 다음에 또 대화 나누고 싶어서 메시지 보냈어요',
-    sender: 'other',
-    timestamp: '오후 2:32',
-    date: '2026-04-28',
-    status: 'read',
-  },
-  {
-    id: 4,
-    text: '저도요! 대화 나누면서 정말 즐거웠어요',
-    sender: 'me',
-    timestamp: '오후 2:33',
-    date: '2026-04-29',
-    status: 'read',
-  },
-  {
-    id: 5,
-    text: '주말에 시간 되시면 커피 한잔 어떠세요?',
-    sender: 'other',
-    timestamp: '오후 2:35',
-    date: '2026-04-29',
-    status: 'read',
-  },
-];
-
 export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
-  const [messages, setMessages] = useState<Message[]>(mockMessages);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
 
-  // Simulate typing indicator
   useEffect(() => {
-    if (selectedUser) {
-      const timer = setTimeout(() => {
-        setIsTyping(Math.random() > 0.7);
-      }, 3000);
-      return () => clearTimeout(timer);
+    if (!selectedUser) {
+      setMessages([]);
+      return;
     }
-  }, [messages, selectedUser]);
 
-  const handleSend = () => {
+    const loadMessages = async () => {
+      try {
+        setIsLoadingMessages(true);
+        const data = await getChatMessages(selectedUser.roomId);
+        setMessages(data);
+        await markChatRoomAsRead(selectedUser.roomId);
+      } catch (error) {
+        console.error('Failed to load chat messages', error);
+      } finally {
+        setIsLoadingMessages(false);
+      }
+    };
+
+    loadMessages();
+  }, [selectedUser]);
+
+  const handleSend = async () => {
     if (inputValue.trim() && selectedUser) {
-      const newMessage: Message = {
-        id: messages.length + 1,
-        text: inputValue,
+      const messageText = inputValue.trim();
+      const tempMessage: ChatMessage = {
+        id: Date.now(),
+        text: messageText,
         sender: 'me',
         timestamp: '방금',
-        date: '2026-04-29',
+        date: new Date().toISOString().slice(0, 10),
         status: 'sending',
       };
-      setMessages([...messages, newMessage]);
+
+      setMessages((prev) => [...prev, tempMessage]);
       setInputValue('');
 
-      // Simulate message sending
-      setTimeout(() => {
+      try {
+        const sentMessage = await sendChatMessage(selectedUser.roomId, messageText);
         setMessages((prev) =>
           prev.map((msg) =>
-            msg.id === newMessage.id ? { ...msg, status: 'sent' } : msg
+            msg.id === tempMessage.id ? { ...sentMessage, status: sentMessage.status ?? 'sent' } : msg
           )
         );
-      }, 500);
-
-      // Simulate read receipt
-      setTimeout(() => {
+      } catch (error) {
+        console.error('Failed to send message', error);
         setMessages((prev) =>
           prev.map((msg) =>
-            msg.id === newMessage.id ? { ...msg, status: 'read' } : msg
+            msg.id === tempMessage.id ? { ...msg, status: 'failed' } : msg
           )
         );
-      }, 2000);
+      }
     }
   };
 
@@ -128,8 +86,8 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
   };
 
   const getDateSeparator = (date: string) => {
-    const today = '2026-04-29';
-    const yesterday = '2026-04-28';
+    const today = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
     if (date === today) return '오늘';
     if (date === yesterday) return '어제';
@@ -225,7 +183,11 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
 
         {/* Chat Messages Area */}
         <div className="flex-grow overflow-y-auto p-6 bg-zinc-50/50 flex flex-col gap-6 z-10">
-          {messages.map((message, index) => (
+          {isLoadingMessages ? (
+            <div className="flex h-full items-center justify-center text-sm text-zinc-500">
+              메시지를 불러오는 중입니다...
+            </div>
+          ) : messages.map((message, index) => (
             <div key={message.id}>
               {/* Date Separator */}
               {shouldShowDateSeparator(index) && (
@@ -302,7 +264,7 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyPress={handleKeyPress}
-                placeholder="Type a message..." 
+                placeholder="메시지를 입력하세요..."
                 className="w-full pl-4 pr-12 py-3 bg-surface border border-zinc-200 rounded-full font-body-md text-body-md focus:outline-none focus:border-primary-600 focus:ring-1 focus:ring-primary-600 transition-all"
               />
               <button className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-on-surface-variant hover:text-primary-600 transition-colors">

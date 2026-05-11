@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { login } from '../../api/mockAuth';
+import { login } from '../../api/auth';
 
 interface LoginPageProps {
   onLogin: () => void;
@@ -43,8 +43,7 @@ export function LoginPage({ onLogin, onSignupClick, onPasswordResetClick, onBack
     if (validateForm()) {
       setIsLoading(true);
       try {
-        const response = await login(email, password);
-        localStorage.setItem('accessToken', response.accessToken);
+        await login(email, password);
         onLogin();
         setEmail('');
         setPassword('');
