@@ -1,7 +1,7 @@
 import React from 'react';
 import { Heart, MessageCircle, Users } from 'lucide-react';
 // ⭐️ 팀 규칙에 맞춰 중괄호 { } 를 사용하여 불러옵니다.
-import { Button } from './ui/Button'; 
+import { Button } from './ui/button'; 
 
 interface LandingPageProps {
   onLogin: () => void;
