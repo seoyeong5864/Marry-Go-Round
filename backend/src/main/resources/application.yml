@@ -13,6 +13,17 @@ spring:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
       port: ${SPRING_DATA_REDIS_PORT:6379}
       password: ${SPRING_DATA_REDIS_PASSWORD:redis_password}
+  mail:
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME}
+    password: ${SMTP_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
   jackson:
     time-zone: Asia/Seoul
 
@@ -42,3 +53,6 @@ ai:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+
+cookie:
+  secure: ${COOKIE_SECURE:false}

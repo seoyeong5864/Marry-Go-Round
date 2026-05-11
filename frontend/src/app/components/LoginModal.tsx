@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { Lock, Mail, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { login } from '../../api/auth';
 
 interface LoginModalProps {
   open: boolean;
@@ -13,7 +14,8 @@ interface LoginModalProps {
 export function LoginModal({ open, onOpenChange, onLogin, onSignupClick, onPasswordResetClick }: LoginModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [errors, setErrors] = useState<{ email?: string; password?: string; submit?: string }>({});
+  const [isLoading, setIsLoading] = useState(false);
   const emailInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -41,14 +43,22 @@ export function LoginModal({ open, onOpenChange, onLogin, onSignupClick, onPassw
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (validateForm()) {
-      onLogin();
-      onOpenChange(false);
-      setEmail('');
-      setPassword('');
-      setErrors({});
+      setIsLoading(true);
+      try {
+        await login(email, password);
+        onLogin();
+        onOpenChange(false);
+        setEmail('');
+        setPassword('');
+        setErrors({});
+      } catch (error: any) {
+        setErrors({ submit: error.message || '로그인에 실패했습니다.' });
+      } finally {
+        setIsLoading(false);
+      }
     }
   };
 
@@ -99,7 +109,7 @@ export function LoginModal({ open, onOpenChange, onLogin, onSignupClick, onPassw
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
-                    setErrors({ ...errors, email: undefined });
+                    setErrors({ ...errors, email: undefined, submit: undefined });
                   }}
                   className={`w-full pl-11 pr-4 py-3 border-3 rounded-2xl focus:outline-none focus:ring-2 transition-all font-korean-body shadow-md ${
                     errors.email
@@ -121,7 +131,7 @@ export function LoginModal({ open, onOpenChange, onLogin, onSignupClick, onPassw
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
-                    setErrors({ ...errors, password: undefined });
+                    setErrors({ ...errors, password: undefined, submit: undefined });
                   }}
                   className={`w-full pl-11 pr-4 py-3 border-3 rounded-2xl focus:outline-none focus:ring-2 transition-all font-korean-body shadow-md ${
                     errors.password
@@ -147,11 +157,18 @@ export function LoginModal({ open, onOpenChange, onLogin, onSignupClick, onPassw
               </button>
             </div>
 
+            {errors.submit && (
+              <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-center font-korean-body text-sm text-red-500">
+                {errors.submit}
+              </div>
+            )}
+
             <button
               type="submit"
-              className="w-full py-3 bg-gradient-to-r from-[#FFB3D9] to-[#D9B3FF] text-[#C2185B] rounded-2xl hover:scale-105 hover:rotate-1 transition-all transform shadow-lg hover:shadow-xl border-3 border-white font-korean-heading"
+              disabled={isLoading}
+              className="w-full py-3 bg-gradient-to-r from-[#FFB3D9] to-[#D9B3FF] text-[#C2185B] rounded-2xl hover:scale-105 hover:rotate-1 transition-all transform shadow-lg hover:shadow-xl border-3 border-white font-korean-heading disabled:cursor-not-allowed disabled:opacity-60"
             >
-              로그인
+              {isLoading ? '로그인 중...' : '로그인'}
             </button>
           </form>
 

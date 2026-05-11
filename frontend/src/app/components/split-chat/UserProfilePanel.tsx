@@ -1,12 +1,4 @@
-interface MatchedUser {
-  id: number;
-  name: string;
-  age: number;
-  image: string;
-  lastMessage: string;
-  timestamp: string;
-  unreadCount: number;
-}
+import { MatchedUser } from '../../../api/chat';
 
 interface UserProfilePanelProps {
   user: MatchedUser;
@@ -24,29 +16,30 @@ export function UserProfilePanel({ user, onReport }: UserProfilePanelProps) {
           </div>
           <div>
             <p className="text-sm text-gray-600">MBTI</p>
-            <p className="text-gray-900">ENFP</p>
+            <p className="text-gray-900">{user.mbti ?? '미입력'}</p>
           </div>
         </div>
 
         <div>
           <p className="text-sm text-gray-600 mb-1">자기소개</p>
           <p className="text-gray-800 text-sm leading-relaxed">
-            음악과 전시회를 좋아하는 마케터입니다. 새로운 사람들과의 만남을 기대하고 있어요.
+            {user.intro ?? '아직 자기소개가 없습니다.'}
           </p>
         </div>
 
         <div>
           <p className="text-sm text-gray-600 mb-2">관심사</p>
           <div className="flex flex-wrap gap-2">
-            <span className="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-xs">
-              음악
-            </span>
-            <span className="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-xs">
-              전시회
-            </span>
-            <span className="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-xs">
-              카페
-            </span>
+            {(user.interests ?? []).map((interest, index) => (
+              <span
+                key={interest}
+                className={`px-3 py-1 rounded-full text-xs ${
+                  index % 2 === 0 ? 'bg-primary-100 text-primary-700' : 'bg-purple-100 text-purple-700'
+                }`}
+              >
+                {interest}
+              </span>
+            ))}
           </div>
         </div>
       </div>

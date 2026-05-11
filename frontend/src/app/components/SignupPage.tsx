@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { sendVerificationCode, verifyCode, verifyIdCard, registerUser } from '../../api/mockAuth';
+import { mapSignupPayload, registerUser, sendVerificationCode, verifyCode, verifyIdCard } from '../../api/auth';
 
 interface SignupPageProps {
   onComplete: () => void;
@@ -141,7 +141,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
 
     setIsRegistering(true);
 
-    const payload = {
+    const payload = mapSignupPayload({
       email: formData.email,
       password: formData.password,
       fullName: formData.fullName,
@@ -149,14 +149,16 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
       dateOfBirth: formData.dateOfBirth,
       gender: formData.gender,
       availableTime: formData.availableTime,
+    });
+    const verificationPayload = {
       emailVerifyToken: formData.emailVerifyToken,
       ocrToken: formData.ocrToken,
       // 프로필 사진들은 실제로는 FormData 등으로 서버에 업로드 후 URL을 받아오겠지만, Mock API이므로 생략합니다.
     };
+    void verificationPayload;
 
     try {
-      const res = await registerUser(payload);
-      localStorage.setItem('accessToken', res.accessToken);
+      await registerUser(payload, formData.password);
       onComplete();
     } catch (e) {
       alert("회원가입 중 오류가 발생했습니다. 다시 시도해주세요.");
@@ -509,18 +511,22 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                     <div>
                       <label className="block font-label-md text-label-md text-on-surface mb-2">참여 가능 시간 <span className="text-red-500">*</span></label>
                       <div className="flex flex-wrap gap-3">
-                        {['평일', '주말', '언제든지'].map((time) => (
+                        {[
+                          { value: 'WEEKDAY', label: '평일' },
+                          { value: 'WEEKEND', label: '주말' },
+                          { value: 'ANYTIME', label: '언제든지' },
+                        ].map((time) => (
                           <button
-                            key={time}
+                            key={time.value}
                             type="button"
-                            onClick={() => handleChange('availableTime', time)}
+                            onClick={() => handleChange('availableTime', time.value)}
                             className={`flex-1 min-w-[100px] px-4 py-3 rounded-lg border font-body-md text-sm transition-all text-center ${
-                              formData.availableTime === time
+                              formData.availableTime === time.value
                                 ? 'bg-primary-100 border-primary-500 text-primary-900'
                                 : 'border-surface-variant bg-surface-bright text-on-surface hover:bg-surface-container hover:border-primary-500'
                             }`}
                           >
-                            {time}
+                            {time.label}
                           </button>
                         ))}
                       </div>

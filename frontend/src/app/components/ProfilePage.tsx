@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Header } from './Header';
-import { getMyProfile, UserProfile } from '../../api/mockUser';
+import { getMyProfile, updateMyProfile, UpdateProfilePayload, UserProfile } from '../../api/profile';
 
 interface ProfilePageProps {
   onHomeClick: () => void;
@@ -102,6 +102,7 @@ export function ProfilePage({
   const [spotNeighborhood, setSpotNeighborhood] = useState("전체");
 
   const [isLoading, setIsLoading] = useState(true);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
 
   useEffect(() => {
@@ -127,6 +128,7 @@ export function ProfilePage({
         setJobTitleValue(data.jobCategory);
         setCompanyValue(data.company || "미입력");
         setSchoolValue(data.university);
+        setMajorValue(data.major || "미입력");
         
         const drinkingMap: Record<string, string> = { "SOMETIMES": "가끔 마셔요", "OFTEN": "자주 마셔요", "NONE": "마시지 않아요" };
         setDrinkingValue(drinkingMap[data.drinking] || data.drinking);
@@ -135,7 +137,7 @@ export function ProfilePage({
         setPreferredSpots(data.preferredRegions);
         
       } catch (error: any) {
-        if (error.message.includes('401')) {
+        if (error.status === 401 || error.message.includes('401')) {
           alert('로그인이 만료되었습니다. 다시 로그인해주세요.');
           localStorage.removeItem('accessToken');
           onHomeClick(); // Redirect to home/login
@@ -282,6 +284,82 @@ export function ProfilePage({
     setPreferredSpots((prev) => prev.filter((item) => item !== spot));
   };
 
+  const saveProfile = async (payload: UpdateProfilePayload) => {
+    try {
+      setIsSavingProfile(true);
+      const updatedProfile = await updateMyProfile(payload);
+      setProfile(updatedProfile);
+    } catch (error) {
+      console.error('Failed to update profile', error);
+      alert('프로필 저장에 실패했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const parsePhysicalValue = () => {
+    const [heightMatch, weightMatch] = physicalValue.match(/\d+/g) ?? [];
+
+    return {
+      height: Number(heightMatch) || profile?.height || 0,
+      weight: weightMatch ? Number(weightMatch) : null,
+    };
+  };
+
+  const handleAboutEditToggle = async () => {
+    if (isEditingAbout) {
+      await saveProfile({ bio: aboutText });
+    }
+
+    setIsEditingAbout((prev) => !prev);
+  };
+
+  const handleBasicInfoEditToggle = async () => {
+    if (isEditingBasicInfo) {
+      await saveProfile({
+        mbti: mbtiValue,
+        ...parsePhysicalValue(),
+      });
+    }
+
+    setIsEditingBasicInfo((prev) => !prev);
+  };
+
+  const handleCareerEducationEditToggle = async () => {
+    if (isEditingCareerEducation) {
+      await saveProfile({
+        company: companyValue === '미입력' ? null : companyValue,
+        jobCategory: jobTitleValue,
+        university: schoolValue,
+        major: majorValue === '미입력' ? null : majorValue,
+      });
+    }
+
+    setIsEditingCareerEducation((prev) => !prev);
+  };
+
+  const handleLifestyleEditToggle = async () => {
+    if (isEditingLifestyle) {
+      const drinkingMap: Record<string, string> = {
+        '마시지 않아요': 'NONE',
+        '가끔 마셔요': 'SOMETIMES',
+        '분위기에 맞춰요': 'SOMETIMES',
+        '자주 마셔요': 'OFTEN',
+      };
+
+      await saveProfile({
+        drinking: drinkingMap[drinkingValue] || drinkingValue,
+        smoking: smokingValue !== '비흡연',
+        religion: religionValue === '무교' ? 'NONE' : religionValue,
+        preferredRegions: preferredSpots,
+      });
+    }
+
+    setIsEditingLifestyle((prev) => !prev);
+  };
+
+  const isCareerVerified = careerVerified || profile?.employmentVerified;
+
   return (
     <div className="min-h-screen flex flex-col text-on-background font-body-md bg-background antialiased">
       <Header
@@ -341,8 +419,9 @@ export function ProfilePage({
               <div className="flex justify-between items-center">
                 <h3 className="font-label-md text-zinc-500">자기소개</h3>
                 <button 
-                  onClick={() => setIsEditingAbout(!isEditingAbout)} 
-                  className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center"
+                  onClick={handleAboutEditToggle}
+                  disabled={isSavingProfile}
+                  className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
                   aria-label={isEditingAbout ? "자기소개 저장" : "자기소개 수정"}
                 >
                   <span className="material-symbols-outlined text-[18px]">{isEditingAbout ? 'check' : 'edit'}</span>
@@ -369,8 +448,9 @@ export function ProfilePage({
               <div className="flex items-center justify-between gap-3 mb-1">
                 <h3 className="font-label-md text-zinc-500">기본 정보</h3>
                 <button
-                  onClick={() => setIsEditingBasicInfo(!isEditingBasicInfo)}
-                  className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center"
+                  onClick={handleBasicInfoEditToggle}
+                  disabled={isSavingProfile}
+                  className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
                   aria-label={isEditingBasicInfo ? "기본 정보 저장" : "기본 정보 수정"}
                 >
                   <span className="material-symbols-outlined text-[18px]">
@@ -381,7 +461,7 @@ export function ProfilePage({
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
                   <span className="font-body-md text-zinc-500 text-sm">닉네임</span>
-                  <span className="font-body-md text-on-background font-medium text-sm">Jules</span>
+                  <span className="font-body-md text-on-background font-medium text-sm">{profile?.nickname || '미입력'}</span>
                 </div>
                 <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
                   <span className="font-body-md text-zinc-500 text-sm">생년월일</span>
@@ -424,7 +504,7 @@ export function ProfilePage({
               <div className="flex items-center justify-between gap-3">
                 <h3 className="font-label-md text-zinc-500 mb-1">커리어 및 학력</h3>
                 <div className="flex items-center gap-2">
-                {careerVerified ? (
+                {isCareerVerified ? (
                   <span className="text-xs font-label-md text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1 whitespace-nowrap shrink-0">
                     <span className="material-symbols-outlined text-[16px]">verified</span>
                     인증 완료
@@ -441,8 +521,9 @@ export function ProfilePage({
                 )}
                   <button
                     type="button"
-                    onClick={() => setIsEditingCareerEducation(!isEditingCareerEducation)}
-                    className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center"
+                    onClick={handleCareerEducationEditToggle}
+                    disabled={isSavingProfile}
+                    className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
                     aria-label={isEditingCareerEducation ? "커리어 및 학력 저장" : "커리어 및 학력 수정"}
                   >
                     <span className="material-symbols-outlined text-[18px]">
@@ -519,8 +600,9 @@ export function ProfilePage({
                 <h3 className="font-label-md text-zinc-500">라이프스타일</h3>
                 <button
                   type="button"
-                  onClick={() => setIsEditingLifestyle(!isEditingLifestyle)}
-                  className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center"
+                  onClick={handleLifestyleEditToggle}
+                  disabled={isSavingProfile}
+                  className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
                   aria-label={isEditingLifestyle ? "라이프스타일 저장" : "라이프스타일 수정"}
                 >
                   <span className="material-symbols-outlined text-[18px]">
