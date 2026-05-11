@@ -10,6 +10,9 @@ spring:
     init:
       mode: never
 
+openvidu:
+  url: http://localhost:4443
+
 logging:
   level:
     org.hibernate.SQL: debug
