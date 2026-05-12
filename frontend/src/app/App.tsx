@@ -27,6 +27,7 @@ export default function App() {
   const [currentView, setCurrentView] = useState<View>('home');
   const [selectedChatId, setSelectedChatId] = useState<number | null>(null);
   const [careerVerified, setCareerVerified] = useState(false);
+  const [signupNickname, setSignupNickname] = useState<string>('');
 
   const handleLoginToggle = () => {
     setIsLoggedIn(!isLoggedIn);
@@ -107,7 +108,8 @@ export default function App() {
   if (currentView === 'signup') {
     return (
       <SignupPage
-        onComplete={() => {
+        onComplete={(nickname) => {
+          if (nickname) setSignupNickname(nickname);
           setIsLoggedIn(true);
           setCurrentView('signupSuccess');
         }}
@@ -120,6 +122,7 @@ export default function App() {
   if (currentView === 'signupSuccess') {
     return (
       <SignupSuccessPage
+        nickname={signupNickname}
         onStart={() => setCurrentView('home')}
       />
     );
