@@ -1,12 +1,18 @@
 package com.marrygoround.backend.api.round.controller;
 
 import com.marrygoround.backend.api.round.dto.InitializePairingsRequest;
-import com.marrygoround.backend.api.round.dto.RoundTokenResponse;
+import com.marrygoround.backend.api.round.dto.SessionEntryTokenResponse;
 import com.marrygoround.backend.api.round.service.RoundPairingService;
+import com.marrygoround.backend.global.exception.GlobalException;
 import com.marrygoround.backend.global.response.CommonResponse;
+import com.marrygoround.backend.global.response.ResultCode;
+import com.marrygoround.backend.global.security.CustomUserDetails;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/sessions")
@@ -24,57 +31,52 @@ import java.util.List;
 public class RoundController {
 
     private final RoundPairingService roundPairingService;
+    private final Environment environment;
 
-    /**
-     * 세션의 전체 라운드 페어링 초기화
-     *
-     * @param sessionId 소개팅 세션 ID (Path Variable)
-     * @param request   남성/여성 참여자 목록 및 총 라운드 수
-     * @return 성공 시 200 OK, 데이터 없음
-     */
+    // AI 연동 전 테스트용
     @PostMapping("/{sessionId}/rounds/initialize")
     public ResponseEntity<CommonResponse<Void>> initializePairings(
             @PathVariable String sessionId,
             @Valid @RequestBody InitializePairingsRequest request
     ) {
+        requireLocalProfile();
         roundPairingService.initializePairings(sessionId, request);
         return ResponseEntity.ok(CommonResponse.success(null));
     }
 
-    /**
-     * OpenVidu 연결 토큰을 발급
-     * TODO: JWT 로 변경
-     *
-     * @param sessionId   소개팅 세션 ID (Path Variable)
-     * @param roundNumber 현재 라운드 번호 (Query Parameter)
-     * @param userId      토큰을 발급받을 사용자 ID (JWT 인증 구현 전 임시 파라미터)
-     * @return 발급된 OpenVidu 토큰 및 상대방 정보
-     */
-    @GetMapping("/{sessionId}/rounds/token")
-    public ResponseEntity<CommonResponse<RoundTokenResponse>> getRoundToken(
-            @PathVariable String sessionId,
-            @RequestParam int roundNumber,
-            @RequestParam String userId
+    @GetMapping("/{sessionId}/entry-token")
+    public ResponseEntity<CommonResponse<SessionEntryTokenResponse>> getEntryToken(
+            @PathVariable UUID sessionId,
+            @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        RoundTokenResponse response = roundPairingService.getCurrentRoundToken(sessionId, roundNumber, userId);
+        SessionEntryTokenResponse response = roundPairingService.getActiveEntryToken(
+                sessionId,
+                requireUserId(userDetails)
+        );
         return ResponseEntity.ok(CommonResponse.success(response));
     }
 
-    /**
-     * 세션 종료 시 삭제
-     *
-     * @param sessionId   소개팅 세션 ID (Path Variable)
-     * @param totalRounds 총 라운드 수 (Query Parameter)
-     * @param userIds     세션에 참여한 모든 사용자 ID 목록 (Query Parameter, 다중값)
-     * @return 성공 시 200 OK, 데이터 없음
-     */
     @DeleteMapping("/{sessionId}/rounds")
     public ResponseEntity<CommonResponse<Void>> deleteRoundPairings(
             @PathVariable String sessionId,
             @RequestParam int totalRounds,
             @RequestParam List<String> userIds
     ) {
+        requireLocalProfile();
         roundPairingService.deleteAllPairings(sessionId, totalRounds, userIds);
         return ResponseEntity.ok(CommonResponse.success(null));
+    }
+
+    private UUID requireUserId(CustomUserDetails userDetails) {
+        if (userDetails == null) {
+            throw new GlobalException(ResultCode.UNAUTHORIZED_ACCESS);
+        }
+        return userDetails.getUserId();
+    }
+
+    private void requireLocalProfile() {
+        if (!environment.acceptsProfiles(Profiles.of("local"))) {
+            throw new GlobalException(ResultCode.UNAUTHORIZED_ACCESS);
+        }
     }
 }
