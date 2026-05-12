@@ -3,6 +3,7 @@ pipeline {
 
     environment {
         DEPLOY_DIR = '/opt/marry-go-round'
+        COMPOSE_PROFILES = 'prod'
     }
 
     stages {

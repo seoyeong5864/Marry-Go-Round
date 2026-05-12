@@ -3,6 +3,8 @@ services:
     image: nginx:1.27-alpine
     container_name: marry-go-round-nginx
     restart: unless-stopped
+    profiles:
+      - prod
     depends_on:
       - frontend
       - spring-api
@@ -68,6 +70,8 @@ services:
     image: ${AI_SERVER_IMAGE:-marry-go-round-ai:local}
     container_name: marry-go-round-ai
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
     environment:
       APP_ENV: ${APP_ENV:-prod}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
