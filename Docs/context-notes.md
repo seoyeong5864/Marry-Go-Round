@@ -188,7 +188,9 @@
 
 상세 계획은 `Docs/ai-tagging-plan.md`, 백엔드 협업 인터페이스는 `Docs/ai-api-spec.md`. 여기엔 핵심 결정만 남긴다.
 
-- **모델**. `hf.co/unsloth/gemma-4-E2B-it-GGUF:UD-Q4_K_XL` (Ollama 직접 pull). Gemma 4 E2B, Unsloth dynamic Q4. 한국어 + 비전 지원.
+- **모델**. `gemma4:e2b` (Ollama 공식 라이브러리, Q4_K_M, 약 7.2GB). 한국어 + 비전 지원.
+  - 폐기된 안. `hf.co/unsloth/gemma-4-E2B-it-GGUF:UD-Q4_K_XL` — Ollama v0.23.2 runtime이 `unknown model architecture: 'gemma4'`로 거부. unsloth 빌드와 Ollama runtime 간 호환 lag. 공식 매니페스트로 전환하여 해결.
+  - 정확도 부족 시 `.env`의 `OLLAMA_MODEL=gemma4:e2b-it-q8_0`(8.1GB)로 한 줄 승격 가능. 다만 EC2 16GB에서 Q8은 여유 메모리 빠듯(약 2GB).
 - **런타임**. Ollama 컨테이너 추가, AI 서버는 HTTP 호출. `OLLAMA_BASE_URL=http://ollama:11434`.
 - **이미지 입력**. S3 URL → AI 서버 다운로드 → 896 리사이즈 → base64. 백엔드는 `user_images.image_url`을 메시지에 그대로 넣음.
 - **처리 단위**. **이미지 1장 = 메시지 1건 = DB 행 1개**. 사용자 단위 아님. `image_id`가 PK.
@@ -209,6 +211,7 @@
   - 사용자 단위 단일 행 저장(`user_lifestyle_tags`) → 이미지별 등록/삭제 추적 불가라 폐기. `user_image_tags`로 재설계.
   - "Mock 우선 후 VLM 교체"(`ai_pipeline_architecture.md` 5.1) → 처음부터 실제 VLM으로.
 - **검색 결과 주의**. 2026-05-12 기준 외부 검색이 Gemma 4를 아직 인덱싱 못 함. 모델 호환성은 사용자/실측을 신뢰.
+- **Ollama 메모리**. `mem_limit: 10g` (gemma4:e2b 약 7.2GB + KV cache + 작업 메모리 여유). 기존 `6g`는 모델 로드 시점에 OOM 위험.
 
 ---
 
