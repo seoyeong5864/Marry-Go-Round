@@ -11,7 +11,7 @@ VL 모델(sLLM) 기반 라이프스타일 태깅. **이미지 단위**로 분석
 | 항목 | 값 | 비고 |
 |---|---|---|
 | 호출 방식 | 비동기 (RabbitMQ) | PR 1만 검증용 동기 엔드포인트 |
-| 모델 | `hf.co/unsloth/gemma-4-E2B-it-GGUF:UD-Q4_K_XL` | Ollama로 직접 pull |
+| 모델 | `gemma4:e2b` | Ollama 공식 라이브러리, Q4_K_M, 약 7.2GB. 정확도 부족 시 `gemma4:e2b-it-q8_0`(8.1GB)으로 승격 가능 |
 | 런타임 | Ollama (Compose 별도 컨테이너) | HTTP `http://ollama:11434` |
 | 이미지 입력 | URL (S3) → 다운로드 → base64 → Ollama | `user_images.image_url` 사용 |
 | 출력 | 고정 10개 카테고리 중 최대 3개 (JSON) | Ollama JSON mode + 화이트리스트 후처리 |
@@ -31,9 +31,9 @@ VL 모델(sLLM) 기반 라이프스타일 태깅. **이미지 단위**로 분석
 
 체크리스트.
 
-- [ ] `docker-compose.yml`에 `ollama` 서비스 추가 (CPU only, mem_limit 6g)
+- [ ] `docker-compose.yml`에 `ollama` 서비스 추가 (CPU only, mem_limit 10g)
 - [ ] `ollama_data` 볼륨 추가
-- [ ] 첫 배포 후 EC2에서 수동으로 `docker exec marry-go-round-ollama ollama pull hf.co/unsloth/gemma-4-E2B-it-GGUF:UD-Q4_K_XL`
+- [ ] 첫 배포 후 EC2에서 수동으로 `docker exec marry-go-round-ollama ollama pull gemma4:e2b`
 - [ ] `.env.example`/`.env`에 `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_SEC` 추가
 - [ ] `ai-server/requirements.txt`에 `httpx`, `Pillow` 추가
 - [ ] `app/core/vlm_client.py` — Ollama HTTP 클라이언트 (`/api/generate`, `format=json`)
@@ -165,21 +165,18 @@ ollama:
   image: ollama/ollama:latest
   container_name: marry-go-round-ollama
   restart: unless-stopped
+  mem_limit: 10g
   volumes:
     - ollama_data:/root/.ollama
   networks:
     - app-net
-  deploy:
-    resources:
-      limits:
-        memory: 6g
 ```
 
 `ai-api` 환경변수 추가.
 
 ```yaml
 OLLAMA_BASE_URL: http://ollama:11434
-OLLAMA_MODEL: hf.co/unsloth/gemma-4-E2B-it-GGUF:UD-Q4_K_XL
+OLLAMA_MODEL: gemma4:e2b
 OLLAMA_TIMEOUT_SEC: 60
 ```
 
@@ -197,7 +194,7 @@ volumes:
 | 키 | 기본값 | 비고 |
 |---|---|---|
 | `OLLAMA_BASE_URL` | `http://ollama:11434` | Compose 내부 DNS |
-| `OLLAMA_MODEL` | `hf.co/unsloth/gemma-4-E2B-it-GGUF:UD-Q4_K_XL` | 모델 교체 시 이 값만 변경 |
+| `OLLAMA_MODEL` | `gemma4:e2b` | 모델 교체 시 이 값만 변경. Q8 승격은 `gemma4:e2b-it-q8_0` |
 | `OLLAMA_TIMEOUT_SEC` | `60` | 단일 호출 타임아웃 |
 | `IMAGE_DOWNLOAD_TIMEOUT_SEC` | `10` | S3 다운로드 타임아웃 |
 | `IMAGE_MAX_EDGE_PX` | `896` | 리사이즈 한도 (Gemma 비전 입력 사이즈) |
@@ -210,7 +207,8 @@ volumes:
 |---|---|
 | 첫 배포 후 모델 pull (수 GB) | EC2에 수동 `ollama pull` 1회. CI/CD에 넣지 않음. |
 | CPU 추론 속도 (이미지 1장 30초+) | 비동기 + 한 장씩 호출 + 입력 리사이즈로 완화. 문제 시 모델/양자화 재선택. |
-| Ollama OOM (swap 0) | `mem_limit: 6g` + 모니터링. 필요 시 swap 추가 또는 인스턴스 업그레이드. |
+| Ollama OOM (swap 0) | `mem_limit: 10g` + 모니터링. 필요 시 swap 추가 또는 인스턴스 업그레이드. |
+| Gemma 4 runtime 호환 | unsloth 빌드는 v0.23.2에서 `unknown architecture 'gemma4'`로 거부. 공식 라이브러리 `gemma4:e2b`만 사용. |
 | 동시에 회원가입 다발로 큐 폭주 | 워커 prefetch=1, 큐는 RabbitMQ가 보존. 사용자 1명당 최대 10개 메시지. |
 | 모델 응답이 JSON 어김 | `format: "json"` + 화이트리스트로 강제. 깨지면 빈 배열. |
 | 한국어 태그 매칭 실패 | 정확 일치만 통과. 영어로 답하면 사전 또는 프롬프트 재조정. |

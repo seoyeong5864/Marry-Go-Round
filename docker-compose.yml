@@ -96,7 +96,7 @@ services:
     image: ollama/ollama:latest
     container_name: marry-go-round-ollama
     restart: unless-stopped
-    mem_limit: 6g
+    mem_limit: 10g
     volumes:
       - ollama_data:/root/.ollama
     networks:
