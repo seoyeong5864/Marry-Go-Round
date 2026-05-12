@@ -1,4 +1,4 @@
-<!-- 백엔드와 AI 서버 사이의 인터페이스(REST + RabbitMQ) 명세서 -->
+
 
 # AI 서버 인터페이스 명세 (백엔드 협업용)
 
@@ -31,15 +31,17 @@
 
 ## 1. RabbitMQ 토폴로지
 
-| 항목 | 값 |
-|---|---|
-| Exchange | `ai.events` (type. topic, durable. true) |
-| Queue | `ai.image-tag.q` (durable. true) |
-| Routing keys | `image.tag.requested`, `image.tag.deleted` |
-| Dead Letter Exchange | `ai.dlx` (type. topic, durable. true) |
-| Dead Letter Queue | `ai.image-tag.dlq` (durable. true) |
-| Bindings | `ai.image-tag.q ← ai.events ← image.tag.*` |
-| Message properties | `delivery_mode = 2` (persistent), `content_type = application/json`, `content_encoding = utf-8` |
+
+| 항목                   | 값                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| Exchange             | `ai.events` (type. topic, durable. true)                                                        |
+| Queue                | `ai.image-tag.q` (durable. true)                                                                |
+| Routing keys         | `image.tag.requested`, `image.tag.deleted`                                                      |
+| Dead Letter Exchange | `ai.dlx` (type. topic, durable. true)                                                           |
+| Dead Letter Queue    | `ai.image-tag.dlq` (durable. true)                                                              |
+| Bindings             | `ai.image-tag.q ← ai.events ← image.tag.`*                                                      |
+| Message properties   | `delivery_mode = 2` (persistent), `content_type = application/json`, `content_encoding = utf-8` |
+
 
 ---
 
@@ -63,15 +65,17 @@
 }
 ```
 
-| 필드 | 타입 | 필수 | 설명 |
-|---|---|---|---|
-| `event` | string | Y | 고정값 `IMAGE_TAG_REQUESTED` |
-| `occurred_at` | string(ISO 8601, KST) | Y | 백엔드 발행 시각 |
-| `request_id` | string(UUID) | Y | 추적용. 워커 로그에 그대로 남김 |
-| `user_id` | number | Y | `users.id` |
-| `image_id` | number | Y | `user_images.id` (DB 행 PK가 됨) |
-| `image_url` | string | Y | S3에서 접근 가능한 URL (presigned 또는 public). 60초 이상 유효 권장 |
-| `source` | enum | Y | `SIGNUP` / `PROFILE_UPDATE` |
+
+| 필드            | 타입                    | 필수  | 설명                                                  |
+| ------------- | --------------------- | --- | --------------------------------------------------- |
+| `event`       | string                | Y   | 고정값 `IMAGE_TAG_REQUESTED`                           |
+| `occurred_at` | string(ISO 8601, KST) | Y   | 백엔드 발행 시각                                           |
+| `request_id`  | string(UUID)          | Y   | 추적용. 워커 로그에 그대로 남김                                  |
+| `user_id`     | number                | Y   | `users.id`                                          |
+| `image_id`    | number                | Y   | `user_images.id` (DB 행 PK가 됨)                       |
+| `image_url`   | string                | Y   | S3에서 접근 가능한 URL (presigned 또는 public). 60초 이상 유효 권장 |
+| `source`      | enum                  | Y   | `SIGNUP` / `PROFILE_UPDATE`                         |
+
 
 발행 규칙.
 
@@ -93,13 +97,15 @@
 }
 ```
 
-| 필드 | 타입 | 필수 | 설명 |
-|---|---|---|---|
-| `event` | string | Y | 고정값 `IMAGE_TAG_DELETED` |
-| `occurred_at` | string(ISO 8601, KST) | Y | |
-| `request_id` | string(UUID) | Y | |
-| `user_id` | number | Y | |
-| `image_id` | number | Y | 삭제할 행 PK |
+
+| 필드            | 타입                    | 필수  | 설명                      |
+| ------------- | --------------------- | --- | ----------------------- |
+| `event`       | string                | Y   | 고정값 `IMAGE_TAG_DELETED` |
+| `occurred_at` | string(ISO 8601, KST) | Y   |                         |
+| `request_id`  | string(UUID)          | Y   |                         |
+| `user_id`     | number                | Y   |                         |
+| `image_id`    | number                | Y   | 삭제할 행 PK                |
+
 
 발행 규칙.
 
@@ -119,8 +125,8 @@
 4. Ollama VLM 호출 → JSON 파싱 → 화이트리스트 정규화 (최대 3개).
 5. 성공 → `tags`, `status='COMPLETED'`, `updated_at` upsert → ACK.
 6. 실패 분기.
-   - 일시 오류(네트워크/타임아웃 등) → NACK(`requeue=false`) → DLQ 이동.
-   - 데이터 오류(다운로드 404, 모델 거부 등) → `status='FAILED'`, `error_message` 기록 후 ACK.
+  - 일시 오류(네트워크/타임아웃 등) → NACK(`requeue=false`) → DLQ 이동.
+  - 데이터 오류(다운로드 404, 모델 거부 등) → `status='FAILED'`, `error_message` 기록 후 ACK.
 
 ### 3.2 삭제 요청 처리 (`image.tag.deleted`)
 
@@ -216,12 +222,14 @@ Content-Type: application/json
 
 상태 코드.
 
-| 코드 | 상황 |
-|---|---|
-| 200 | 정상 |
+
+| 코드  | 상황          |
+| --- | ----------- |
+| 200 | 정상          |
 | 400 | 필드 누락/형식 오류 |
 | 422 | 이미지 다운로드 실패 |
-| 504 | 모델 응답 타임아웃 |
+| 504 | 모델 응답 타임아웃  |
+
 
 ---
 
@@ -252,3 +260,4 @@ Content-Type: application/json
 ## 8. 변경 로그
 
 - 2026-05-12: 초안. RabbitMQ 토폴로지, 두 가지 이벤트 메시지, 시나리오, 검증용 HTTP API 정의.
+

@@ -68,6 +68,12 @@ services:
     image: ${AI_SERVER_IMAGE:-marry-go-round-ai:local}
     container_name: marry-go-round-ai
     restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-prod}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL}
+    depends_on:
+      - ollama
     networks:
       - app-net
     healthcheck:
@@ -81,6 +87,16 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: marry-go-round-ollama
+    restart: unless-stopped
+    mem_limit: 6g
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - app-net
 
   rabbitmq:
     image: rabbitmq:3.13-management
@@ -158,3 +174,4 @@ volumes:
   postgres_data:
   redis_data:
   rabbitmq_data:
+  ollama_data:
