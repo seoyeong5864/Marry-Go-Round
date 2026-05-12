@@ -13,11 +13,17 @@ export function LoginPage({ onLogin, onSignupClick, onPasswordResetClick, onBack
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string; submit?: string }>({});
   const [isLoading, setIsLoading] = useState(false);
+  const [isShaking, setIsShaking] = useState(false);
   const emailInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setTimeout(() => emailInputRef.current?.focus(), 100);
   }, []);
+
+  const triggerShake = () => {
+    setIsShaking(true);
+    setTimeout(() => setIsShaking(false), 500);
+  };
 
   const validateForm = () => {
     const newErrors: { email?: string; password?: string } = {};
@@ -50,154 +56,121 @@ export function LoginPage({ onLogin, onSignupClick, onPasswordResetClick, onBack
         setErrors({});
       } catch (err: any) {
         setErrors({ ...errors, submit: err.message || '로그인에 실패했습니다.' });
+        triggerShake();
       } finally {
         setIsLoading(false);
       }
+    } else {
+      triggerShake();
     }
   };
 
   return (
-    <div className="bg-background text-on-background font-body-md min-h-screen flex flex-col">
-      <header className="bg-white fixed top-0 w-full z-50 border-b border-zinc-100 shadow-sm flex justify-between items-center px-6 h-16 mx-auto">
-        <div className="flex items-center gap-2 cursor-pointer" onClick={onBack}>
+    <div className="bg-gradient-to-br from-primary-50 via-white to-primary-100 text-zinc-900 font-body-md min-h-screen flex flex-col relative overflow-hidden">
+      {/* Decorative background blobs */}
+      <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-primary-300 rounded-full mix-blend-multiply filter blur-[120px] opacity-30 animate-blob pointer-events-none"></div>
+      <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-pink-300 rounded-full mix-blend-multiply filter blur-[120px] opacity-30 animate-blob animation-delay-2000 pointer-events-none"></div>
+
+      <header className="bg-white/40 backdrop-blur-md fixed top-0 w-full z-50 border-b border-white/50 shadow-sm flex justify-between items-center px-6 h-16 mx-auto">
+        <div className="flex items-center gap-2 cursor-pointer transition-opacity hover:opacity-80 active:scale-95" onClick={onBack}>
           <img src="/logo.png" alt="Marry Go Round 로고" className="h-8 w-auto object-contain" />
           <span className="text-xl font-bold tracking-tight text-primary-600 font-display-lg hidden md:block">Marry Go Round</span>
         </div>
-        <nav className="hidden md:flex gap-6 items-center">
-          <button onClick={onSignupClick} className="font-headline-md text-sm font-medium text-zinc-500 hover:text-primary-600 transition-colors active:opacity-80">
-            회원가입
-          </button>
-        </nav>
       </header>
 
-      <main className="flex-grow flex flex-col lg:flex-row pt-16 min-h-[calc(100vh-80px)]">
-        <div className="hidden lg:flex lg:w-5/12 bg-primary-600 relative overflow-hidden flex-col p-12 justify-center text-white">
-          <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_bottom_left,_var(--tw-gradient-stops))] from-white to-transparent" />
-          <div className="relative z-10 space-y-6 max-w-lg">
-            <h1 className="font-display-lg text-[52px] leading-[62px] xl:text-display-lg xl:leading-[72px] break-keep">
-              <span className="block whitespace-nowrap">다시 만나서</span>
-              <span className="block whitespace-nowrap">반가워요.</span>
+      <main className="flex-grow flex items-center justify-center p-6 pt-24 relative z-10 w-full">
+        <div className={`w-full max-w-[480px] bg-white/60 backdrop-blur-2xl border border-white/60 shadow-[0_8px_40px_rgb(0,0,0,0.06)] rounded-[2.5rem] p-8 sm:p-12 animate-in slide-in-from-bottom-12 fade-in duration-1000 ${isShaking ? 'animate-[shake_0.5s_ease-in-out]' : ''}`}>
+          
+          <div className="mb-10 text-center">
+            <h1 className="font-display-lg text-[32px] leading-[44px] font-extrabold text-zinc-900 break-keep">
+              반가워요!<br />
+              <span className="text-primary-600">다시 만나서 기뻐요.</span>
             </h1>
-            <p className="font-body-lg text-body-lg leading-8 text-primary-100 break-keep">
-              <span className="block whitespace-nowrap">로그인하고 나에게 맞는</span>
-              <span className="block whitespace-nowrap">소개팅 세션과 이어진 대화를 확인해보세요.</span>
-            </p>
           </div>
-        </div>
 
-        <div className="w-full lg:w-7/12 flex flex-col justify-center bg-surface-container-lowest">
-          <div className="w-full max-w-md mx-auto p-8 sm:p-12">
-            <div className="mb-10 text-center lg:text-left">
-              <h2 className="font-headline-lg text-headline-lg text-on-surface">로그인</h2>
-              <p className="mt-2 font-body-md text-body-md text-on-surface-variant">
-                계정에 등록한 이메일과 비밀번호를 입력해주세요.
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div>
-                <label className="block font-label-md text-label-md text-on-surface mb-2" htmlFor="email">이메일</label>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="space-y-4">
+              <div className="relative">
                 <input
                   ref={emailInputRef}
                   type="email"
-                  id="email"
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
                     setErrors({ ...errors, email: undefined });
                   }}
-                  className={`block w-full px-4 py-3 rounded-lg border bg-surface-bright text-on-surface focus:ring-2 focus:outline-none transition-colors font-body-md text-body-md ${
-                    errors.email ? 'border-red-300 focus:border-red-500 focus:ring-red-200' : 'border-zinc-300 focus:border-primary-500 focus:ring-primary-200'
+                  className={`block w-full px-5 py-4 rounded-2xl border-none bg-white/50 backdrop-blur-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:ring-2 transition-all font-body-lg text-lg shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)] ${
+                    errors.email ? 'focus:ring-red-400 ring-1 ring-red-400' : 'focus:ring-primary-500'
                   }`}
-                  placeholder="you@example.com"
+                  placeholder="이메일 주소"
                 />
-                {errors.email && <p className="mt-1 text-sm text-red-500 font-body-md">{errors.email}</p>}
+                {errors.email && <p className="mt-2 text-sm text-red-500 font-medium px-1 animate-in slide-in-from-top-1 fade-in duration-200">{errors.email}</p>}
               </div>
 
-              <div>
-                <label className="block font-label-md text-label-md text-on-surface mb-2" htmlFor="password">비밀번호</label>
+              <div className="relative">
                 <input
                   type="password"
-                  id="password"
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     setErrors({ ...errors, password: undefined });
                   }}
-                  className={`block w-full px-4 py-3 rounded-lg border bg-surface-bright text-on-surface focus:ring-2 focus:outline-none transition-colors font-body-md text-body-md ${
-                    errors.password ? 'border-red-300 focus:border-red-500 focus:ring-red-200' : 'border-zinc-300 focus:border-primary-500 focus:ring-primary-200'
+                  className={`block w-full px-5 py-4 rounded-2xl border-none bg-white/50 backdrop-blur-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:ring-2 transition-all font-body-lg text-lg shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)] ${
+                    errors.password ? 'focus:ring-red-400 ring-1 ring-red-400' : 'focus:ring-primary-500'
                   }`}
-                  placeholder="비밀번호를 입력해주세요"
+                  placeholder="비밀번호"
                 />
-                {errors.password && <p className="mt-1 text-sm text-red-500 font-body-md">{errors.password}</p>}
+                {errors.password && <p className="mt-2 text-sm text-red-500 font-medium px-1 animate-in slide-in-from-top-1 fade-in duration-200">{errors.password}</p>}
               </div>
-
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <input
-                    id="remember-me"
-                    name="remember-me"
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-zinc-300 text-primary-600 focus:ring-primary-500"
-                  />
-                  <label htmlFor="remember-me" className="ml-2 block text-sm text-on-surface-variant font-body-md">
-                    로그인 상태 유지
-                  </label>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={onPasswordResetClick}
-                  className="font-label-md text-sm text-primary-600 hover:text-primary-700 transition-colors"
-                >
-                  비밀번호 찾기
-                </button>
-              </div>
-
-              {errors.submit && <div className="p-3 bg-red-50 text-red-500 rounded-lg text-sm text-center font-body-md border border-red-100 mb-4">{errors.submit}</div>}
-
-              <button
-                type="submit"
-                disabled={isLoading}
-                className={`w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm font-label-md text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors text-lg ${
-                  isLoading ? 'bg-primary-400 cursor-not-allowed opacity-70' : 'bg-primary-600 hover:bg-primary-700'
-                }`}
-              >
-                {isLoading ? (
-                  <span className="flex items-center gap-2">
-                    <svg className="animate-spin -ml-1 mr-2 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    로그인 중...
-                  </span>
-                ) : '로그인'}
-              </button>
-            </form>
-
-            <div className="mt-8 text-center">
-              <p className="font-body-md text-sm text-on-surface-variant">
-                아직 계정이 없으신가요?{' '}
-                <button
-                  type="button"
-                  onClick={onSignupClick}
-                  className="font-label-md text-primary-600 hover:text-primary-700 transition-colors"
-                >
-                  회원가입
-                </button>
-              </p>
             </div>
+
+            {errors.submit && (
+              <div className="p-4 bg-red-50/80 backdrop-blur-md text-red-500 rounded-xl text-sm text-center font-medium border border-red-100 animate-in slide-in-from-top-2 fade-in duration-300">
+                {errors.submit}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className={`w-full h-[60px] rounded-2xl font-bold text-lg text-white shadow-xl hover:shadow-2xl active:scale-95 transition-all duration-300 mt-6 ${
+                isLoading ? 'bg-primary-400 cursor-wait' : 'bg-primary-600 hover:bg-primary-700'
+              }`}
+            >
+              {isLoading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <svg className="animate-spin h-6 w-6 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                </span>
+              ) : '로그인'}
+            </button>
+          </form>
+
+          <div className="mt-10 flex items-center justify-center gap-4 text-[13px] font-medium text-zinc-500">
+            <span className="text-zinc-400">아직 계정이 없으신가요?</span>
+            <button onClick={onSignupClick} className="text-primary-600 font-bold hover:text-primary-700 transition-colors">회원가입</button>
           </div>
         </div>
       </main>
 
-      <footer className="bg-zinc-50 border-t border-zinc-200 w-full py-6 flex flex-col md:flex-row justify-between items-center px-8 z-10 relative">
-        <div className="flex gap-4 mt-4 md:mt-0">
-          <a className="font-headline-md text-xs text-zinc-500 hover:text-primary-600 underline" href="#">개인정보처리방침</a>
-          <a className="font-headline-md text-xs text-zinc-500 hover:text-primary-600 underline" href="#">이용약관</a>
-          <a className="font-headline-md text-xs text-zinc-500 hover:text-primary-600 underline" href="#">도움말</a>
+      <footer className="w-full py-6 flex flex-col md:flex-row justify-center items-center gap-4 z-10 relative">
+        <div className="flex gap-4">
+          <a className="font-medium text-xs text-zinc-400 hover:text-primary-600 transition-colors" href="#">개인정보처리방침</a>
+          <a className="font-medium text-xs text-zinc-400 hover:text-primary-600 transition-colors" href="#">이용약관</a>
+          <a className="font-medium text-xs text-zinc-400 hover:text-primary-600 transition-colors" href="#">도움말</a>
         </div>
       </footer>
+      
+      {/* Custom Keyframes for Shake Animation */}
+      <style dangerouslySetInnerHTML={{__html: `
+        @keyframes shake {
+          0%, 100% { transform: translateX(0); }
+          10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+          20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+      `}} />
     </div>
   );
 }

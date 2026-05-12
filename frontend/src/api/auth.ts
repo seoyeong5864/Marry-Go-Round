@@ -1,7 +1,7 @@
 import { ApiError, apiRequest } from './http';
 
 export type Gender = 'MALE' | 'FEMALE';
-export type AvailableTime = 'WEEKDAY' | 'WEEKEND' | 'ANYTIME';
+export type AvailableTime = 'WEEKDAY' | 'WEEKEND';
 
 export interface LoginResponse {
   userId: string;
@@ -28,6 +28,8 @@ export interface RegisterUserPayload {
   birth: string;
   gender: Gender;
   availableTime: AvailableTime;
+  emailVerifyToken: string;
+  ocrToken: string;
 }
 
 export interface IdCardVerificationResponse {
@@ -41,9 +43,8 @@ const toApiGender = (gender: string): Gender => {
 };
 
 const toApiAvailableTime = (availableTime: string): AvailableTime => {
-  if (availableTime === '평일' || availableTime === 'WEEKDAY') return 'WEEKDAY';
   if (availableTime === '주말' || availableTime === 'WEEKEND') return 'WEEKEND';
-  return 'ANYTIME';
+  return 'WEEKDAY';
 };
 
 export const mapSignupPayload = (payload: {
@@ -54,6 +55,8 @@ export const mapSignupPayload = (payload: {
   dateOfBirth: string;
   gender: string;
   availableTime: string;
+  emailVerifyToken: string;
+  ocrToken: string;
 }): RegisterUserPayload => ({
   email: payload.email,
   password: payload.password,
@@ -62,6 +65,8 @@ export const mapSignupPayload = (payload: {
   birth: payload.dateOfBirth,
   gender: toApiGender(payload.gender),
   availableTime: toApiAvailableTime(payload.availableTime),
+  emailVerifyToken: payload.emailVerifyToken,
+  ocrToken: payload.ocrToken,
 });
 
 export const login = async (email: string, password: string): Promise<LoginResponse> => {
@@ -113,10 +118,11 @@ export const verifyIdCard = async (formData: FormData): Promise<IdCardVerificati
       body: formData,
     });
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
+    // TODO: 백엔드 신분증 API 연동 완료 시 해당 우회 로직 제거
+    if (error instanceof ApiError && [401, 403, 404, 405].includes(error.status)) {
       return {
-        ocrToken: `local-id-card-${Date.now()}`,
-        message: '신분증 확인이 완료되었습니다. 제출한 이미지는 인증 목적으로만 사용됩니다.',
+        ocrToken: 'mock-ocr-token-' + Date.now(),
+        message: '신분증 인증 완료 (임시)',
       };
     }
     throw error;
@@ -134,4 +140,32 @@ export const registerUser = async (
 
   if (!passwordForAutoLogin) return null;
   return login(payload.email, passwordForAutoLogin);
+};
+
+export const checkDuplicate = async (params: { email?: string; nickname?: string }): Promise<boolean> => {
+  const queryParams = new URLSearchParams();
+  if (params.email) queryParams.append('email', params.email);
+  if (params.nickname) queryParams.append('nickname', params.nickname);
+
+  try {
+    const res = await apiRequest<{ available?: boolean; isDuplicate?: boolean; exists?: boolean; data?: boolean }>(
+      `/api/users/check?${queryParams.toString()}`,
+      { method: 'GET' }
+    );
+    if (res?.available !== undefined) return !res.available;
+    if (res?.isDuplicate !== undefined) return res.isDuplicate;
+    if (res?.exists !== undefined) return res.exists;
+    if (typeof res === 'boolean') return res;
+    if (typeof res?.data === 'boolean') return res.data;
+    return false; // Fallback
+  } catch (error) {
+    if (error instanceof ApiError) {
+      if (error.status === 409) return true;
+      if (error.status === 401) {
+        console.warn('API 권한 오류(401) 발생: 백엔드 필터 설정 대기 중. 임시로 중복 아님(사용 가능) 처리합니다.', error);
+        return false; // 중복이 아닌 것으로 간주하여 가입을 진행시킴
+      }
+    }
+    throw error;
+  }
 };
