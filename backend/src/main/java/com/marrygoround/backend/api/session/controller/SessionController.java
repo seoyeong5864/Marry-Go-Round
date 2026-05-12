@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.UUID;
 
-@Tag(name = "세션", description = "소개팅 세션 API")
+@Tag(name = "sessions-controller")
 @RestController
 @RequestMapping("/api/sessions")
 @RequiredArgsConstructor

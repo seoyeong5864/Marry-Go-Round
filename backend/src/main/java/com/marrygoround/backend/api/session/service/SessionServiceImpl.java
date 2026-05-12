@@ -139,6 +139,7 @@ public class SessionServiceImpl implements SessionService {
         LocalDate scheduledDate = calculateScheduledDate(pool);
         LocalDateTime deadline = calculateDeadline(pool, scheduledDate);
 
+        // TODO: 동시성 이슈 방지를 위해 향후 Unique Index 또는 분산 락/비관적 락 도입 고려해보기
         if (participantRepository.existsByUserIdAndStatusIn(
                 userId,
                 List.of(SessionParticipantStatus.APPLIED, SessionParticipantStatus.MATCHED)
@@ -194,6 +195,10 @@ public class SessionServiceImpl implements SessionService {
      * @return 소개팅 배치 풀
      */
     private Pool determinePool(AvailableTime availableTime) {
+        if (availableTime == null) {
+            throw new GlobalException(ResultCode.INVALID_INPUT);
+        }
+        
         return switch (availableTime) {
             case WEEKDAY -> Pool.WEEKDAY;
             case WEEKEND -> Pool.WEEKEND;
@@ -222,22 +227,31 @@ public class SessionServiceImpl implements SessionService {
      */
     private LocalDate calculateScheduledDate(Pool pool) {
         return switch (pool) {
-            case WEEKDAY -> nextOccurrence(DayOfWeek.WEDNESDAY);
-            case WEEKEND -> nextOccurrence(DayOfWeek.SATURDAY);
+            case WEEKDAY -> nextOccurrenceWithDeadlineCheck(DayOfWeek.WEDNESDAY, pool);
+            case WEEKEND -> nextOccurrenceWithDeadlineCheck(DayOfWeek.SATURDAY, pool);
         };
     }
 
     /**
      * 오늘 이후 가장 가까운 특정 요일 날짜를 반환한다.
-     * 오늘이 대상 요일이면 다음 주 동일 요일을 반환한다.
+     * 단, 해당 날짜의 취소 마감일이 이미 지났다면 그 다음 주 요일을 반환한다.
      *
      * @param targetDay 찾을 요일
+     * @param pool      해당 풀 (마감일 계산용)
      * @return 다음 해당 요일의 날짜
      */
-    private LocalDate nextOccurrence(DayOfWeek targetDay) {
+    private LocalDate nextOccurrenceWithDeadlineCheck(DayOfWeek targetDay, Pool pool) {
         LocalDate today = LocalDate.now();
         int daysUntil = (targetDay.getValue() - today.getDayOfWeek().getValue() + 7) % 7;
-        return daysUntil == 0 ? today.plusWeeks(1) : today.plusDays(daysUntil);
+        LocalDate nextTarget = daysUntil == 0 ? today.plusWeeks(1) : today.plusDays(daysUntil);
+        
+        LocalDateTime deadline = calculateDeadline(pool, nextTarget);
+        if (!LocalDateTime.now().isBefore(deadline)) {
+            // 마감일이 이미 지났다면 1주일 뒤로 배정
+            return nextTarget.plusWeeks(1);
+        }
+        
+        return nextTarget;
     }
 
     /**
