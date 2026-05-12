@@ -184,6 +184,37 @@
 
 ---
 
+## 11. AI 이미지 태깅 (별도 문서 — `ai-tagging-plan.md`, `ai-api-spec.md` 참조)
+
+상세 계획은 `Docs/ai-tagging-plan.md`, 백엔드 협업 인터페이스는 `Docs/ai-api-spec.md`. 여기엔 핵심 결정만 남긴다.
+
+- **모델**. `hf.co/unsloth/gemma-4-E2B-it-GGUF:UD-Q4_K_XL` (Ollama 직접 pull). Gemma 4 E2B, Unsloth dynamic Q4. 한국어 + 비전 지원.
+- **런타임**. Ollama 컨테이너 추가, AI 서버는 HTTP 호출. `OLLAMA_BASE_URL=http://ollama:11434`.
+- **이미지 입력**. S3 URL → AI 서버 다운로드 → 896 리사이즈 → base64. 백엔드는 `user_images.image_url`을 메시지에 그대로 넣음.
+- **처리 단위**. **이미지 1장 = 메시지 1건 = DB 행 1개**. 사용자 단위 아님. `image_id`가 PK.
+- **태그 스키마**. **10개 카테고리 중 최대 3개**. Ollama `format: "json"` + 화이트리스트 후처리.
+- **카테고리 잠정안**. 아웃도어/감성카페/반려동물/미니멀리스트/헬스·운동/맛집탐방/여행/음악·공연/패션·뷰티/게임·덕질. 기획/백엔드 컨펌 필요.
+- **DB**. 테이블 `user_image_tags(image_id PK, user_id, image_url, tags JSONB, status, error_message, ...)`. **AI 서버 전용 write**, 백엔드는 read 정책 별도 결정.
+- **호출 방식**. 비동기 RabbitMQ.
+  - Exchange `ai.events` (topic, durable)
+  - Queue `ai.image-tag.q`, Routing keys `image.tag.requested` / `image.tag.deleted`
+  - DLQ `ai.image-tag.dlq` + DLX `ai.dlx`
+- **이벤트 트리거**. 회원가입 완료(`source=SIGNUP`) / 마이페이지 이미지 등록(`source=PROFILE_UPDATE`) / 마이페이지 이미지 삭제. 모두 백엔드에서 publish.
+- **publish 보장**. 백엔드는 트랜잭션 커밋 후 publish (outbox 또는 `@TransactionalEventListener(AFTER_COMMIT)`). 합의 완료.
+- **등록/삭제 순서 보장 안 함**. 역순으로 도착하면 고아 행 발생 가능 — **고아 허용**. 매칭 시 백엔드 활성 image_id 기준으로만 사용.
+- **회원가입/등록 메시지 통합**. 단일 routing key `image.tag.requested` 공유. `source` 필드로만 구분(처리 분기 없음).
+- **사용자당 이미지 제약**. 최소 3 ~ 최대 10. 백엔드가 보장, AI 서버는 검증만.
+- **PR 분리**. PR 1(단일 이미지 동기 검증) → PR 2(테이블 + 영속화) → PR 3(RabbitMQ 워커, 등록/삭제 핸들러).
+- **폐기된 안**.
+  - 사용자 단위 단일 행 저장(`user_lifestyle_tags`) → 이미지별 등록/삭제 추적 불가라 폐기. `user_image_tags`로 재설계.
+  - "Mock 우선 후 VLM 교체"(`ai_pipeline_architecture.md` 5.1) → 처음부터 실제 VLM으로.
+- **검색 결과 주의**. 2026-05-12 기준 외부 검색이 Gemma 4를 아직 인덱싱 못 함. 모델 호환성은 사용자/실측을 신뢰.
+
+---
+
 ## 변경 로그
 
 - 2026-05-12: 초기 작성. 지금까지의 결정사항 정리.
+- 2026-05-12: §11 AI 이미지 태깅 결정 추가.
+- 2026-05-12: §11 카테고리 6→10/2→3, 단위 사용자→이미지로 재설계, 등록/삭제 이벤트 추가. `ai-api-spec.md` 신설.
+- 2026-05-12: §11 백엔드와 합의 사항 반영 — publish AFTER_COMMIT 보장, 회원가입/등록 메시지 통합, 등록/삭제 순서 보장 안 함(고아 허용).
