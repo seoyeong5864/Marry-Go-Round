@@ -1,7 +1,6 @@
 package com.marrygoround.backend.api.round.controller;
 
 import com.marrygoround.backend.api.round.dto.InitializePairingsRequest;
-import com.marrygoround.backend.api.round.dto.RoundTokenResponse;
 import com.marrygoround.backend.api.round.dto.SessionEntryTokenResponse;
 import com.marrygoround.backend.api.round.service.RoundPairingService;
 import com.marrygoround.backend.global.exception.GlobalException;
@@ -11,6 +10,8 @@ import com.marrygoround.backend.global.security.CustomUserDetails;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,24 +31,17 @@ import java.util.UUID;
 public class RoundController {
 
     private final RoundPairingService roundPairingService;
+    private final Environment environment;
 
+    // AI 연동 전 테스트용
     @PostMapping("/{sessionId}/rounds/initialize")
     public ResponseEntity<CommonResponse<Void>> initializePairings(
             @PathVariable String sessionId,
             @Valid @RequestBody InitializePairingsRequest request
     ) {
+        requireLocalProfile();
         roundPairingService.initializePairings(sessionId, request);
         return ResponseEntity.ok(CommonResponse.success(null));
-    }
-
-    @GetMapping("/{sessionId}/rounds/token")
-    public ResponseEntity<CommonResponse<RoundTokenResponse>> getRoundToken(
-            @PathVariable String sessionId,
-            @RequestParam int roundNumber,
-            @RequestParam String userId
-    ) {
-        RoundTokenResponse response = roundPairingService.getCurrentRoundToken(sessionId, roundNumber, userId);
-        return ResponseEntity.ok(CommonResponse.success(response));
     }
 
     @GetMapping("/{sessionId}/entry-token")
@@ -68,6 +62,7 @@ public class RoundController {
             @RequestParam int totalRounds,
             @RequestParam List<String> userIds
     ) {
+        requireLocalProfile();
         roundPairingService.deleteAllPairings(sessionId, totalRounds, userIds);
         return ResponseEntity.ok(CommonResponse.success(null));
     }
@@ -77,5 +72,11 @@ public class RoundController {
             throw new GlobalException(ResultCode.UNAUTHORIZED_ACCESS);
         }
         return userDetails.getUserId();
+    }
+
+    private void requireLocalProfile() {
+        if (!environment.acceptsProfiles(Profiles.of("local"))) {
+            throw new GlobalException(ResultCode.UNAUTHORIZED_ACCESS);
+        }
     }
 }

@@ -2,7 +2,6 @@ package com.marrygoround.backend.api.round.service;
 
 import com.marrygoround.backend.api.round.dto.InitializePairingsRequest;
 import com.marrygoround.backend.api.round.dto.RoundPairingInfo;
-import com.marrygoround.backend.api.round.dto.RoundTokenResponse;
 import com.marrygoround.backend.api.round.dto.SessionEntryTokenResponse;
 import com.marrygoround.backend.api.round.repository.RoundPairingRedisRepository;
 import com.marrygoround.backend.api.session.entity.SessionParticipant;
@@ -24,6 +23,7 @@ import io.openvidu.java.client.SessionProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class RoundPairingService {
 
     private final OpenVidu openVidu;
@@ -157,29 +158,6 @@ public class RoundPairingService {
     }
 
     /**
-     * 특정 라운드의 1:1 화상채팅 방 입장 토큰 발급
-     *
-     * 처리 순서:
-     *   1. Redis에서 해당 라운드의 상대방 ID와 OpenVidu 세션 ID 조회
-     *   2. OpenVidu 서버에 세션이 없으면 새로 생성, 이미 있으면 기존 세션을 재사용
-     *   3. OpenVidu 세션에 PUBLISHER 권한 연결 토큰을 생성하여 반환
-     *
-     * @param sessionId   소개팅 세션 ID (문자열)
-     * @param roundNumber 현재 라운드 번호
-     * @param userId      토큰을 발급받을 사용자 ID (문자열)
-     * @return 발급된 OpenVidu 토큰, 상대방 ID, 라운드 번호, OpenVidu 세션 ID를 담은 응답
-     * @throws GlobalException 페어링 정보가 Redis에 없는 경우 (ROUND_PAIRING_NOT_FOUND)
-     * @throws GlobalException OpenVidu 세션 생성 또는 토큰 발급 실패 시
-     */
-    public RoundTokenResponse getCurrentRoundToken(String sessionId, int roundNumber, String userId) {
-        RoundPairingInfo pairingInfo = getRequiredPairing(sessionId, roundNumber, userId);
-        io.openvidu.java.client.Session openViduSession = getOrCreateOpenViduSession(pairingInfo.getOpenViduSessionId());
-        String token = createConnectionToken(openViduSession);
-
-        return new RoundTokenResponse(token, pairingInfo.getPartnerId(), roundNumber, pairingInfo.getOpenViduSessionId());
-    }
-
-    /**
      * 현재 시각 기준 입장 가능한 방(대기방 또는 라운드방)의 토큰 자동 발급
      *
      * 처리 순서:
@@ -249,7 +227,21 @@ public class RoundPairingService {
      */
     public void deleteAllPairings(String sessionId, int totalRounds, List<String> allUserIds) {
         redisRepository.deleteAllPairings(sessionId, totalRounds, allUserIds);
-        log.info("Deleted all round pairings: sessionId={}", sessionId);
+        
+        // 메모리 누수 방지: 종료된 세션에 대한 로컬 캐시 정리
+        for (int round = 1; round <= totalRounds; round++) {
+            // 남/녀 쌍이므로 전체 참가자 수의 절반이 방의 개수
+            for (int i = 0; i < allUserIds.size() / 2; i++) {
+                String openViduSessionId = buildRoundSessionId(sessionId, round, i);
+                openViduSessionCache.remove(openViduSessionId);
+            }
+        }
+        for (String userId : allUserIds) {
+            String waitingRoomSessionId = buildWaitingRoomSessionId(sessionId, userId);
+            openViduSessionCache.remove(waitingRoomSessionId);
+        }
+
+        log.info("Deleted all round pairings and cleared session cache: sessionId={}", sessionId);
     }
 
     /**
