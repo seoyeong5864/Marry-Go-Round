@@ -3,7 +3,6 @@ import path from 'path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 
-
 function figmaAssetResolver() {
   return {
     name: 'figma-asset-resolver',
@@ -33,4 +32,19 @@ export default defineConfig({
 
   // File types to support raw imports. Never add .css, .tsx, or .ts files to this.
   assetsInclude: ['**/*.svg', '**/*.csv'],
+
+  // 👇 여기에 프록시 설정을 추가했습니다!
+  server: {
+    proxy: {
+      '/api': {
+        target: 'https://k14a102.p.ssafy.io',
+        changeOrigin: true,
+        secure: false,
+        headers: {
+          Origin: 'https://marrygoround.co.kr',
+          Referer: 'https://marrygoround.co.kr',
+        }
+      }
+    }
+  }
 })

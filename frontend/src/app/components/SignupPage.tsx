@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { mapSignupPayload, registerUser, sendVerificationCode, verifyCode, verifyIdCard } from '../../api/auth';
+import { mapSignupPayload, registerUser, sendVerificationCode, verifyCode, verifyIdCard, checkDuplicate } from '../../api/auth';
 
 interface SignupPageProps {
-  onComplete: () => void;
+  onComplete: (nickname?: string) => void;
   onBack: () => void;
   onLogin: () => void;
 }
@@ -36,6 +36,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
   const [isDraggingPhotos, setIsDraggingPhotos] = useState(false);
   const [showPhotoWarning, setShowPhotoWarning] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
+  const [nicknameCheckStatus, setNicknameCheckStatus] = useState<'none' | 'checking' | 'available' | 'duplicate'>('none');
 
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -53,6 +54,23 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
     }
     return () => clearInterval(timer);
   }, [verificationSent, emailVerified, timeLeft]);
+
+  useEffect(() => {
+    if (!formData.nickname.trim()) {
+      setNicknameCheckStatus('none');
+      return;
+    }
+    setNicknameCheckStatus('checking');
+    const timer = setTimeout(async () => {
+      try {
+        const isDuplicate = await checkDuplicate({ nickname: formData.nickname });
+        setNicknameCheckStatus(isDuplicate ? 'duplicate' : 'available');
+      } catch (e) {
+        setNicknameCheckStatus('none');
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [formData.nickname]);
 
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -74,6 +92,12 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
     setIsSending(true);
     setErrors((prev) => ({ ...prev, email: '' }));
     try {
+      const isDuplicate = await checkDuplicate({ email: formData.email });
+      if (isDuplicate) {
+        setErrors((prev) => ({ ...prev, email: '이미 가입된 이메일입니다' }));
+        setIsSending(false);
+        return;
+      }
       const res = await sendVerificationCode(formData.email);
       setVerificationSent(true);
       setTimeLeft(res.expiresIn || 300);
@@ -104,15 +128,22 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
     }
   };
 
+  const passwordRules = {
+    length: formData.password.length >= 8,
+    hasLetterAndNumber: /[A-Za-z]/.test(formData.password) && /\d/.test(formData.password),
+    hasSpecial: /[@$!%*#?&]/.test(formData.password),
+  };
+  const isPasswordValid = passwordRules.length && passwordRules.hasLetterAndNumber && passwordRules.hasSpecial;
+  const isPasswordMatch = formData.password !== '' && formData.password === formData.confirmPassword;
+
   const validateStep1 = () => {
     const newErrors: Record<string, string> = {};
 
     if (!emailVerified) newErrors.email = '이메일 인증을 완료해주세요';
-    if (!formData.password) newErrors.password = '비밀번호를 입력해주세요';
-    if (formData.password.length < 6) newErrors.password = '비밀번호는 최소 6자 이상이어야 합니다';
-    if (formData.password !== formData.confirmPassword) newErrors.confirmPassword = '비밀번호가 일치하지 않습니다';
+    if (!isPasswordValid) newErrors.password = '안전한 비밀번호 규칙을 충족해주세요';
+    if (!isPasswordMatch) newErrors.confirmPassword = '비밀번호가 일치하지 않습니다';
     if (!formData.fullName) newErrors.fullName = '실명을 입력해주세요';
-    if (!formData.nickname) newErrors.nickname = '닉네임을 입력해주세요';
+    if (nicknameCheckStatus !== 'available') newErrors.nickname = '사용 가능한 닉네임을 입력해주세요';
     if (!formData.dateOfBirth) newErrors.dateOfBirth = '생년월일을 선택해주세요';
     if (!formData.gender) newErrors.gender = '성별을 선택해주세요';
     if (!formData.availableTime) newErrors.availableTime = '참여 가능 시간을 선택해주세요';
@@ -149,17 +180,13 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
       dateOfBirth: formData.dateOfBirth,
       gender: formData.gender,
       availableTime: formData.availableTime,
-    });
-    const verificationPayload = {
       emailVerifyToken: formData.emailVerifyToken,
       ocrToken: formData.ocrToken,
-      // 프로필 사진들은 실제로는 FormData 등으로 서버에 업로드 후 URL을 받아오겠지만, Mock API이므로 생략합니다.
-    };
-    void verificationPayload;
+    });
 
     try {
       await registerUser(payload, formData.password);
-      onComplete();
+      onComplete(formData.nickname);
     } catch (e) {
       alert("회원가입 중 오류가 발생했습니다. 다시 시도해주세요.");
     } finally {
@@ -251,17 +278,17 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
 
   const isStep1Valid = 
     emailVerified &&
-    formData.password.length >= 8 &&
-    formData.password === formData.confirmPassword &&
+    isPasswordValid &&
+    isPasswordMatch &&
     formData.fullName.trim() !== '' &&
-    formData.nickname.trim() !== '' &&
+    nicknameCheckStatus === 'available' &&
     formData.dateOfBirth !== '' &&
     formData.gender !== '' &&
     formData.availableTime !== '';
 
   return (
-    <div className="bg-background text-on-background font-body-md min-h-screen flex flex-col">
-      <header className="bg-white fixed top-0 w-full z-50 border-b border-gray-100 shadow-sm flex justify-between items-center px-6 h-16 mx-auto">
+    <div className="bg-transparent text-on-background font-body-md min-h-screen flex flex-col">
+      <header className="bg-white/70 backdrop-blur-md fixed top-0 w-full z-50 border-b border-white/50 shadow-sm flex justify-between items-center px-6 h-16 mx-auto transition-all">
         <div className="flex items-center gap-2 cursor-pointer" onClick={onBack}>
           <img src="/logo.png" alt="Marry Go Round 로고" className="h-8 w-auto object-contain" />
           <span className="text-xl font-bold tracking-tight text-primary-600 font-display-lg hidden md:block">Marry Go Round</span>
@@ -273,71 +300,14 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
         </nav>
       </header>
 
-      <main className="flex-grow flex flex-col lg:flex-row pt-16 min-h-[calc(100vh-64px)]">
-        <div className="hidden lg:flex lg:w-[36%] bg-primary-600 relative overflow-hidden flex-col px-10 xl:px-16 justify-center text-white">
-          <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_bottom_left,_var(--tw-gradient-stops))] from-white to-transparent" />
+      <main className="flex-grow flex justify-center items-center p-6 lg:p-12 pt-24 min-h-screen relative bg-gradient-to-br from-primary-50 via-white to-primary-100 overflow-hidden">
+        {/* Decorative blobs */}
+        <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-primary-300 rounded-full mix-blend-multiply filter blur-[100px] opacity-40 animate-blob"></div>
+        <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-pink-300 rounded-full mix-blend-multiply filter blur-[100px] opacity-40 animate-blob animation-delay-2000"></div>
 
-          {currentStep === 1 && (
-            <div className="relative z-10 space-y-6 max-w-md">
-              <h1 className="font-display-lg text-[44px] leading-[54px] xl:text-[50px] xl:leading-[60px]">
-                <span className="block">진심이 통하는</span>
-                <span className="block">만남을 시작해요.</span>
-              </h1>
-              <p className="font-body-lg text-[17px] leading-7 xl:text-body-lg xl:leading-8 text-primary-100">
-                <span className="block">잘 맞는 사람과 만나고,</span>
-                <span className="block">진솔한 대화를 시작해보세요.</span>
-              </p>
-            </div>
-          )}
-
-          {currentStep === 2 && (
-            <div className="relative z-10 flex flex-col justify-center h-full">
-              <div className="space-y-6 max-w-[31rem] mt-auto mb-auto">
-                <h1 className="font-display-lg text-[40px] leading-[50px] xl:text-[46px] xl:leading-[56px] break-keep">
-                  <span className="block whitespace-nowrap">안전한 만남을 위해</span>
-                  <span className="block whitespace-nowrap">본인을 확인합니다.</span>
-                </h1>
-                <p className="font-body-lg text-[17px] leading-7 xl:text-body-lg xl:leading-8 text-primary-100 break-keep">
-                  <span className="block">인증된 커뮤니티 안에서</span>
-                  <span className="block">더 신뢰할 수 있는 대화를 나눌 수 있습니다.</span>
-                </p>
-              </div>
-              <div className="mb-12 flex gap-4 text-primary-100">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined">verified_user</span>
-                  <span className="font-label-md text-label-md">안전하게</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined">lock</span>
-                  <span className="font-label-md text-label-md">비공개로</span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {currentStep === 3 && (
-            <div className="relative z-10 space-y-6 max-w-md">
-              <h1 className="font-display-lg text-[44px] leading-[54px] xl:text-[50px] xl:leading-[60px]">
-                나를 보여주는 사진을 올려주세요.
-              </h1>
-              <p className="font-body-lg text-[17px] leading-7 xl:text-body-lg xl:leading-8 text-primary-100">
-                내 분위기와 취향이 드러나는 사진을 3~10장 등록해보세요.
-              </p>
-              <div className="bg-primary-700/50 border border-primary-500 p-6 rounded-xl flex items-start gap-4 mt-8">
-                <span className="material-symbols-outlined text-primary-200 mt-1">lightbulb</span>
-                <div>
-                  <h3 className="font-label-md text-label-md text-white mb-1">사진 등록 팁</h3>
-                  <p className="font-body-md text-body-md text-primary-100 text-sm">
-                    얼굴 사진뿐 아니라 취미, 좋아하는 장소, 일상의 분위기가 담긴 사진도 좋아요.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="w-full lg:w-[64%] flex flex-col justify-center bg-surface-container-lowest">
-          <div className="w-full max-w-5xl mx-auto p-8 sm:p-12 lg:p-16">
+        <div className="w-full max-w-4xl bg-white/60 backdrop-blur-2xl border border-white/60 shadow-[0_8px_40px_rgb(0,0,0,0.06)] rounded-[2.5rem] overflow-hidden flex flex-col z-10 animate-in slide-in-from-bottom-12 fade-in duration-1000 mt-8 mb-12">
+          <div className="w-full flex flex-col justify-center bg-transparent">
+            <div className="w-full max-w-5xl mx-auto p-8 sm:p-12 lg:p-16">
             {currentStep === 1 && (
               <div className="mb-10">
                 <h2 className="font-headline-lg text-headline-lg text-on-surface">계정 만들기</h2>
@@ -347,7 +317,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
 
             <form onSubmit={handleNext} className="space-y-8">
               {currentStep === 1 && (
-                <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-x-12 gap-y-8">
+                <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-x-12 gap-y-8 animate-in slide-in-from-right-8 fade-in duration-500">
                   <div className="space-y-6">
                     <h3 className="font-headline-md text-xl border-b border-surface-variant pb-2 text-on-surface">계정 정보</h3>
 
@@ -420,6 +390,20 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                         className="block w-full rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2"
                         placeholder="안전한 비밀번호를 입력해주세요"
                       />
+                      <div className="mt-3 flex flex-col sm:flex-row gap-2 sm:gap-4">
+                        <p className={`text-sm flex items-center gap-1 ${passwordRules.length ? 'text-green-600' : 'text-zinc-500'}`}>
+                          <span className="material-symbols-outlined text-[16px]">{passwordRules.length ? 'check_circle' : 'radio_button_unchecked'}</span>
+                          8자 이상
+                        </p>
+                        <p className={`text-sm flex items-center gap-1 ${passwordRules.hasLetterAndNumber ? 'text-green-600' : 'text-zinc-500'}`}>
+                          <span className="material-symbols-outlined text-[16px]">{passwordRules.hasLetterAndNumber ? 'check_circle' : 'radio_button_unchecked'}</span>
+                          영문, 숫자 포함
+                        </p>
+                        <p className={`text-sm flex items-center gap-1 ${passwordRules.hasSpecial ? 'text-green-600' : 'text-zinc-500'}`}>
+                          <span className="material-symbols-outlined text-[16px]">{passwordRules.hasSpecial ? 'check_circle' : 'radio_button_unchecked'}</span>
+                          특수문자 포함
+                        </p>
+                      </div>
                       {errors.password && <p className="mt-1 text-sm text-red-500">{errors.password}</p>}
 
                       <div className="mt-4">
@@ -432,6 +416,12 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                           className="block w-full rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2"
                           placeholder="비밀번호를 한 번 더 입력해주세요"
                         />
+                        {formData.confirmPassword && (
+                          <p className={`mt-2 text-sm flex items-center gap-1 ${isPasswordMatch ? 'text-green-600' : 'text-red-500'}`}>
+                            <span className="material-symbols-outlined text-[16px]">{isPasswordMatch ? 'check_circle' : 'error'}</span>
+                            {isPasswordMatch ? '비밀번호가 일치합니다' : '비밀번호가 일치하지 않습니다'}
+                          </p>
+                        )}
                         {errors.confirmPassword && <p className="mt-1 text-sm text-red-500">{errors.confirmPassword}</p>}
                       </div>
                     </div>
@@ -465,9 +455,14 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                           id="nickname"
                           value={formData.nickname}
                           onChange={(event) => handleChange('nickname', event.target.value)}
-                          className="block w-full rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2"
+                          className={`block w-full rounded-lg border bg-surface-bright text-on-surface focus:ring-primary-500 font-body-md text-body-md px-4 py-2 ${
+                            nicknameCheckStatus === 'duplicate' ? 'border-red-500 focus:border-red-500' : 'border-zinc-300 focus:border-primary-500'
+                          }`}
                           placeholder="어떻게 불러드릴까요?"
                         />
+                        {nicknameCheckStatus === 'checking' && <p className="mt-1 text-sm text-zinc-500">중복 확인 중...</p>}
+                        {nicknameCheckStatus === 'available' && <p className="mt-1 text-sm text-green-600 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">check_circle</span>사용 가능한 닉네임입니다</p>}
+                        {nicknameCheckStatus === 'duplicate' && <p className="mt-1 text-sm text-red-500 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">error</span>이미 사용 중인 닉네임입니다</p>}
                         {errors.nickname && <p className="mt-1 text-sm text-red-500">{errors.nickname}</p>}
                       </div>
                     </div>
@@ -514,7 +509,6 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                         {[
                           { value: 'WEEKDAY', label: '평일' },
                           { value: 'WEEKEND', label: '주말' },
-                          { value: 'ANYTIME', label: '언제든지' },
                         ].map((time) => (
                           <button
                             key={time.value}
@@ -537,7 +531,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
               )}
 
               {currentStep === 2 && (
-                <div className="flex flex-col min-h-full w-full">
+                <div className="flex flex-col min-h-full w-full animate-in slide-in-from-right-8 fade-in duration-500">
                   <div className="mb-12">
                     <div className="flex justify-between items-center mb-2">
                       <span className="font-label-md text-label-md text-zinc-500">2 / 3단계</span>
@@ -645,7 +639,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
               )}
 
               {currentStep === 3 && (
-                <div className="flex flex-col min-h-full w-full max-w-2xl mx-auto">
+                <div className="flex flex-col min-h-full w-full max-w-2xl mx-auto animate-in slide-in-from-right-8 fade-in duration-500">
                   <div className="mb-8">
                     <div className="flex justify-between items-center mb-2">
                       <span className="font-label-md text-label-md text-zinc-500">3 / 3단계</span>
@@ -715,7 +709,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                   <button
                     type="submit"
                     disabled={(currentStep === 1 && !isStep1Valid) || (currentStep === 2 && !formData.ocrToken) || (currentStep === 3 && isRegistering)}
-                    className={`w-full sm:w-auto px-8 py-3 text-white font-label-md text-label-md rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-colors flex items-center justify-center gap-2 ${
+                    className={`w-full sm:w-auto px-8 py-3 text-white font-label-md text-label-md rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-all active:scale-95 flex items-center justify-center gap-2 ${
                       currentStep === 3 && profilePhotos.length < 3
                         ? 'bg-zinc-300 hover:bg-zinc-400 cursor-pointer shadow-none'
                         : 'bg-primary-600 hover:bg-primary-700 shadow-[0_4px_20px_rgba(219,39,119,0.3)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-primary-600'
@@ -749,9 +743,9 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
               </div>
             )}
           </div>
+          </div>
         </div>
       </main>
-
       {/* Photo Validation Modal */}
       {showPhotoWarning && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
