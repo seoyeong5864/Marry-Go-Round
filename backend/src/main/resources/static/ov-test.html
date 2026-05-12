@@ -94,13 +94,11 @@
 
 <div class="section">
   <h3>2. 화상채팅 참여</h3>
-  <p>두 개의 브라우저 탭에서 각각 다른 userId로 입장하세요.</p>
-  <label>Session ID</label>
-  <input id="sessionId" value="session-001" />
-  <label>Round Number</label>
-  <input id="roundNumber" value="1" type="number" />
-  <label>User ID (나의 ID)</label>
-  <input id="userId" value="male-1" />
+  <p>두 개의 브라우저 탭에서 각각 다른 계정으로 로그인 후 입장하세요.</p>
+  <label>Session ID (UUID)</label>
+  <input id="sessionId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" style="width:340px" />
+  <label>JWT Access Token</label>
+  <input id="jwtToken" placeholder="로그인 후 발급된 accessToken 입력" style="width:340px" />
   <br>
   <button class="btn-join" id="btn-join" onclick="joinSession()" disabled>입장 (카메라 연결)</button>
   <button class="btn-toggle" id="btn-toggle-video" onclick="toggleLocalVideo()" disabled>카메라 켜기</button>
@@ -391,8 +389,7 @@
 
   async function joinSession() {
     const sessionId = document.getElementById('sessionId').value.trim();
-    const roundNumber = document.getElementById('roundNumber').value;
-    const userId = document.getElementById('userId').value.trim();
+    const jwtToken = document.getElementById('jwtToken').value.trim();
     const statusEl = getStatusElement();
 
     if (!window.OpenVidu) {
@@ -401,9 +398,9 @@
       return;
     }
 
-    if (!sessionId || !userId) {
+    if (!sessionId || !jwtToken) {
       statusEl.style.color = 'red';
-      statusEl.textContent = '❌ sessionId와 userId를 입력하세요.';
+      statusEl.textContent = '❌ Session ID와 JWT 토큰을 입력하세요.';
       return;
     }
 
@@ -427,7 +424,9 @@
     statusEl.textContent = '토큰 발급 중...';
 
     try {
-      const res = await fetch(`/api/sessions/${sessionId}/rounds/token?roundNumber=${roundNumber}&userId=${userId}`);
+      const res = await fetch(`/api/sessions/${sessionId}/entry-token`, {
+        headers: { 'Authorization': `Bearer ${jwtToken}` }
+      });
       const data = await res.json();
 
       if (!res.ok) {
@@ -438,7 +437,7 @@
       }
 
       const token = data.data.openViduToken;
-      currentPartnerId = data.data.partnerId;
+      currentPartnerId = data.data.partnerUserId;
       const openViduSessionId = data.data.openViduSessionId;
       const OV = new window.OpenVidu();
       const nextSession = OV.initSession();
@@ -511,7 +510,7 @@
 
       statusEl.textContent = `토큰 발급 완료. 세션(${openViduSessionId}) 연결 중...`;
 
-      await nextSession.connect(token, JSON.stringify({ userId }));
+      await nextSession.connect(token);
 
       const nextPublisher = await OV.initPublisherAsync(getLocalContainer(), {
         audioSource: undefined,

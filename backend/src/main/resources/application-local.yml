@@ -28,4 +28,4 @@ cookie:
   secure: false
 
 email:
-  dev-mode: true
+  dev-mode: false
