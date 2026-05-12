@@ -4,9 +4,10 @@ from app.api.router import api_router
 from app.core.config import get_settings
 from fastapi.responses import JSONResponse
 
-# ---------OCR 위한 라이브러리 추가--------
+# 로그
+from app.utils.logger import logger
+# OCR 
 from app.services.ocr_services import run_ocr
-# ----------------------------------------
 
 settings = get_settings()
 
@@ -41,20 +42,32 @@ async def extract_id_info(idCardImage: UploadFile = File(...)):
         
         result = run_ocr(contents)
 
-        if result is None or not result.get("name"):
-            print("[FAIL] : 인식 결과가 없거나 실패함")
+        if result is None:
+            logger.error("인식 결과가 없거나 실패함")
             return JSONResponse(
                 status_code=400,
                 content={
                         "status_code": 400,
-                        "message" : "Image is wrong or can't recognize"
+                        "message" : "인식 결과가 없거나 실패함"
                     }
             )
-        print("[SUCCESS] : OCR 정보 추출 성공")
+        missing_fields = [k for k, v in result.items() if not v]
+
+        if missing_fields:
+            error_msg = f"OCR 인식 실패 (누락된 항목: {', '.join(missing_fields)})"
+            logger.error(error_msg)
+            return JSONResponse(
+                status_code=400,
+                content={
+                        "status_code": 400,
+                        "message" : error_msg
+                }
+            )
+        logger.info("OCR 정보 추출 성공")
         return result
 
     except Exception as e:
-        print(f"[ERROR] : OCR 실패 - {str(e)}", exc_info=True)
+        logger.error(f"OCR 실패 - {str(e)}")
         return JSONResponse(
             status_code=500,
             content={

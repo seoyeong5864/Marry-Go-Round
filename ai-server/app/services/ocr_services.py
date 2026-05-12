@@ -8,6 +8,8 @@ from PIL import Image
 from ultralytics import YOLO
 from paddleocr import PaddleOCR
 import gc
+# 로그
+from app.utils.logger import logger
 
 
 # 서버 시작 시 모델 로드
@@ -52,19 +54,20 @@ def clean_name(text):
 
 def run_ocr(image_bytes):
     try:
-        # print("ocr 시작")
+        # logger.info("ocr 시작")
         # 1. 업로드된 파일을 읽어서 이미지 변환
         nparr = np.frombuffer(image_bytes, np.uint8)
         img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
         if img is None:
-            # print("이미지 없음")
-            raise ValueError("Invalid Image")
+            logger.error("이미지 없음")
+            return None
+            # raise ValueError("Invalid Image")
 
         # 2. YOLO 진행
         results = YOLO_MODEL.predict(source=img, conf=0.5, imgsz=1024, verbose=False)
         extracted_data = {"name": "", "birthday": "", "sex": ""}
-        # print("YOLO 진행")
+        # logger.info("YOLO 진행")
         
         for r in results:
             for box in r.boxes:
@@ -75,6 +78,7 @@ def run_ocr(image_bytes):
                     
                     # 3. OCR 인식
                     ocr_res = OCR_ENGINE.ocr(crop, cls=False)
+                    # logger.info(f"{cls_name} OCR 인식 시작")
                     if ocr_res and ocr_res[0]:
                         text = "".join([line[1][0] for line in ocr_res[0]])
 
@@ -86,5 +90,5 @@ def run_ocr(image_bytes):
                         
         return extracted_data
     except Exception as e:
-        # print(f"[ERROR] : OCR 실패 - {e}")
+        # logger.error(f"OCR 인식 실패 : {str(e)}")
         return None
