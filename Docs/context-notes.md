@@ -39,7 +39,7 @@
 ### 1.4 AI 서버는 같은 Compose 안에서 운영
 - 처음엔 외부 FastAPI 서버 가정으로 `AI_SERVER_BASE_URL`을 외부 URL로 두려 했음.
 - 운영 단순화 위해 같은 Compose에 `ai-api`로 합치고, 내부 DNS `http://ai-api:8000` 사용.
-- 1차는 동기 요청-응답으로 매칭 검증, 2차에서 RabbitMQ 비동기 전환 예정.
+- **매칭**은 `Docs/ai-matching-api-spec.md`대로 **RabbitMQ 비동기**가 1차 계획이다(금·화 회차별 `matching.round.requested` → AI 워커 → `matching.round.completed`). 과거 메모의 “동기 검증 후 비동기 전환”은 폐기.
 
 ---
 
@@ -134,7 +134,7 @@
 
 - FastAPI + Uvicorn, 포트 8000.
 - 헬스체크는 `/api/v1/health`. Compose의 `spring-api`가 `depends_on: ai-api: service_healthy`로 대기.
-- 1차 매칭 로직은 **태그 기반 동기 호출**, 2차에서 임베딩 + RabbitMQ 비동기 전환 예정.
+- **매칭**은 `Docs/ai-matching-api-spec.md`대로 **RabbitMQ 비동기**(주 2회 금·화 회차, `matching.round.requested` → 워커 → `completed`). 동기 HTTP는 검증용만. 임베딩 기반은 추후 별도 결정.
 
 ---
 
@@ -150,7 +150,8 @@
 ## 9. 알려진 이슈 / 미완 작업
 
 - [ ] DB 마이그레이션 도구 미도입. 현재 스키마는 수동 관리. **Flyway 도입 필요**.
-- [ ] RabbitMQ Consumer(`worker.py`, `rabbitmq_client.py`) 미구현.
+- [ ] RabbitMQ Consumer(`worker.py`, `rabbitmq_client.py`) 미구현 — 이미지 태깅 + 매칭 워커.
+- [ ] RabbitMQ 매칭 큐·바인딩(`ai.matching.q`, `backend.matching.result.q`, `matching.round.*`) — `ai-matching-api-spec.md`
 - [ ] 백엔드에서 회원가입 이벤트 publish 미구현.
 - [ ] RabbitMQ end-to-end 테스트 미진행.
 - [ ] `npm audit` high severity 1건. 배포 안정화 후 점검.
@@ -211,6 +212,8 @@
   - 사용자 단위 단일 행 저장(`user_lifestyle_tags`) → 이미지별 등록/삭제 추적 불가라 폐기. `user_image_tags`로 재설계.
   - "Mock 우선 후 VLM 교체"(`ai_pipeline_architecture.md` 5.1) → 처음부터 실제 VLM으로.
 - **검색 결과 주의**. 2026-05-12 기준 외부 검색이 Gemma 4를 아직 인덱싱 못 함. 모델 호환성은 사용자/실측을 신뢰.
+- **매칭**은 `Docs/ai-matching-api-spec.md` — **RabbitMQ 비동기**(동일 `ai.events`, `matching.round.*` routing key). 금·화 회차마다 신청자 전원 `applicants`를 `requested`로 publish(`session_participants_id` = `session_participants.id`, `user_id` = UUID 문자열). AI 워커가 `user_image_tags` 기반 유사도로 남4·여4 그룹 후 `completed`/`failed` publish. 태그를 백엔드가 직접 읽을지는 `ai-api-spec.md` §6.
+- **매칭 태그·보안(확정).** 유사도는 `user_image_tags`만. COMPLETED 태그 없는 신청자는 그룹 제외·`unmatched_user_ids`만(`ai-matching-api-spec.md` §6.2). RabbitMQ·Management UI는 내부망·비공개(동 문서 §6.3).
 - **Ollama 메모리**. `mem_limit: 10g` (gemma4:e2b 약 7.2GB + KV cache + 작업 메모리 여유). 기존 `6g`는 모델 로드 시점에 OOM 위험.
 
 ---

@@ -1,8 +1,6 @@
-
-
 # AI 서버 인터페이스 명세 (백엔드 협업용)
 
-이미지 분석/태깅 기능에서 **백엔드 ↔ AI 서버**가 주고받는 모든 인터페이스를 정의한다. 구현 계획은 `ai-tagging-plan.md`에 있고, 이 문서는 **계약(Contract)** 만 다룬다.
+이미지 분석/태깅·**매칭(RabbitMQ)** 에서 **백엔드 ↔ AI 서버**가 주고받는 인터페이스를 정의한다. 구현 계획은 `ai-tagging-plan.md`에 있고, 이 문서는 **계약(Contract)** 만 다룬다.
 
 ---
 
@@ -18,8 +16,14 @@
    │                                                  ▼
    │                                       [ user_image_tags ]   ← AI 서버 전용 (write)
    │
-   │  (2) 매칭 시 태그 조회 (방식 미정 — §6 참조)
+   │  (2) 금·화 매칭 회차 — 신청자 전원 publish           │
+   │                                                  │
+   ├─── matching.round.requested ───────────────────►│  consume → 유사도 → 남4·여4 그룹
+   │                                                  │
+   │◄── matching.round.completed / failed ────────────┤  publish 결과
 ```
+
+(2) 상세는 **`Docs/ai-matching-api-spec.md`** (동일 Exchange `ai.events`, routing key만 분리).
 
 핵심 원칙.
 
@@ -42,6 +46,17 @@
 | Bindings             | `ai.image-tag.q ← ai.events ← image.tag.`*                                                      |
 | Message properties   | `delivery_mode = 2` (persistent), `content_type = application/json`, `content_encoding = utf-8` |
 
+### 1.1 매칭 (주 2회, 비동기)
+
+| 항목 | 값 |
+| --- | --- |
+| Exchange | `ai.events` (위 표와 동일) |
+| Queue (AI) | `ai.matching.q` |
+| Queue (백엔드 결과 소비) | `backend.matching.result.q` (이름은 프로젝트에 맞게 조정) |
+| Routing keys | `matching.round.requested`, `matching.round.completed`, (선택) `matching.round.failed` |
+| Dead Letter Queue | `ai.matching.dlq` |
+
+메시지 스키마·멱등·정책은 **`ai-matching-api-spec.md`** 전문을 따른다.
 
 ---
 
@@ -58,9 +73,9 @@
   "event": "IMAGE_TAG_REQUESTED",
   "occurred_at": "2026-05-12T11:25:00+09:00",
   "request_id": "uuid-v4",
-  "user_id": 104,
+  "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "image_id": 9876,
-  "image_url": "https://cdn.example.com/users/104/9876.jpg",
+  "image_url": "https://cdn.example.com/users/7c9e6679-7425-40de-944b-e07fc1f90ae7/9876.jpg",
   "source": "SIGNUP"
 }
 ```
@@ -71,7 +86,7 @@
 | `event`       | string                | Y   | 고정값 `IMAGE_TAG_REQUESTED`                           |
 | `occurred_at` | string(ISO 8601, KST) | Y   | 백엔드 발행 시각                                           |
 | `request_id`  | string(UUID)          | Y   | 추적용. 워커 로그에 그대로 남김                                  |
-| `user_id`     | number                | Y   | `users.id`                                          |
+| `user_id`     | string(UUID)          | Y   | `users.id`와 동일한 RFC 4122 문자열. `user_image_tags.user_id`·매칭 메시지(`ai-matching-api-spec.md`)와 **표현 통일**. |
 | `image_id`    | number                | Y   | `user_images.id` (DB 행 PK가 됨)                       |
 | `image_url`   | string                | Y   | S3에서 접근 가능한 URL (presigned 또는 public). 60초 이상 유효 권장 |
 | `source`      | enum                  | Y   | `SIGNUP` / `PROFILE_UPDATE`                         |
@@ -92,7 +107,7 @@
   "event": "IMAGE_TAG_DELETED",
   "occurred_at": "2026-05-12T11:30:00+09:00",
   "request_id": "uuid-v4",
-  "user_id": 104,
+  "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "image_id": 9876
 }
 ```
@@ -103,7 +118,7 @@
 | `event`       | string                | Y   | 고정값 `IMAGE_TAG_DELETED` |
 | `occurred_at` | string(ISO 8601, KST) | Y   |                         |
 | `request_id`  | string(UUID)          | Y   |                         |
-| `user_id`     | number                | Y   |                         |
+| `user_id`     | string(UUID)          | Y   | `users.id` 문자열                         |
 | `image_id`    | number                | Y   | 삭제할 행 PK                |
 
 
@@ -204,8 +219,8 @@ Content-Type: application/json
 
 {
   "image_id": 9876,
-  "user_id": 104,
-  "image_url": "https://cdn.example.com/users/104/9876.jpg"
+  "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "image_url": "https://cdn.example.com/users/7c9e6679-7425-40de-944b-e07fc1f90ae7/9876.jpg"
 }
 ```
 
@@ -214,7 +229,7 @@ Content-Type: application/json
 ```json
 {
   "image_id": 9876,
-  "user_id": 104,
+  "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "tags": ["감성카페", "반려동물"],
   "elapsed_ms": 12345
 }
@@ -235,11 +250,13 @@ Content-Type: application/json
 
 ## 6. 백엔드의 태그 조회 방식 (미정)
 
-매칭 시 백엔드가 사용자별 태그를 어떻게 읽을지는 PR 3 이후 결정한다. 후보.
+매칭 시 백엔드가 사용자별 태그를 **직접** 읽을지는 PR 3 이후 결정한다. **매칭 실행 자체**는 `ai-matching-api-spec.md`대로 RabbitMQ 비동기이며, AI 워커가 `user_image_tags`를 읽어 그룹을 만든다.
+
+후보(태그를 백엔드가 참고만 할 때).
 
 1. AI 서버가 `GET /api/v1/users/{user_id}/tags`를 제공
 2. 백엔드가 `user_image_tags` 테이블을 직접 read (read-only role)
-3. 매칭 시점에 메시지로 요청/응답 (RPC 패턴)
+3. (매칭 요청 메시지에 태그 스냅샷 포함 — 비권장, 단일 진실 원천 깨짐)
 
 → **PR 3 머지 시점에 결정 후 본 문서에 추가**.
 
@@ -260,4 +277,4 @@ Content-Type: application/json
 ## 8. 변경 로그
 
 - 2026-05-12: 초안. RabbitMQ 토폴로지, 두 가지 이벤트 메시지, 시나리오, 검증용 HTTP API 정의.
-
+- 2026-05-13: 이미지 태깅 메시지·검증용 `POST /api/v1/tag`의 **`user_id`를 UUID 문자열**로 통일(`users.id`·`user_image_tags`·`ai-matching-api-spec.md`와 동일 규약). 예시 UUID 정리.
