@@ -9,8 +9,8 @@ class Settings(BaseSettings):
     cors_allow_origins: str = "*"
 
     ollama_base_url: str = "http://ollama:11434"
-    ollama_model: str = "hf.co/unsloth/gemma-4-E2B-it-GGUF:UD-Q4_K_XL"
-    ollama_timeout_sec: int = 60
+    ollama_model: str = "gemma4:e2b"
+    ollama_timeout_sec: int = 120
     image_download_timeout_sec: int = 10
     image_max_edge_px: int = 896
 

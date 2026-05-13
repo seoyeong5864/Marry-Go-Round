@@ -6,10 +6,12 @@
 
 ## 0. 비즈니스 흐름 (한 장)
 
-| 요일 | 신청 구분 | 백엔드 동작(개략) |
-| --- | --- | --- |
+
+| 요일      | 신청 구분    | 백엔드 동작(개략)                                            |
+| ------- | -------- | ----------------------------------------------------- |
 | **금요일** | 주말 신청 회차 | 신청자 전원 확정 후 `matching.round.requested` **1건** publish |
-| **화요일** | 평일 신청 회차 | 동일 |
+| **화요일** | 평일 신청 회차 | 동일                                                    |
+
 
 ```
 [ 백엔드 ]                              [ RabbitMQ ai.events ]           [ AI 워커 ]
@@ -26,23 +28,25 @@
 
 **그룹 규칙.** 각 그룹은 **남 4 + 여 4**(총 8명). 그룹 배열에는 완성된 조합만 넣는다.
 
-**미매칭.** 8명으로 묶이지 못한 인원은 **`unmatched_user_ids`** 한 배열에만 넣는다.
+**미매칭.** 8명으로 묶이지 못한 인원은 `**unmatched_user_ids`** 한 배열에만 넣는다.
 
 ---
 
 ## 1. 용어
 
-| 용어 | 의미 |
-| --- | --- |
-| 매칭 풀(batch) | 금·화 중 한 번의 매칭 실행 단위. **`session_participants_id`는 백엔드 `session_participants.id`(BIGINT PK)와 동일**하며 멱등·결과 저장 키로 쓴다 |
-| 신청자(applicant) | 그 회차 신청 확정 사용자. 메시지 body에 **전원** |
-| 그룹(group) | 남 4 + 여 4 한 팀 |
+
+| 용어             | 의미                                                                                                                |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 매칭 풀(batch)    | 금·화 중 한 번의 매칭 실행 단위. `**session_participants_id`는 백엔드 `session_participants.id`(BIGINT PK)와 동일**하며 멱등·결과 저장 키로 쓴다 |
+| 신청자(applicant) | 그 회차 신청 확정 사용자. 메시지 body에 **전원**                                                                                  |
+| 그룹(group)      | 남 4 + 여 4 한 팀                                                                                                     |
+
 
 ---
 
 ## 2. 식별자·멱등
 
-- **`session_participants_id` 하나만 쓴다.** 값은 **항상** 백엔드 `session_participants.id`( **BIGINT** )와 같다. 중복 publish 방지·매칭 결과를 해당 행에 붙일 때·로그 상관관계에 동일 값을 쓴다.
+- `**session_participants_id` 하나만 쓴다.** 값은 **항상** 백엔드 `session_participants.id`( **BIGINT** )와 같다. 중복 publish 방지·매칭 결과를 해당 행에 붙일 때·로그 상관관계에 동일 값을 쓴다.
 - 메시지 단위 추적이 필요하면 RabbitMQ `message_id` 프로퍼티 또는 백엔드 로그에 `session_participants_id`를 남긴다.
 
 ---
@@ -60,19 +64,21 @@
 
 이미지 태깅과 **동일 Exchange·DLX**를 재사용한다.
 
-| 항목 | 값 |
-| --- | --- |
-| Exchange | `ai.events` (topic, durable. true) — `ai-api-spec.md` §1과 동일 |
-| Queue (AI 소비) | `ai.matching.q` (durable. true) |
-| Queue (백엔드 소비, 결과) | `backend.matching.result.q` (durable. true) — 이름은 백엔드 레포에서 조정 가능 |
-| Routing keys (요청) | `matching.round.requested` |
-| Routing keys (성공) | `matching.round.completed` |
-| Routing keys (실패, 선택) | `matching.round.failed` |
-| Dead Letter Exchange | `ai.dlx` (topic, durable. true) |
-| Dead Letter Queue | `ai.matching.dlq` (durable. true) |
-| Bindings | `ai.matching.q` ← `ai.events` ← `matching.round.requested` |
-|  | `backend.matching.result.q` ← `ai.events` ← `matching.round.completed` (및 필요 시 `matching.round.failed`) |
-| Message properties | `delivery_mode = 2`, `content_type = application/json`, `content_encoding = utf-8` |
+
+| 항목                    | 값                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------- |
+| Exchange              | `ai.events` (topic, durable. true) — `ai-api-spec.md` §1과 동일                                            |
+| Queue (AI 소비)         | `ai.matching.q` (durable. true)                                                                         |
+| Queue (백엔드 소비, 결과)    | `backend.matching.result.q` (durable. true) — 이름은 백엔드 레포에서 조정 가능                                        |
+| Routing keys (요청)     | `matching.round.requested`                                                                              |
+| Routing keys (성공)     | `matching.round.completed`                                                                              |
+| Routing keys (실패, 선택) | `matching.round.failed`                                                                                 |
+| Dead Letter Exchange  | `ai.dlx` (topic, durable. true)                                                                         |
+| Dead Letter Queue     | `ai.matching.dlq` (durable. true)                                                                       |
+| Bindings              | `ai.matching.q` ← `ai.events` ← `matching.round.requested`                                              |
+|                       | `backend.matching.result.q` ← `ai.events` ← `matching.round.completed` (및 필요 시 `matching.round.failed`) |
+| Message properties    | `delivery_mode = 2`, `content_type = application/json`, `content_encoding = utf-8`                      |
+
 
 **Prefetch.** AI 워커는 `prefetch_count=1` 권장.
 
@@ -97,20 +103,24 @@
 }
 ```
 
-| 필드 | 타입 | 필수 | 설명 |
-| --- | --- | --- | --- |
-| `event` | string | Y | 고정 `MATCHING_ROUND_REQUESTED` |
-| `occurred_at` | string(ISO 8601) | Y | 발행 시각 |
-| `session_participants_id` | integer | Y | **멱등·저장 키.** 백엔드 `session_participants.id`와 동일한 **BIGINT**. JSON에서는 **정수**(권장). `2^53-1`을 넘을 수 있는 배포면 **십진 문자열**로 통일해 보내고 양쪽에서 파싱한다(JS `Number` 안전 정수 한계). |
-| `application_slot` | enum | Y | `WEEKEND`, `WEEKDAY` |
-| `applicants` | object[] | Y | 신청자 전원. 빈 배열 허용 → completed에 빈 그룹 |
+
+| 필드                        | 타입               | 필수  | 설명                                                                                                                                                         |
+| ------------------------- | ---------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `event`                   | string           | Y   | 고정 `MATCHING_ROUND_REQUESTED`                                                                                                                              |
+| `occurred_at`             | string(ISO 8601) | Y   | 발행 시각                                                                                                                                                      |
+| `session_participants_id` | integer          | Y   | **멱등·저장 키.** 백엔드 `session_participants.id`와 동일한 **BIGINT**. JSON에서는 **정수**(권장). `2^53-1`을 넘을 수 있는 배포면 **십진 문자열**로 통일해 보내고 양쪽에서 파싱한다(JS `Number` 안전 정수 한계). |
+| `application_slot`        | enum             | Y   | `WEEKEND`, `WEEKDAY`                                                                                                                                       |
+| `applicants`              | object[]         | Y   | 신청자 전원. 빈 배열 허용 → completed에 빈 그룹                                                                                                                          |
+
 
 `applicants[]` 원소.
 
-| 필드 | 타입 | 필수 | 설명 |
-| --- | --- | --- | --- |
-| `user_id` | string | Y | 백엔드 `users.id`와 동일. **UUID PK면 RFC 4122 문자열**(JSON에서는 따옴표 필수). AI DB `user_image_tags.user_id`와 **같은 표현**이어야 조인된다. |
-| `sex` | enum | Y | `MALE` \| `FEMALE` |
+
+| 필드        | 타입     | 필수  | 설명                                                                                                                 |
+| --------- | ------ | --- | ------------------------------------------------------------------------------------------------------------------ |
+| `user_id` | string | Y   | 백엔드 `users.id`와 동일. **UUID PK면 RFC 4122 문자열**(JSON에서는 따옴표 필수). AI DB `user_image_tags.user_id`와 **같은 표현**이어야 조인된다. |
+| `sex`     | enum   | Y   | `MALE` | `FEMALE`                                                                                                  |
+
 
 **대안.** `applicants` 대신 `male_user_ids` + `female_user_ids`(각각 **UUID 문자열 배열**). **둘 다 오면 무효.**
 
@@ -146,21 +156,23 @@
 }
 ```
 
-| 필드 | 타입 | 설명 |
-| --- | --- | --- |
-| `session_participants_id` | integer | 요청과 동일. `session_participants.id`(BIGINT) |
-| `groups` | object[] | 완성 그룹만 |
-| `groups[].group_index` | number | 0부터 |
-| `groups[].user_ids` | string[8] | **항상 길이 8. 앞 4개는 남성, 뒤 4개는 여성** UUID 문자열(`[M,M,M,M,F,F,F,F]`). |
-| `groups[].debug_tags` | string[] | **선택.** 디버깅·로그·스테이징 확인용. 그룹 8명의 태그 집계에서 뽑은 **주요 카테고리 문자열**(화이트리스트와 동일 규약). **운영 비즈니스 규칙·정산에 사용하지 않는다.** 없거나 빈 배열이어도 됨. 개수 상한 **10개 권장**(페이로드 과다 방지) |
-| `unmatched_user_ids` | string[] | 그 어떤 그룹에도 넣지 못한 사용자 UUID(성별 무관 한 목록) |
-| `elapsed_ms` | number | 워커 처리 시간(ms) |
 
-**그룹 수 상한.** 남·여 집합을 \(M, F\)라 하면 \(\text{max\_groups} = \min(\lfloor|M|/4\rfloor,\lfloor|F|/4\rfloor)\).
+| 필드                        | 타입        | 설명                                                                                                                                                  |
+| ------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session_participants_id` | integer   | 요청과 동일. `session_participants.id`(BIGINT)                                                                                                           |
+| `groups`                  | object[]  | 완성 그룹만                                                                                                                                              |
+| `groups[].group_index`    | number    | 0부터                                                                                                                                                 |
+| `groups[].user_ids`       | string[8] | **항상 길이 8. 앞 4개는 남성, 뒤 4개는 여성** UUID 문자열(`[M,M,M,M,F,F,F,F]`).                                                                                      |
+| `groups[].debug_tags`     | string[]  | **선택.** 디버깅·로그·스테이징 확인용. 그룹 8명의 태그 집계에서 뽑은 **주요 카테고리 문자열**(화이트리스트와 동일 규약). **운영 비즈니스 규칙·정산에 사용하지 않는다.** 없거나 빈 배열이어도 됨. 개수 상한 **10개 권장**(페이로드 과다 방지) |
+| `unmatched_user_ids`      | string[]  | 그 어떤 그룹에도 넣지 못한 사용자 UUID(성별 무관 한 목록)                                                                                                                |
+| `elapsed_ms`              | number    | 워커 처리 시간(ms)                                                                                                                                        |
+
+
+**그룹 수 상한.** 남·여 집합을 M, F라 하면 \text{maxgroups} = \min(\lfloor|M|/4\rfloor,\lfloor|F|/4\rfloor).
 
 **점수.** `score` 같은 수치는 넣지 않는다.
 
-**`debug_tags` 선정.** 구현 세부(예: 그룹 내 태그 등장 빈도 상위, 유사도 기여 상위, 단순 유니온 후 정렬)는 AI 서버 내부 결정. 계약은 **문자열 배열의 존재와 용도(디버깅 전용)** 만 보장한다.
+`**debug_tags` 선정.** 구현 세부(예: 그룹 내 태그 등장 빈도 상위, 유사도 기여 상위, 단순 유니온 후 정렬)는 AI 서버 내부 결정. 계약은 **문자열 배열의 존재와 용도(디버깅 전용)** 만 보장한다.
 
 ### 5.3 `matching.round.failed` (선택)
 
@@ -190,11 +202,11 @@
 ### 6.1 유사도 입력
 
 - **확정.** 매칭 유사도·그룹화에 쓰는 태그는 **AI 서버 DB의 `user_image_tags`만** 사용한다. 백엔드가 태그 JSON을 메시지 body에 중복 실어 보내지 않는다.
-- **`user_image_tags.user_id`는 백엔드 `users.id`(UUID)와 동일한 문자열 표현**이어야 한다. 이미지 태깅 이벤트(`ai-api-spec.md`)의 `user_id`와 타입·포맷을 **통일**한다(마이그레이션 시 일괄 변경).
+- `**user_image_tags.user_id`는 백엔드 `users.id`(UUID)와 동일한 문자열 표현**이어야 한다. 이미지 태깅 이벤트(`ai-api-spec.md`)의 `user_id`와 타입·포맷을 **통일**한다(마이그레이션 시 일괄 변경).
 
 ### 6.2 태그 없음·불완전
 
-- **확정.** `user_image_tags` 기준으로 **유효(COMPLETED) 태그가 없는** 신청자는 **그룹에 넣지 않는다.** 해당 `user_id`는 **`unmatched_user_ids`에만** 넣는다. 나머지 인원으로 가능한 만큼 남4·여4 그룹을 구성한 뒤 **`matching.round.completed`** 를 발행한다.
+- **확정.** `user_image_tags` 기준으로 **유효(COMPLETED) 태그가 없는** 신청자는 **그룹에 넣지 않는다.** 해당 `user_id`는 `**unmatched_user_ids`에만** 넣는다. 나머지 인원으로 가능한 만큼 남4·여4 그룹을 구성한 뒤 `**matching.round.completed`** 를 발행한다.
 - 그룹이 **0개**여도(예: 전원 태그 부재) 동일하게 `completed`로 처리한다. `groups`는 `[]`, 미매칭·태그 없음 인원은 `unmatched_user_ids`에 모은다.
 
 ### 6.3 보안
@@ -212,15 +224,16 @@
 
 ## 8. 백엔드 구현 체크리스트
 
-- [ ] `matching.round.requested` publish (`session_participants_id` 멱등)
-- [ ] `backend.matching.result.q` bind 및 completed 소비
-- [ ] `groups[].user_ids` 순서 `[M×4, F×4]`·UUID 문자열 가정에 맞춰 도메인 저장
-- [ ] AI 측 `ai.matching.q` · 워커 · DLQ
+- `matching.round.requested` publish (`session_participants_id` 멱등)
+- `backend.matching.result.q` bind 및 completed 소비
+- `groups[].user_ids` 순서 `[M×4, F×4]`·UUID 문자열 가정에 맞춰 도메인 저장
+- AI 측 `ai.matching.q` · 워커 · DLQ
 
 ---
 
 ## 9. 변경 로그
 
 - 2026-05-13: 초안~비동기 전환 등 이전 항목 유지.
-- 2026-05-13: `round_id` 제거 → **`session_participants_id`**(`session_participants.id`, **BIGINT**, JSON **정수** 권장·초대형 PK는 §5.1 문자열 합의). **`user_id` UUID 문자열** 및 예시 UUID를 RFC 형태의 구분 값으로 정리.
+- 2026-05-13: `round_id` 제거 → `**session_participants_id`**(`session_participants.id`, **BIGINT**, JSON **정수** 권장·초대형 PK는 §5.1 문자열 합의). `**user_id` UUID 문자열** 및 예시 UUID를 RFC 형태의 구분 값으로 정리.
 - 2026-05-13: §6 정책 확정. 6.1 `user_image_tags` 단일 출처, 6.2 태그 없음 → 그룹 제외·`unmatched_user_ids`만(엄격 실패 `B` 폐기), 6.3 브로커 내부망·Management UI 비공개.
+

@@ -177,7 +177,7 @@ ollama:
 ```yaml
 OLLAMA_BASE_URL: http://ollama:11434
 OLLAMA_MODEL: gemma4:e2b
-OLLAMA_TIMEOUT_SEC: 60
+OLLAMA_TIMEOUT_SEC: 120
 ```
 
 볼륨 추가.
@@ -195,7 +195,7 @@ volumes:
 |---|---|---|
 | `OLLAMA_BASE_URL` | `http://ollama:11434` | Compose 내부 DNS |
 | `OLLAMA_MODEL` | `gemma4:e2b` | 모델 교체 시 이 값만 변경. Q8 승격은 `gemma4:e2b-it-q8_0` |
-| `OLLAMA_TIMEOUT_SEC` | `60` | 단일 호출 타임아웃 |
+| `OLLAMA_TIMEOUT_SEC` | `120` | 단일 호출 타임아웃 |
 | `IMAGE_DOWNLOAD_TIMEOUT_SEC` | `10` | S3 다운로드 타임아웃 |
 | `IMAGE_MAX_EDGE_PX` | `896` | 리사이즈 한도 (Gemma 비전 입력 사이즈) |
 | `AI_POSTGRES_HOST` | (비움) | 비우면 태그 API는 DB 저장 생략. Compose에서는 `postgres` |
