@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     image_download_timeout_sec: int = 10
     image_max_edge_px: int = 896
 
+    ai_postgres_host: str = ""
+    ai_postgres_port: int = 5432
+    ai_postgres_user: str = ""
+    ai_postgres_password: str = ""
+    ai_postgres_database: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
