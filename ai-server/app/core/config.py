@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     ai_postgres_password: str = ""
     ai_postgres_database: str = ""
 
+    rabbitmq_host: str = ""
+    rabbitmq_port: int = 5672
+    rabbitmq_user: str = ""
+    rabbitmq_password: str = ""
+    rabbitmq_vhost: str = "/"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
