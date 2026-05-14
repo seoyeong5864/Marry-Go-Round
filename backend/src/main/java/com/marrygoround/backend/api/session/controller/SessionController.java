@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -76,6 +77,21 @@ public class SessionController {
         return ResponseEntity.ok(CommonResponse.success(
                 sessionService.applySession(requireUserId(userDetails))
         ));
+    }
+
+    @Operation(
+            summary = "소개팅 참여 취소",
+            description = """
+                    JWT 인증 사용자의 소개팅 신청을 취소합니다.
+                    APPLIED 상태인 신청만 취소 가능하며, MATCHED 이후에는 취소할 수 없습니다.
+                    """
+    )
+    @DeleteMapping("/apply")
+    public ResponseEntity<CommonResponse<Void>> cancelSession(
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        sessionService.cancelSession(requireUserId(userDetails));
+        return ResponseEntity.ok(CommonResponse.success(ResultCode.SESSION_CANCEL_SUCCESS, null));
     }
 
     // JWT에서 인증 사용자 ID를 안전하게 꺼낸다.

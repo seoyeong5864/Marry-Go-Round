@@ -41,6 +41,9 @@ public enum ResultCode {
     SESSION_ALREADY_APPLIED(HttpStatus.CONFLICT, 6001, "이미 신청한 소개팅입니다."),
     SESSION_APPLY_CLOSED(HttpStatus.BAD_REQUEST, 6002, "신청 마감된 소개팅입니다."),
     SESSION_ENTRY_NOT_ALLOWED(HttpStatus.FORBIDDEN, 6003, "현재 입장할 수 없는 소개팅입니다."),
+    SESSION_CANCEL_NOT_ALLOWED(HttpStatus.BAD_REQUEST, 6004, "매칭 완료 후에는 참여 취소가 불가합니다."),
+    SESSION_APPLY_NOT_FOUND(HttpStatus.NOT_FOUND, 6005, "취소할 소개팅 신청이 없습니다."),
+    SESSION_CANCEL_SUCCESS(HttpStatus.OK, 0, "소개팅 참여 취소가 완료되었습니다."),
 
     // 토큰 5000번대
     TOKEN_MISSING(HttpStatus.UNAUTHORIZED, 5000, "접근 토큰이 없습니다."),
