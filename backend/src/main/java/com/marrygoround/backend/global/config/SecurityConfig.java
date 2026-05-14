@@ -47,6 +47,7 @@ public class SecurityConfig {
                                 "/api/auth/register",
                                 "/api/auth/login",
                                 "/api/auth/refresh",
+                                "/api/auth/id-card/upload",
                                 "/api/users/check",
                                 "/api/auth/email/**",
                                 "/api/test/**",
