@@ -13,6 +13,4 @@ public interface SessionService {
     CurrentRoundResponseDto getCurrentRound(UUID sessionId, UUID userId);
 
     SessionApplyResponseDto applySession(UUID userId);
-
-    UUID createAndStartImmediateTestSession(int roundDurationMin, int totalRounds);
 }
