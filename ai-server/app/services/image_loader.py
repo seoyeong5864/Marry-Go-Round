@@ -21,7 +21,10 @@ async def load_image_as_base64(
 ) -> str:
     """URL에서 이미지를 받아 긴 변 기준으로 리사이즈한 뒤 base64 JPEG 문자열로 반환."""
     try:
-        async with httpx.AsyncClient(timeout=download_timeout_sec) as client:
+        async with httpx.AsyncClient(
+            timeout=download_timeout_sec,
+            follow_redirects=True,
+        ) as client:
             resp = await client.get(image_url)
             resp.raise_for_status()
             raw = resp.content
