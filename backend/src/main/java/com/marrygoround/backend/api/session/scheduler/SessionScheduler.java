@@ -9,6 +9,7 @@ import com.marrygoround.backend.api.session.entity.SessionSlot;
 import com.marrygoround.backend.api.session.entity.SessionStatus;
 import com.marrygoround.backend.api.session.repository.SessionParticipantRepository;
 import com.marrygoround.backend.api.session.repository.SessionRepository;
+import com.marrygoround.backend.global.exception.GlobalException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -146,8 +147,15 @@ public class SessionScheduler {
                 session.startSession();
                 log.info("[Scheduler] 세션 시작 완료: sessionId={}", session.getId());
             });
+        } catch (GlobalException e) {
+            log.error(
+                    "[Scheduler] 세션 시작 실패: sessionId={}, code={}, message={}",
+                    sessionId,
+                    e.getResultCode().getCode(),
+                    e.getResultCode().getMessage()
+            );
         } catch (Exception e) {
-            log.error("[Scheduler] 세션 시작 실패: sessionId={}", sessionId, e);
+            log.error("[Scheduler] 세션 시작 중 예상치 못한 오류: sessionId={}", sessionId, e);
         }
     }
 
@@ -166,8 +174,15 @@ public class SessionScheduler {
                 participantRepository.findBySessionId(sessionId).forEach(SessionParticipant::markAttended);
                 log.info("[Scheduler] 세션 종료: sessionId={}", sessionId);
             });
+        } catch (GlobalException e) {
+            log.error(
+                    "[Scheduler] 세션 종료 실패: sessionId={}, code={}, message={}",
+                    sessionId,
+                    e.getResultCode().getCode(),
+                    e.getResultCode().getMessage()
+            );
         } catch (Exception e) {
-            log.error("[Scheduler] 세션 종료 실패: sessionId={}", sessionId, e);
+            log.error("[Scheduler] 세션 종료 중 예상치 못한 오류: sessionId={}", sessionId, e);
         }
     }
 }
