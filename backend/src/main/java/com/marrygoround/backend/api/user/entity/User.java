@@ -84,4 +84,26 @@ public class User extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private UserStatus status = UserStatus.ACTIVE;
+
+    public void updateProfile(String nickname, AvailableTime availableTime, String mbti,
+                              String preferredRegion1, String preferredRegion2, String preferredRegion3,
+                              String bio, Integer height, Integer weight, Drinking drinking,
+                              Boolean smoking, Religion religion, String company,
+                              String jobCategory, String university) {
+        if (nickname != null) this.nickname = nickname;
+        if (availableTime != null) this.availableTime = availableTime;
+        if (mbti != null) this.mbti = mbti;
+        if (preferredRegion1 != null) this.preferredRegion1 = preferredRegion1;
+        if (preferredRegion2 != null) this.preferredRegion2 = preferredRegion2;
+        if (preferredRegion3 != null) this.preferredRegion3 = preferredRegion3;
+        if (bio != null) this.bio = bio;
+        if (height != null) this.height = height;
+        if (weight != null) this.weight = weight;
+        if (drinking != null) this.drinking = drinking;
+        if (smoking != null) this.smoking = smoking;
+        if (religion != null) this.religion = religion;
+        if (company != null) this.company = company;
+        if (jobCategory != null) this.jobCategory = jobCategory;
+        if (university != null) this.university = university;
+    }
 }
