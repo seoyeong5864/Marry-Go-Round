@@ -29,4 +29,7 @@ public interface SessionParticipantRepository extends JpaRepository<SessionParti
 
     // 세션 미배정 신청자 조회 (AI 매처 대기 중)
     List<SessionParticipant> findByStatusAndSessionIdIsNull(SessionParticipantStatus status);
+
+    // 내 소개팅 신청 현황 조회 - 가장 최근 신청 1건
+    Optional<SessionParticipant> findTopByUserIdOrderByAppliedAtDesc(UUID userId);
 }
