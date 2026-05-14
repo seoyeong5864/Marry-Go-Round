@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 _CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS user_image_tags (
-  image_id      BIGINT PRIMARY KEY,
+  image_id      UUID PRIMARY KEY,
   user_id       UUID NOT NULL,
   image_url     VARCHAR(512) NOT NULL,
   tags          JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -24,7 +24,16 @@ CREATE TABLE IF NOT EXISTS user_image_tags (
 """
 
 _CREATE_INDEX = """
-CREATE INDEX IF NOT EXISTS idx_user_image_tags_user_id ON user_image_tags(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_image_tags_user_id ON user_image_tags (user_id);
+"""
+
+_CREATE_MATCHING_IDEMPOTENCY = """
+CREATE TABLE IF NOT EXISTS matching_processed_rounds (
+  session_participants_id UUID PRIMARY KEY,
+  application_slot      TEXT NOT NULL,
+  completed_payload     JSONB NOT NULL,
+  processed_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 
@@ -54,3 +63,4 @@ async def ensure_schema(pool: asyncpg.Pool) -> None:
     async with pool.acquire() as conn:
         await conn.execute(_CREATE_TABLE)
         await conn.execute(_CREATE_INDEX)
+        await conn.execute(_CREATE_MATCHING_IDEMPOTENCY)
