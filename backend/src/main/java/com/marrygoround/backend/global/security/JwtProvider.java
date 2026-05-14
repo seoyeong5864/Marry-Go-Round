@@ -74,6 +74,21 @@ public class JwtProvider {
         return UUID.fromString(claims.getSubject());
     }
 
+    // RefreshToken 검증 후 userId 반환 - type=REFRESH 확인
+    public UUID validateRefreshTokenAndGetUserId(String token) {
+        Claims claims = Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+
+        if (!REFRESH_TOKEN_TYPE.equals(claims.get(TOKEN_TYPE_CLAIM))) {
+            throw new JwtException("Not a refresh token");
+        }
+
+        return UUID.fromString(claims.getSubject());
+    }
+
     // 필터에서 호출 - AccessToken 검증 후 Authentication 반환 (DB 조회 없음)
     public Authentication getAuthentication(String token) {
         Claims claims = Jwts.parser()
