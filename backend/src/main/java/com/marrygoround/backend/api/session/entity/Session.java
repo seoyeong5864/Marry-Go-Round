@@ -24,6 +24,7 @@ import java.time.temporal.ChronoUnit;
 public class Session extends BaseEntity {
 
     private static final long WAITING_ROOM_OPEN_MINUTES = 10L;
+    private static final long MEMO_EXPIRE_HOURS = 3L;
 
     @Column(name = "total_rounds", nullable = false)
     private int totalRounds;
@@ -70,6 +71,11 @@ public class Session extends BaseEntity {
         return scheduledAt.plusMinutes((long) totalRounds * roundDurationMin);
     }
 
+    // 세션 종료 후 메모가 Redis 에 남아있는 만료 시각을 계산한다.
+    public LocalDateTime getMemoExpireAt() {
+        return getSessionEndAt().plusHours(MEMO_EXPIRE_HOURS);
+    }
+
     // 현재 시각이 대기방 입장 가능 구간인지 확인한다.
     public boolean canEnterWaitingRoom(LocalDateTime now) {
         return !now.isBefore(getWaitingRoomOpenAt()) && now.isBefore(scheduledAt);
@@ -88,6 +94,11 @@ public class Session extends BaseEntity {
     // 현재 시각이 모든 라운드 종료 이후인지 확인한다.
     public boolean isFinishedAt(LocalDateTime now) {
         return !now.isBefore(getSessionEndAt());
+    }
+
+    // 메모는 세션이 끝난 뒤부터 만료 시각 전까지만 조회/수정할 수 있다.
+    public boolean isMemoAvailableAt(LocalDateTime now) {
+        return isFinishedAt(now) && now.isBefore(getMemoExpireAt());
     }
 
     // 현재 시각 기준으로 몇 번째 라운드가 진행 중인지 계산한다.
