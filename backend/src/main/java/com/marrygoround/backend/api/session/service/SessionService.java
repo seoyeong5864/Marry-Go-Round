@@ -13,4 +13,6 @@ public interface SessionService {
     CurrentRoundResponseDto getCurrentRound(UUID sessionId, UUID userId);
 
     SessionApplyResponseDto applySession(UUID userId);
+
+    void cancelSession(UUID userId);
 }

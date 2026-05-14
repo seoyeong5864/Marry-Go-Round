@@ -126,6 +126,26 @@ public class SessionServiceImpl implements SessionService {
                 .build();
     }
 
+    @Override
+    @Transactional
+    public void cancelSession(UUID userId) {
+        List<SessionParticipant> activeEntries = participantRepository.findByUserIdAndStatusIn(
+                userId,
+                List.of(SessionParticipantStatus.APPLIED, SessionParticipantStatus.MATCHED)
+        );
+
+        if (activeEntries.isEmpty()) {
+            throw new GlobalException(ResultCode.SESSION_APPLY_NOT_FOUND);
+        }
+
+        SessionParticipant applied = activeEntries.stream()
+                .filter(p -> p.getStatus() == SessionParticipantStatus.APPLIED)
+                .findFirst()
+                .orElseThrow(() -> new GlobalException(ResultCode.SESSION_CANCEL_NOT_ALLOWED));
+
+        applied.cancel();
+    }
+
     private boolean hasActiveSessionApplication(UUID userId) {
         LocalDateTime now = LocalDateTime.now();
         List<SessionParticipant> activeEntries = participantRepository.findByUserIdAndStatusIn(
