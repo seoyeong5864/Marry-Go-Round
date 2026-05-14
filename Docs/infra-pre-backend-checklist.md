@@ -15,7 +15,7 @@
 - [ ] `AI_SERVER_BASE_URL`에 외부 FastAPI 서버 주소 반영
 
 ## 3) 데이터 보존/복구
-- [ ] Postgres 볼륨 백업 정책 수립 (최소 일 1회)
+- [ ] Postgres 볼륨 백업 정책 수립 (최소 일 1회). **`user_image_tags`는 동일 Postgres·동일 볼륨에 있으므로 DB 백업에 자동 포함**된다 (AI 서버 전용 테이블).
 - [ ] Redis 볼륨 백업 필요 여부 결정
 - [ ] 장애 시 복구 순서 문서화
 

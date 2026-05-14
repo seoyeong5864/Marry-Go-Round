@@ -4,6 +4,7 @@ annotated-types==0.7.0
 anyio==4.13.0
 astor==0.8.1
 asyncpg==0.30.0
+aio-pika==9.4.3
 attrdict==2.0.1
 babel==2.18.0
 bce-python-sdk==0.9.71

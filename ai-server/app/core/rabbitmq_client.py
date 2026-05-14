@@ -1,0 +1,53 @@
+# RabbitMQ ai.events 토폴로지 선언 (이미지 태그 큐·DLX·DLQ)
+from __future__ import annotations
+
+import logging
+from urllib.parse import quote, quote_plus
+
+from aio_pika import ExchangeType
+from aio_pika.abc import AbstractChannel, AbstractQueue
+
+from app.core.config import Settings
+
+logger = logging.getLogger(__name__)
+
+EXCHANGE_EVENTS = "ai.events"
+EXCHANGE_DLX = "ai.dlx"
+QUEUE_IMAGE_TAG = "ai.image-tag.q"
+QUEUE_IMAGE_TAG_DLQ = "ai.image-tag.dlq"
+ROUTING_DLQ = "image.tag.failed"
+RK_REQUESTED = "image.tag.requested"
+RK_DELETED = "image.tag.deleted"
+
+
+def build_amqp_url(settings: Settings) -> str:
+    user = quote_plus(settings.rabbitmq_user)
+    password = quote_plus(settings.rabbitmq_password)
+    host = settings.rabbitmq_host.strip()
+    vhost = quote(settings.rabbitmq_vhost, safe="")
+    return f"amqp://{user}:{password}@{host}:{settings.rabbitmq_port}/{vhost}"
+
+
+async def declare_image_tag_topology(channel: AbstractChannel) -> AbstractQueue:
+    dlx = await channel.declare_exchange(EXCHANGE_DLX, ExchangeType.TOPIC, durable=True)
+    dlq = await channel.declare_queue(QUEUE_IMAGE_TAG_DLQ, durable=True)
+    await dlq.bind(dlx, routing_key=ROUTING_DLQ)
+
+    events = await channel.declare_exchange(EXCHANGE_EVENTS, ExchangeType.TOPIC, durable=True)
+    main_q = await channel.declare_queue(
+        QUEUE_IMAGE_TAG,
+        durable=True,
+        arguments={
+            "x-dead-letter-exchange": EXCHANGE_DLX,
+            "x-dead-letter-routing-key": ROUTING_DLQ,
+        },
+    )
+    await main_q.bind(events, routing_key=RK_REQUESTED)
+    await main_q.bind(events, routing_key=RK_DELETED)
+    logger.info(
+        "RabbitMQ topology ready exchange=%s queue=%s dlq=%s",
+        EXCHANGE_EVENTS,
+        QUEUE_IMAGE_TAG,
+        QUEUE_IMAGE_TAG_DLQ,
+    )
+    return main_q

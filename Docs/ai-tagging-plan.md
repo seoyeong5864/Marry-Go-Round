@@ -59,11 +59,11 @@ VL 모델(sLLM) 기반 라이프스타일 태깅. **이미지 단위**로 분석
 - [x] `requirements.txt`에 DB 드라이버 추가
 - [x] 마이그레이션 — `user_image_tags` 테이블 (스키마는 §3.4)
 - [x] 마이그레이션 도구 결정 (Alembic 권장 / 단순 init.sql)
-- [ ] AI 전용 DB role(`marrygoround_ai`) + 해당 테이블만 권한 — 가능하면 적용
+- [ ] AI 전용 DB role(`marrygoround_ai`) + 해당 테이블만 권한 — **보류**(운영 필요 시 적용)
 - [x] `.env`에 `AI_POSTGRES_*` 환경변수 추가
 - [x] `app/repositories/image_tag_repo.py` — upsert / delete by image_id / status 전이
-- [ ] PR 1 동기 엔드포인트가 DB까지 반영되는지 통합 테스트
-- [ ] 운영용 백업 정책 메모 (`infra-pre-backend-checklist.md` 갱신)
+- [x] PR 1 동기 엔드포인트가 DB까지 반영되는지 통합 테스트
+- [x] 운영용 백업 정책 메모 (`infra-pre-backend-checklist.md` 갱신, Postgres 백업에 `user_image_tags` 포함 안내)
 
 ### PR 3 — RabbitMQ Worker (비동기 풀스택)
 
@@ -71,18 +71,18 @@ VL 모델(sLLM) 기반 라이프스타일 태깅. **이미지 단위**로 분석
 
 체크리스트.
 
-- [ ] `requirements.txt`에 `aio-pika` 추가
-- [ ] `app/core/rabbitmq_client.py` — 연결/채널/exchange/queue/dlq 선언
-- [ ] Exchange `ai.events` (topic, durable)
-- [ ] Queue `ai.image-tag.q` (durable)
+- [x] `requirements.txt`에 `aio-pika` 추가
+- [x] `app/core/rabbitmq_client.py` — 연결/채널/exchange/queue/dlq 선언
+- [x] Exchange `ai.events` (topic, durable)
+- [x] Queue `ai.image-tag.q` (durable)
   - Routing keys. `image.tag.requested`, `image.tag.deleted`
-- [ ] DLQ `ai.image-tag.dlq` + DLX `ai.dlx`
-- [ ] `app/worker.py` — 컨슈머 (prefetch=1)
+- [x] DLQ `ai.image-tag.dlq` + DLX `ai.dlx`
+- [x] `app/worker.py` — 컨슈머 (prefetch=1)
   - `image.tag.requested`. PR 1의 `tag_service` 호출 → DB upsert
   - `image.tag.deleted`. DB에서 image_id 행 삭제
-- [ ] 메시지 스키마 — `Docs/ai-api-spec.md` 와 일치
-- [ ] 실패 정책 — 일시 오류는 NACK + DLQ, 데이터 오류는 ACK + FAILED 기록
-- [ ] Compose에 `ai-worker` 추가 (또는 `ai-api` 안에서 별도 프로세스)
+- [x] 메시지 스키마 — `Docs/ai-api-spec.md` 와 일치
+- [x] 실패 정책 — 일시 오류는 NACK + DLQ, 데이터 오류는 ACK + FAILED 기록
+- [x] Compose에 `ai-worker` 추가 (또는 `ai-api` 안에서 별도 프로세스)
 - [ ] 백엔드 측 publish는 백엔드 PR에서 분리
 - [ ] end-to-end 테스트 — RabbitMQ 관리 UI로 메시지 publish 후 동작 확인
 
@@ -203,6 +203,9 @@ volumes:
 | `AI_POSTGRES_USER` | | DB 사용자 |
 | `AI_POSTGRES_PASSWORD` | | |
 | `AI_POSTGRES_DATABASE` | | DB 이름 |
+| `RABBITMQ_HOST` | (비움) | 이미지 태그 워커용. 비우면 `python -m app.worker` 미사용. Compose에서는 `rabbitmq` |
+| `RABBITMQ_PORT` | `5672` | |
+| `RABBITMQ_USER` / `RABBITMQ_PASSWORD` / `RABBITMQ_VHOST` | | 백엔드·워커와 동일 브로커 계정 |
 
 ---
 
@@ -234,6 +237,6 @@ volumes:
 
 ## 8. 변경 로그
 
-- 2026-05-13: PR2 반영. `user_image_tags`는 앱 기동 시 `CREATE IF NOT EXISTS`, `AI_POSTGRES_*` + asyncpg. `user_id`는 UUID(`ai-api-spec.md`와 통일).
+- 2026-05-13: PR3 반영. `app.worker` + `ai.events` / `ai.image-tag.q` / DLX·DLQ, Compose `ai-worker`.
 - 2026-05-12: 카테고리 6→10/2→3, 단위 사용자→이미지로 재설계. 회원가입·등록·삭제 이벤트 모두 이미지 단위로 통일.
 - 2026-05-12: 초안 작성. PR1/2/3 분리.
