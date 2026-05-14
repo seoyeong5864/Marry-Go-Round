@@ -51,3 +51,40 @@ async def declare_image_tag_topology(channel: AbstractChannel) -> AbstractQueue:
         QUEUE_IMAGE_TAG_DLQ,
     )
     return main_q
+
+
+QUEUE_MATCHING = "ai.matching.q"
+QUEUE_MATCHING_DLQ = "ai.matching.dlq"
+QUEUE_BACKEND_MATCHING_RESULT = "backend.matching.result.q"
+ROUTING_MATCHING_DLQ = "matching.failed"
+RK_MATCHING_REQUESTED = "matching.round.requested"
+RK_MATCHING_COMPLETED = "matching.round.completed"
+RK_MATCHING_FAILED = "matching.round.failed"
+
+
+async def declare_matching_topology(channel: AbstractChannel) -> AbstractQueue:
+    dlx = await channel.declare_exchange(EXCHANGE_DLX, ExchangeType.TOPIC, durable=True)
+    mq_dlq = await channel.declare_queue(QUEUE_MATCHING_DLQ, durable=True)
+    await mq_dlq.bind(dlx, routing_key=ROUTING_MATCHING_DLQ)
+
+    events = await channel.declare_exchange(EXCHANGE_EVENTS, ExchangeType.TOPIC, durable=True)
+    mq = await channel.declare_queue(
+        QUEUE_MATCHING,
+        durable=True,
+        arguments={
+            "x-dead-letter-exchange": EXCHANGE_DLX,
+            "x-dead-letter-routing-key": ROUTING_MATCHING_DLQ,
+        },
+    )
+    await mq.bind(events, routing_key=RK_MATCHING_REQUESTED)
+
+    result_q = await channel.declare_queue(QUEUE_BACKEND_MATCHING_RESULT, durable=True)
+    await result_q.bind(events, routing_key=RK_MATCHING_COMPLETED)
+    await result_q.bind(events, routing_key=RK_MATCHING_FAILED)
+    logger.info(
+        "RabbitMQ matching topology queue=%s dlq=%s result_q=%s",
+        QUEUE_MATCHING,
+        QUEUE_MATCHING_DLQ,
+        QUEUE_BACKEND_MATCHING_RESULT,
+    )
+    return mq
