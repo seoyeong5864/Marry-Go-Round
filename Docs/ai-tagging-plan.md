@@ -221,7 +221,7 @@ volumes:
 | 모델 응답이 JSON 어김 | `format: "json"` + 화이트리스트로 강제. 깨지면 빈 배열. |
 | 한국어 태그 매칭 실패 | 정확 일치만 통과. 영어로 답하면 사전 또는 프롬프트 재조정. |
 | 이미지 등록 직후 삭제 (race) | 순서 보장하지 않음. 역순이면 분석 후 고아 행 발생 가능. **고아 행 허용**(`ai-api-spec.md` §3.3). 매칭 시 백엔드의 활성 image_id 기준으로 사용. |
-| 백엔드 read 채널 미정 | PR 3 이후 별도 결정 (read API vs 매칭 시 직독 vs 스냅샷 테이블) |
+| 백엔드 read 채널 | 매칭용 `user_image_tags` 조회는 백엔드가 하지 않음(`ai-api-spec.md` §6). 그 외 read는 별도 결정 |
 
 ---
 
@@ -231,12 +231,12 @@ volumes:
 - 마이그레이션 도구 (Alembic vs 단순 init.sql)
 - AI 전용 DB user 분리 여부
 - 워커 컨테이너 분리 여부 (`ai-worker` vs `ai-api` 안)
-- 매칭 시점에 백엔드가 태그 읽는 방식 (PR 3 이후)
+- 매칭 시점에 백엔드가 태그 읽는 방식 — **매칭용 DB 조회 없음**(`ai-api-spec.md` §6). 기타 UX용 API는 미정.
 
 ---
 
 ## 8. 변경 로그
 
-- 2026-05-13: PR3 반영. `app.worker` + `ai.events` / `ai.image-tag.q` / DLX·DLQ, Compose `ai-worker`.
+- 2026-05-13: `ai-api-spec.md` §6 백엔드 태그 비조회 확정. `ai-matching-worker`(매칭 전용) Compose 서비스.
 - 2026-05-12: 카테고리 6→10/2→3, 단위 사용자→이미지로 재설계. 회원가입·등록·삭제 이벤트 모두 이미지 단위로 통일.
 - 2026-05-12: 초안 작성. PR1/2/3 분리.

@@ -227,7 +227,7 @@
 - `matching.round.requested` publish (`session_participants_id` 멱등)
 - `backend.matching.result.q` bind 및 completed 소비
 - `groups[].user_ids` 순서 `[M×4, F×4]`·UUID 문자열 가정에 맞춰 도메인 저장
-- AI 측 `ai.matching.q` · 워커 · DLQ
+- AI 측 `ai.matching.q` · 워커(`app.matching_worker`) · DLQ — Compose `ai-matching-worker`로 구동(로컬에서 `backend.matching.result.q` 선언·바인딩 포함).
 
 ---
 
@@ -235,5 +235,5 @@
 
 - 2026-05-13: 초안~비동기 전환 등 이전 항목 유지.
 - 2026-05-13: `round_id` 제거 → `**session_participants_id`**(`session_participants.id`, **BIGINT**, JSON **정수** 권장·초대형 PK는 §5.1 문자열 합의). `**user_id` UUID 문자열** 및 예시 UUID를 RFC 형태의 구분 값으로 정리.
-- 2026-05-13: §6 정책 확정. 6.1 `user_image_tags` 단일 출처, 6.2 태그 없음 → 그룹 제외·`unmatched_user_ids`만(엄격 실패 `B` 폐기), 6.3 브로커 내부망·Management UI 비공개.
+- 2026-05-13: §8 AI 매칭 워커 구현 반영(`app.matching_worker`, `backend.matching.result.q` 로컬 선언). §6과 `ai-api-spec.md` §6 백엔드 비조회 정책 정렬.
 
