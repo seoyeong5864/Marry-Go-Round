@@ -1,17 +1,54 @@
 # 태그 분석 API의 요청/응답 스키마
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, HttpUrl
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+
+_TAG_EXAMPLE_USER = UUID("7c9e6679-7425-40de-944b-e07fc1f90ae7")
 
 
 class TagRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "image_id": 9876,
+                    "user_id": str(_TAG_EXAMPLE_USER),
+                    "image_url": "https://cdn.example.com/users/7c9e6679/img1.jpg",
+                }
+            ]
+        }
+    )
+
     image_id: int = Field(..., description="user_images.id", examples=[9876])
-    user_id: int = Field(..., description="users.id", examples=[104])
-    image_url: HttpUrl = Field(..., description="S3에서 다운로드 가능한 이미지 URL")
+    user_id: UUID = Field(
+        ...,
+        description="users.id (RFC 4122 문자열, OpenAPI에서는 string format: uuid)",
+        examples=[_TAG_EXAMPLE_USER],
+    )
+    image_url: HttpUrl = Field(
+        ...,
+        description="S3 등에서 다운로드 가능한 HTTPS 이미지 URL",
+        examples=["https://cdn.example.com/users/7c9e6679/img1.jpg"],
+    )
 
 
 class TagResponse(BaseModel):
-    image_id: int
-    user_id: int
-    tags: list[str]
-    elapsed_ms: int
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "image_id": 9876,
+                    "user_id": str(_TAG_EXAMPLE_USER),
+                    "tags": ["감성카페", "반려동물"],
+                    "elapsed_ms": 12345,
+                }
+            ]
+        }
+    )
+
+    image_id: int = Field(..., examples=[9876])
+    user_id: UUID = Field(..., examples=[_TAG_EXAMPLE_USER])
+    tags: list[str] = Field(..., examples=[["감성카페", "반려동물"]])
+    elapsed_ms: int = Field(..., examples=[12345])

@@ -76,8 +76,17 @@ services:
       APP_ENV: ${APP_ENV:-prod}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL}
+      OLLAMA_TIMEOUT_SEC: ${OLLAMA_TIMEOUT_SEC:-120}
+      AI_POSTGRES_HOST: postgres
+      AI_POSTGRES_PORT: "5432"
+      AI_POSTGRES_USER: ${POSTGRES_USER}
+      AI_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AI_POSTGRES_DATABASE: ${POSTGRES_DB}
     depends_on:
-      - ollama
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_started
     networks:
       - app-net
     healthcheck:

@@ -55,13 +55,13 @@ VL 모델(sLLM) 기반 라이프스타일 태깅. **이미지 단위**로 분석
 
 체크리스트.
 
-- [ ] `app/core/db.py` — `asyncpg` 또는 `sqlalchemy[asyncio]` 연결 풀
-- [ ] `requirements.txt`에 DB 드라이버 추가
-- [ ] 마이그레이션 — `user_image_tags` 테이블 (스키마는 §3.4)
-- [ ] 마이그레이션 도구 결정 (Alembic 권장 / 단순 init.sql)
+- [x] `app/core/db.py` — `asyncpg` 또는 `sqlalchemy[asyncio]` 연결 풀
+- [x] `requirements.txt`에 DB 드라이버 추가
+- [x] 마이그레이션 — `user_image_tags` 테이블 (스키마는 §3.4)
+- [x] 마이그레이션 도구 결정 (Alembic 권장 / 단순 init.sql)
 - [ ] AI 전용 DB role(`marrygoround_ai`) + 해당 테이블만 권한 — 가능하면 적용
-- [ ] `.env`에 `AI_POSTGRES_*` 환경변수 추가
-- [ ] `app/repositories/image_tag_repo.py` — upsert / delete by image_id / status 전이
+- [x] `.env`에 `AI_POSTGRES_*` 환경변수 추가
+- [x] `app/repositories/image_tag_repo.py` — upsert / delete by image_id / status 전이
 - [ ] PR 1 동기 엔드포인트가 DB까지 반영되는지 통합 테스트
 - [ ] 운영용 백업 정책 메모 (`infra-pre-backend-checklist.md` 갱신)
 
@@ -98,7 +98,7 @@ Content-Type: application/json
 
 {
   "image_id": 9876,
-  "user_id": 104,
+  "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "image_url": "https://cdn.example.com/users/104/img1.jpg"
 }
 ```
@@ -108,7 +108,7 @@ Content-Type: application/json
 ```json
 {
   "image_id": 9876,
-  "user_id": 104,
+  "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "tags": ["감성카페", "반려동물"],
   "elapsed_ms": 12345
 }
@@ -141,13 +141,13 @@ Ollama 호출 시 `"format": "json"` 옵션 추가.
 ```sql
 CREATE TABLE user_image_tags (
   image_id      BIGINT       PRIMARY KEY,
-  user_id       BIGINT       NOT NULL,
+  user_id       UUID         NOT NULL,
   image_url     VARCHAR(512) NOT NULL,
   tags          JSONB        NOT NULL DEFAULT '[]'::jsonb,
   status        VARCHAR(20)  NOT NULL,            -- PENDING | COMPLETED | FAILED
   error_message TEXT,
-  created_at    TIMESTAMP    NOT NULL DEFAULT now(),
-  updated_at    TIMESTAMP    NOT NULL DEFAULT now()
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
 CREATE INDEX idx_user_image_tags_user_id ON user_image_tags(user_id);
@@ -177,7 +177,7 @@ ollama:
 ```yaml
 OLLAMA_BASE_URL: http://ollama:11434
 OLLAMA_MODEL: gemma4:e2b
-OLLAMA_TIMEOUT_SEC: 60
+OLLAMA_TIMEOUT_SEC: 120
 ```
 
 볼륨 추가.
@@ -195,9 +195,14 @@ volumes:
 |---|---|---|
 | `OLLAMA_BASE_URL` | `http://ollama:11434` | Compose 내부 DNS |
 | `OLLAMA_MODEL` | `gemma4:e2b` | 모델 교체 시 이 값만 변경. Q8 승격은 `gemma4:e2b-it-q8_0` |
-| `OLLAMA_TIMEOUT_SEC` | `60` | 단일 호출 타임아웃 |
+| `OLLAMA_TIMEOUT_SEC` | `120` | 단일 호출 타임아웃 |
 | `IMAGE_DOWNLOAD_TIMEOUT_SEC` | `10` | S3 다운로드 타임아웃 |
 | `IMAGE_MAX_EDGE_PX` | `896` | 리사이즈 한도 (Gemma 비전 입력 사이즈) |
+| `AI_POSTGRES_HOST` | (비움) | 비우면 태그 API는 DB 저장 생략. Compose에서는 `postgres` |
+| `AI_POSTGRES_PORT` | `5432` | |
+| `AI_POSTGRES_USER` | | DB 사용자 |
+| `AI_POSTGRES_PASSWORD` | | |
+| `AI_POSTGRES_DATABASE` | | DB 이름 |
 
 ---
 
@@ -229,5 +234,6 @@ volumes:
 
 ## 8. 변경 로그
 
-- 2026-05-12: 초안 작성. PR1/2/3 분리.
+- 2026-05-13: PR2 반영. `user_image_tags`는 앱 기동 시 `CREATE IF NOT EXISTS`, `AI_POSTGRES_*` + asyncpg. `user_id`는 UUID(`ai-api-spec.md`와 통일).
 - 2026-05-12: 카테고리 6→10/2→3, 단위 사용자→이미지로 재설계. 회원가입·등록·삭제 이벤트 모두 이미지 단위로 통일.
+- 2026-05-12: 초안 작성. PR1/2/3 분리.
