@@ -120,6 +120,12 @@ public class RoundPairingService {
                 .toList();
 
         if (participants.size() != 8) {
+            log.error(
+                    "[RoundPairing] 세션 참가자 수가 8명이 아닙니다. sessionId={}, participantCount={}, participantUserIds={}",
+                    session.getId(),
+                    participants.size(),
+                    participants.stream().map(SessionParticipant::getUserId).toList()
+            );
             throw new GlobalException(ResultCode.INVALID_INPUT);
         }
 
@@ -129,6 +135,11 @@ public class RoundPairingService {
                 .toList();
 
         if (userIds.size() != 8) {
+            log.error(
+                    "[RoundPairing] 중복된 참가자 ID가 있습니다. sessionId={}, participantUserIds={}",
+                    session.getId(),
+                    participants.stream().map(SessionParticipant::getUserId).toList()
+            );
             throw new GlobalException(ResultCode.INVALID_INPUT);
         }
 
@@ -136,6 +147,12 @@ public class RoundPairingService {
                 .collect(Collectors.toMap(User::getId, user -> user));
 
         if (usersById.size() != 8) {
+            log.error(
+                    "[RoundPairing] 사용자 정보를 모두 찾지 못했습니다. sessionId={}, requestedUserIds={}, loadedUserIds={}",
+                    session.getId(),
+                    userIds,
+                    usersById.keySet()
+            );
             throw new GlobalException(ResultCode.USER_NOT_FOUND);
         }
 
@@ -151,12 +168,24 @@ public class RoundPairingService {
         List<String> femaleUserIds = byGender.getOrDefault(Gender.FEMALE, List.of());
 
         if (maleUserIds.size() != 4 || femaleUserIds.size() != 4) {
+            log.error(
+                    "[RoundPairing] 성비가 4:4가 아닙니다. sessionId={}, maleCount={}, femaleCount={}, maleUserIds={}, femaleUserIds={}",
+                    session.getId(),
+                    maleUserIds.size(),
+                    femaleUserIds.size(),
+                    maleUserIds,
+                    femaleUserIds
+            );
             throw new GlobalException(ResultCode.INVALID_INPUT);
         }
 
         initializePairings(session.getId().toString(), maleUserIds, femaleUserIds, session.getTotalRounds());
     }
 
+    /**
+     * 테스트 세션에서만 사용하는 내부 라운드 초기화 메서드.
+     * 운영처럼 AI가 8명을 이미 묶어줬다고 가정하고, 정렬된 8명을 앞 4명/뒤 4명으로 나눠 라운드를 만든다.
+     */
     /**
      * 현재 시각 기준 입장 가능한 방(대기방 또는 라운드방)의 토큰 자동 발급
      *
