@@ -97,7 +97,7 @@ POST /api/v1/tag
 Content-Type: application/json
 
 {
-  "image_id": 9876,
+  "image_id": "a1b2c3d4-e5f6-4789-a012-345678901234",
   "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "image_url": "https://cdn.example.com/users/104/img1.jpg"
 }
@@ -107,7 +107,7 @@ Content-Type: application/json
 
 ```json
 {
-  "image_id": 9876,
+  "image_id": "a1b2c3d4-e5f6-4789-a012-345678901234",
   "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "tags": ["감성카페", "반려동물"],
   "elapsed_ms": 12345
@@ -140,7 +140,7 @@ Ollama 호출 시 `"format": "json"` 옵션 추가.
 
 ```sql
 CREATE TABLE user_image_tags (
-  image_id      BIGINT       PRIMARY KEY,
+  image_id      UUID         PRIMARY KEY,
   user_id       UUID         NOT NULL,
   image_url     VARCHAR(512) NOT NULL,
   tags          JSONB        NOT NULL DEFAULT '[]'::jsonb,

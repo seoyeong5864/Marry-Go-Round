@@ -74,8 +74,8 @@
   "occurred_at": "2026-05-12T11:25:00+09:00",
   "request_id": "uuid-v4",
   "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-  "image_id": 9876,
-  "image_url": "https://cdn.example.com/users/7c9e6679-7425-40de-944b-e07fc1f90ae7/9876.jpg",
+  "image_id": "a1b2c3d4-e5f6-4789-a012-345678901234",
+  "image_url": "https://cdn.example.com/users/7c9e6679-7425-40de-944b-e07fc1f90ae7/a1b2c3d4-e5f6-4789-a012-345678901234.jpg",
   "source": "SIGNUP"
 }
 ```
@@ -87,7 +87,7 @@
 | `occurred_at` | string(ISO 8601, KST) | Y   | 백엔드 발행 시각                                           |
 | `request_id`  | string(UUID)          | Y   | 추적용. 워커 로그에 그대로 남김                                  |
 | `user_id`     | string(UUID)          | Y   | `users.id`와 동일한 RFC 4122 문자열. `user_image_tags.user_id`·매칭 메시지(`ai-matching-api-spec.md`)와 **표현 통일**. |
-| `image_id`    | number                | Y   | `user_images.id` (DB 행 PK가 됨)                       |
+| `image_id`    | string(UUID)          | Y   | `user_images.id` (DB 행 PK, RFC 4122 문자열)                       |
 | `image_url`   | string                | Y   | S3에서 접근 가능한 URL (presigned 또는 public). 60초 이상 유효 권장 |
 | `source`      | enum                  | Y   | `SIGNUP` / `PROFILE_UPDATE`                         |
 
@@ -108,7 +108,7 @@
   "occurred_at": "2026-05-12T11:30:00+09:00",
   "request_id": "uuid-v4",
   "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-  "image_id": 9876
+  "image_id": "a1b2c3d4-e5f6-4789-a012-345678901234"
 }
 ```
 
@@ -119,7 +119,7 @@
 | `occurred_at` | string(ISO 8601, KST) | Y   |                         |
 | `request_id`  | string(UUID)          | Y   |                         |
 | `user_id`     | string(UUID)          | Y   | `users.id` 문자열                         |
-| `image_id`    | number                | Y   | 삭제할 행 PK                |
+| `image_id`    | string(UUID)          | Y   | 삭제할 행 PK (`user_images.id`와 동일 문자열)                |
 
 
 발행 규칙.
@@ -173,9 +173,9 @@
 ```
 백엔드:
   - users INSERT
-  - user_images INSERT × 5  (image_id 9871~9875 발급)
+  - user_images INSERT × 5  (각 행에 UUID PK `user_images.id` 발급, 예: `a1111111-1111-4111-8111-111111111101` ~ `...105`)
   - 트랜잭션 커밋
-  - publish image.tag.requested × 5  (각 image_id별)
+  - publish image.tag.requested × 5  (각 `image_id`별)
 
 AI 서버:
   - 메시지 5건 순차 소비
@@ -187,7 +187,7 @@ AI 서버:
 
 ```
 백엔드:
-  - user_images INSERT (image_id 9999)
+  - user_images INSERT (새 UUID PK 예: `b2222222-2222-4222-8222-222222222299`)
   - 트랜잭션 커밋
   - publish image.tag.requested × 1
 
@@ -199,12 +199,12 @@ AI 서버:
 
 ```
 백엔드:
-  - user_images DELETE WHERE id = 9876
+  - user_images DELETE WHERE id = 'a1b2c3d4-e5f6-4789-a012-345678901234'::uuid
   - 트랜잭션 커밋
   - publish image.tag.deleted × 1
 
 AI 서버:
-  - DELETE FROM user_image_tags WHERE image_id = 9876
+  - DELETE FROM user_image_tags WHERE image_id = 'a1b2c3d4-e5f6-4789-a012-345678901234'::uuid
 ```
 
 ---
@@ -218,9 +218,9 @@ POST /api/v1/tag
 Content-Type: application/json
 
 {
-  "image_id": 9876,
+  "image_id": "a1b2c3d4-e5f6-4789-a012-345678901234",
   "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-  "image_url": "https://cdn.example.com/users/7c9e6679-7425-40de-944b-e07fc1f90ae7/9876.jpg"
+  "image_url": "https://cdn.example.com/users/7c9e6679-7425-40de-944b-e07fc1f90ae7/a1b2c3d4-e5f6-4789-a012-345678901234.jpg"
 }
 ```
 
@@ -228,7 +228,7 @@ Content-Type: application/json
 
 ```json
 {
-  "image_id": 9876,
+  "image_id": "a1b2c3d4-e5f6-4789-a012-345678901234",
   "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "tags": ["감성카페", "반려동물"],
   "elapsed_ms": 12345
