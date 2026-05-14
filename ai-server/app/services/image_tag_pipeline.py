@@ -33,7 +33,7 @@ async def run_tag_pipeline_with_db(
     conn: asyncpg.Connection,
     settings: Settings,
     *,
-    image_id: int,
+    image_id: UUID,
     user_id: UUID,
     image_url: str,
     for_worker: bool,
