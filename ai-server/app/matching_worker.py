@@ -116,6 +116,13 @@ async def handle_matching_message(
         logger.warning("invalid MATCHING_ROUND_REQUESTED ack only err=%s", e)
         return
 
+    logger.info(
+        "MATCHING_ROUND_REQUESTED received session_participants_id=%s applicants=%d application_slot=%s",
+        req.session_participants_id,
+        len(req.applicants),
+        req.application_slot,
+    )
+
     uids = [a.user_id for a in req.applicants]
     if len(uids) != len(set(uids)):
         await _publish_failed(
