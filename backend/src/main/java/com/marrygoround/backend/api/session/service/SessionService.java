@@ -1,6 +1,7 @@
 package com.marrygoround.backend.api.session.service;
 
 import com.marrygoround.backend.api.session.dto.response.CurrentRoundResponseDto;
+import com.marrygoround.backend.api.session.dto.response.MySessionResponseDto;
 import com.marrygoround.backend.api.session.dto.response.SessionApplyResponseDto;
 import com.marrygoround.backend.api.session.dto.response.SessionTimerResponseDto;
 
@@ -15,4 +16,6 @@ public interface SessionService {
     SessionApplyResponseDto applySession(UUID userId);
 
     void cancelSession(UUID userId);
+
+    MySessionResponseDto getMySession(UUID userId);
 }

@@ -3,6 +3,7 @@ package com.marrygoround.backend.api.session.service;
 import com.marrygoround.backend.api.round.dto.RoundPairingInfo;
 import com.marrygoround.backend.api.round.repository.RoundPairingRedisRepository;
 import com.marrygoround.backend.api.session.dto.response.CurrentRoundResponseDto;
+import com.marrygoround.backend.api.session.dto.response.MySessionResponseDto;
 import com.marrygoround.backend.api.session.dto.response.SessionApplyResponseDto;
 import com.marrygoround.backend.api.session.dto.response.SessionTimerResponseDto;
 import com.marrygoround.backend.api.session.entity.Pool;
@@ -24,7 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -97,20 +100,20 @@ public class SessionServiceImpl implements SessionService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new GlobalException(ResultCode.USER_NOT_FOUND));
 
-        Pool pool = determinePool(user.getAvailableTime());
-        LocalDate scheduledDate = calculateScheduledDate(pool);
-        LocalDateTime deadline = calculateDeadline(pool, scheduledDate);
-
         if (hasActiveSessionApplication(userId)) {
             throw new GlobalException(ResultCode.SESSION_ALREADY_APPLIED);
         }
 
+        Pool pool = determinePool(user.getAvailableTime());
+        LocalDate scheduledDate = calculateScheduledDate(pool);
+        LocalDateTime deadline = scheduledDate.minusDays(2).atTime(23, 59, 0);
+
         SessionParticipant participant = SessionParticipant.builder()
                 .userId(userId)
+                .status(SessionParticipantStatus.APPLIED)
                 .pool(pool)
                 .scheduledDate(scheduledDate)
                 .deadline(deadline)
-                .status(SessionParticipantStatus.APPLIED)
                 .appliedAt(LocalDateTime.now())
                 .build();
 
@@ -122,7 +125,7 @@ public class SessionServiceImpl implements SessionService {
                 .scheduledDate(scheduledDate)
                 .deadline(deadline)
                 .status(SessionParticipantStatus.APPLIED.name())
-                .message("소개팅 참여 신청이 완료되었습니다. 결과는 추후 확인할 수 있습니다.")
+                .message("소개팅 참여 신청이 완료되었습니다. 배치 결과는 알림으로 안내드립니다.")
                 .build();
     }
 
@@ -146,6 +149,48 @@ public class SessionServiceImpl implements SessionService {
         applied.cancel();
     }
 
+    @Override
+    public MySessionResponseDto getMySession(UUID userId) {
+        Optional<SessionParticipant> participantOpt =
+                participantRepository.findTopByUserIdOrderByAppliedAtDesc(userId);
+
+        if (participantOpt.isEmpty()) {
+            return MySessionResponseDto.builder().build();
+        }
+
+        SessionParticipant participant = participantOpt.get();
+
+        String scheduledTime = null;
+        UUID sessionId = null;
+        String deadline = null;
+        boolean canEnterWaiting = false;
+
+        if (participant.getStatus() == SessionParticipantStatus.APPLIED) {
+            deadline = participant.getDeadline().toString();
+        }
+
+        if (participant.getStatus() == SessionParticipantStatus.MATCHED
+                && participant.getSessionId() != null) {
+            sessionId = participant.getSessionId();
+            Session session = sessionRepository.findById(sessionId)
+                    .orElseThrow(() -> new GlobalException(ResultCode.SESSION_NOT_FOUND));
+            scheduledTime = session.getScheduledAt().toLocalTime()
+                    .format(DateTimeFormatter.ofPattern("HH:mm"));
+            canEnterWaiting = session.canEnterWaitingRoom(LocalDateTime.now());
+        }
+
+        return MySessionResponseDto.builder()
+                .participationId(participant.getId())
+                .status(participant.getStatus().name())
+                .pool(participant.getPool().name())
+                .scheduledDate(participant.getScheduledDate().toString())
+                .scheduledTime(scheduledTime)
+                .sessionId(sessionId)
+                .deadline(deadline)
+                .canEnterWaiting(canEnterWaiting)
+                .build();
+    }
+
     private boolean hasActiveSessionApplication(UUID userId) {
         LocalDateTime now = LocalDateTime.now();
         List<SessionParticipant> activeEntries = participantRepository.findByUserIdAndStatusIn(
@@ -162,7 +207,7 @@ public class SessionServiceImpl implements SessionService {
         List<UUID> matchedSessionIds = activeEntries.stream()
                 .filter(participant -> participant.getStatus() == SessionParticipantStatus.MATCHED)
                 .map(SessionParticipant::getSessionId)
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .distinct()
                 .toList();
 
@@ -196,13 +241,6 @@ public class SessionServiceImpl implements SessionService {
         };
     }
 
-    private LocalDateTime calculateDeadline(Pool pool, LocalDate scheduledDate) {
-        return switch (pool) {
-            case WEEKDAY -> scheduledDate.minusDays(2).atTime(23, 59, 0);
-            case WEEKEND -> scheduledDate.minusDays(2).atTime(23, 59, 0);
-        };
-    }
-
     private LocalDate calculateScheduledDate(Pool pool) {
         return switch (pool) {
             case WEEKDAY -> nextOccurrenceWithDeadlineCheck(DayOfWeek.WEDNESDAY, pool);
@@ -215,7 +253,7 @@ public class SessionServiceImpl implements SessionService {
         int daysUntil = (targetDay.getValue() - today.getDayOfWeek().getValue() + 7) % 7;
         LocalDate nextTarget = daysUntil == 0 ? today.plusWeeks(1) : today.plusDays(daysUntil);
 
-        LocalDateTime deadline = calculateDeadline(pool, nextTarget);
+        LocalDateTime deadline = nextTarget.minusDays(2).atTime(23, 59, 0);
         if (!LocalDateTime.now().isBefore(deadline)) {
             return nextTarget.plusWeeks(1);
         }
@@ -243,5 +281,4 @@ public class SessionServiceImpl implements SessionService {
             case END -> "END";
         };
     }
-
 }
