@@ -53,7 +53,11 @@ public enum ResultCode {
     ROUND_PAIRING_SAVE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 7001, "라운드 페어링 정보 저장에 실패했습니다."),
     OPENVIDU_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, 7002, "OpenVidu 세션을 찾을 수 없습니다."),
     OPENVIDU_SESSION_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 7003, "OpenVidu 세션 생성에 실패했습니다."),
-    OPENVIDU_TOKEN_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 7004, "OpenVidu 토큰 발급에 실패했습니다.");
+    OPENVIDU_TOKEN_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 7004, "OpenVidu 토큰 발급에 실패했습니다."),
+
+    // AI 매칭 8000번대
+    MATCHING_BATCH_CONTEXT_NOT_FOUND(HttpStatus.INTERNAL_SERVER_ERROR, 8000, "매칭 배치 컨텍스트를 찾을 수 없습니다."),
+    MATCHING_PUBLISH_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 8001, "AI 매칭 요청 발행에 실패했습니다.");
 
     private final HttpStatus status;
     private final int code;
