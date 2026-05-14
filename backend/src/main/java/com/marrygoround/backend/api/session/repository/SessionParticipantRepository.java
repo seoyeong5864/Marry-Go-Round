@@ -15,6 +15,8 @@ public interface SessionParticipantRepository extends JpaRepository<SessionParti
     // 중복 신청 체크
     boolean existsByUserIdAndStatusIn(UUID userId, List<SessionParticipantStatus> statuses);
 
+    List<SessionParticipant> findByUserIdAndStatusIn(UUID userId, List<SessionParticipantStatus> statuses);
+
     // 배치 처리 대상 조회
     List<SessionParticipant> findByPoolAndScheduledDateAndStatus(
             Pool pool, LocalDate scheduledDate, SessionParticipantStatus status);
@@ -24,4 +26,7 @@ public interface SessionParticipantRepository extends JpaRepository<SessionParti
 
     // 현재 라운드 조회 시 참가자 정보 조회
     Optional<SessionParticipant> findBySessionIdAndUserId(UUID sessionId, UUID userId);
+
+    // 세션 미배정 신청자 조회 (AI 매처 대기 중)
+    List<SessionParticipant> findByStatusAndSessionIdIsNull(SessionParticipantStatus status);
 }
