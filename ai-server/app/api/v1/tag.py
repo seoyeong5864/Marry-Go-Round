@@ -7,8 +7,8 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.core.config import Settings, get_settings
-from app.repositories import image_tag_repo
 from app.schemas.tag import TagRequest, TagResponse
+from app.services.image_tag_pipeline import run_tag_pipeline_with_db
 from app.services.tag_service import ImageLoadError, TagService, VlmError
 
 logger = logging.getLogger(__name__)
@@ -32,73 +32,46 @@ async def tag_image(
 ) -> TagResponse:
     pool = _pool(request)
     image_url = str(req.image_url)
-    service = TagService(settings)
 
     if pool is not None:
         try:
             async with pool.acquire() as conn:
-                await image_tag_repo.upsert_pending(
+                tags, elapsed_ms = await run_tag_pipeline_with_db(
                     conn,
+                    settings,
                     image_id=req.image_id,
                     user_id=req.user_id,
                     image_url=image_url,
+                    for_worker=False,
                 )
+        except ImageLoadError as e:
+            logger.warning("Image load failed: %s", e)
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+        except VlmError as e:
+            logger.warning("VLM call failed: %s", e)
+            raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(e))
         except Exception:
-            logger.exception("upsert_pending failed image_id=%s", req.image_id)
+            logger.exception("tag pipeline failed image_id=%s", req.image_id)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="태그 저장 준비(DB)에 실패했습니다.",
+                detail="태그 저장에 실패했습니다.",
             )
+        return TagResponse(
+            image_id=req.image_id,
+            user_id=req.user_id,
+            tags=tags,
+            elapsed_ms=elapsed_ms,
+        )
 
+    service = TagService(settings)
     try:
         tags, elapsed_ms = await service.analyze(image_url)
     except ImageLoadError as e:
         logger.warning("Image load failed: %s", e)
-        if pool is not None:
-            try:
-                async with pool.acquire() as conn:
-                    await image_tag_repo.upsert_failed(
-                        conn,
-                        image_id=req.image_id,
-                        user_id=req.user_id,
-                        image_url=image_url,
-                        error_message=str(e),
-                    )
-            except Exception:
-                logger.exception("upsert_failed after ImageLoadError image_id=%s", req.image_id)
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
     except VlmError as e:
         logger.warning("VLM call failed: %s", e)
-        if pool is not None:
-            try:
-                async with pool.acquire() as conn:
-                    await image_tag_repo.upsert_failed(
-                        conn,
-                        image_id=req.image_id,
-                        user_id=req.user_id,
-                        image_url=image_url,
-                        error_message=str(e),
-                    )
-            except Exception:
-                logger.exception("upsert_failed after VlmError image_id=%s", req.image_id)
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(e))
-
-    if pool is not None:
-        try:
-            async with pool.acquire() as conn:
-                await image_tag_repo.upsert_completed(
-                    conn,
-                    image_id=req.image_id,
-                    user_id=req.user_id,
-                    image_url=image_url,
-                    tags=tags,
-                )
-        except Exception:
-            logger.exception("upsert_completed failed image_id=%s", req.image_id)
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="태그 결과 저장(DB)에 실패했습니다.",
-            )
 
     return TagResponse(
         image_id=req.image_id,
