@@ -63,6 +63,10 @@ public class SessionParticipant extends BaseEntity {
         this.status = SessionParticipantStatus.UNMATCHED;
     }
 
+    public void markAttended() {
+        this.status = SessionParticipantStatus.ATTENDED;
+    }
+
     // 사용자가 취소할 때 호출
     public void cancel() {
         this.status = SessionParticipantStatus.CANCELLED;
