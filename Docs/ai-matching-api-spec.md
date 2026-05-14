@@ -37,7 +37,7 @@
 
 | 용어             | 의미                                                                                                                |
 | -------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 매칭 풀(batch)    | 금·화 중 한 번의 매칭 실행 단위. `**session_participants_id`는 백엔드 `session_participants.id`(BIGINT PK)와 동일**하며 멱등·결과 저장 키로 쓴다 |
+| 매칭 풀(batch)    | 금·화 중 한 번의 매칭 실행 단위. `**session_participants_id`는 백엔드 `session_participants.id`(UUID PK)와 동일**하며 멱등·결과 저장 키로 쓴다 |
 | 신청자(applicant) | 그 회차 신청 확정 사용자. 메시지 body에 **전원**                                                                                  |
 | 그룹(group)      | 남 4 + 여 4 한 팀                                                                                                     |
 
@@ -46,7 +46,7 @@
 
 ## 2. 식별자·멱등
 
-- `**session_participants_id` 하나만 쓴다.** 값은 **항상** 백엔드 `session_participants.id`( **BIGINT** )와 같다. 중복 publish 방지·매칭 결과를 해당 행에 붙일 때·로그 상관관계에 동일 값을 쓴다.
+- `**session_participants_id` 하나만 쓴다.** 값은 **항상** 백엔드 `session_participants.id`( **UUID** )와 같다. JSON에는 **RFC 4122 문자열**(따옴표 필수). 중복 publish 방지·매칭 결과를 해당 행에 붙일 때·로그 상관관계에 동일 값을 쓴다.
 - 메시지 단위 추적이 필요하면 RabbitMQ `message_id` 프로퍼티 또는 백엔드 로그에 `session_participants_id`를 남긴다.
 
 ---
@@ -94,7 +94,7 @@
 {
   "event": "MATCHING_ROUND_REQUESTED",
   "occurred_at": "2026-05-16T09:00:00+09:00",
-  "session_participants_id": 90421,
+  "session_participants_id": "f9042100-0000-4000-8000-000000000001",
   "application_slot": "WEEKEND",
   "applicants": [
     { "user_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "sex": "MALE" },
@@ -108,7 +108,7 @@
 | ------------------------- | ---------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `event`                   | string           | Y   | 고정 `MATCHING_ROUND_REQUESTED`                                                                                                                              |
 | `occurred_at`             | string(ISO 8601) | Y   | 발행 시각                                                                                                                                                      |
-| `session_participants_id` | integer          | Y   | **멱등·저장 키.** 백엔드 `session_participants.id`와 동일한 **BIGINT**. JSON에서는 **정수**(권장). `2^53-1`을 넘을 수 있는 배포면 **십진 문자열**로 통일해 보내고 양쪽에서 파싱한다(JS `Number` 안전 정수 한계). |
+| `session_participants_id` | string(UUID)     | Y   | **멱등·저장 키.** 백엔드 `session_participants.id`와 동일한 **UUID**. JSON에서는 **RFC 4122 문자열**(하이픈 포함). |
 | `application_slot`        | enum             | Y   | `WEEKEND`, `WEEKDAY`                                                                                                                                       |
 | `applicants`              | object[]         | Y   | 신청자 전원. 빈 배열 허용 → completed에 빈 그룹                                                                                                                          |
 
@@ -130,7 +130,7 @@
 {
   "event": "MATCHING_ROUND_COMPLETED",
   "occurred_at": "2026-05-16T09:02:34+09:00",
-  "session_participants_id": 90421,
+  "session_participants_id": "f9042100-0000-4000-8000-000000000001",
   "application_slot": "WEEKEND",
   "groups": [
     {
@@ -159,7 +159,7 @@
 
 | 필드                        | 타입        | 설명                                                                                                                                                  |
 | ------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session_participants_id` | integer   | 요청과 동일. `session_participants.id`(BIGINT)                                                                                                           |
+| `session_participants_id` | string(UUID) | 요청과 동일. `session_participants.id`(UUID)                                                                                                           |
 | `groups`                  | object[]  | 완성 그룹만                                                                                                                                              |
 | `groups[].group_index`    | number    | 0부터                                                                                                                                                 |
 | `groups[].user_ids`       | string[8] | **항상 길이 8. 앞 4개는 남성, 뒤 4개는 여성** UUID 문자열(`[M,M,M,M,F,F,F,F]`).                                                                                      |
@@ -180,7 +180,7 @@
 {
   "event": "MATCHING_ROUND_FAILED",
   "occurred_at": "2026-05-16T09:01:00+09:00",
-  "session_participants_id": 90421,
+  "session_participants_id": "f9042100-0000-4000-8000-000000000001",
   "application_slot": "WEEKEND",
   "error_code": "INVALID_PAYLOAD",
   "message": "applicants and male_user_ids both present"
@@ -234,6 +234,6 @@
 ## 9. 변경 로그
 
 - 2026-05-13: 초안~비동기 전환 등 이전 항목 유지.
-- 2026-05-13: `round_id` 제거 → `**session_participants_id`**(`session_participants.id`, **BIGINT**, JSON **정수** 권장·초대형 PK는 §5.1 문자열 합의). `**user_id` UUID 문자열** 및 예시 UUID를 RFC 형태의 구분 값으로 정리.
+- 2026-05-13: `round_id` 제거 → `**session_participants_id`**(`session_participants.id` **UUID**, JSON 문자열). `**user_id` UUID 문자열** 및 예시 RFC 정리. (이전 BIGINT·JSON 정수 설명 폐기.)
 - 2026-05-13: §8 AI 매칭 워커 구현 반영(`app.matching_worker`, `backend.matching.result.q` 로컬 선언). §6과 `ai-api-spec.md` §6 백엔드 비조회 정책 정렬.
 

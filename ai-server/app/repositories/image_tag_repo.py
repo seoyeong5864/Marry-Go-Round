@@ -22,7 +22,7 @@ def _truncate(msg: str) -> str:
 async def upsert_pending(
     conn: asyncpg.Connection,
     *,
-    image_id: int,
+    image_id: UUID,
     user_id: UUID,
     image_url: str,
 ) -> None:
@@ -50,7 +50,7 @@ async def upsert_pending(
 async def upsert_completed(
     conn: asyncpg.Connection,
     *,
-    image_id: int,
+    image_id: UUID,
     user_id: UUID,
     image_url: str,
     tags: list[str],
@@ -81,7 +81,7 @@ async def upsert_completed(
 async def upsert_failed(
     conn: asyncpg.Connection,
     *,
-    image_id: int,
+    image_id: UUID,
     user_id: UUID,
     image_url: str,
     error_message: str,
@@ -108,5 +108,5 @@ async def upsert_failed(
     )
 
 
-async def delete_by_image_id(conn: asyncpg.Connection, image_id: int) -> None:
+async def delete_by_image_id(conn: asyncpg.Connection, image_id: UUID) -> None:
     await conn.execute("DELETE FROM user_image_tags WHERE image_id = $1", image_id)

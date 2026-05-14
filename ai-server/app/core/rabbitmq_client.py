@@ -56,6 +56,7 @@ async def declare_image_tag_topology(channel: AbstractChannel) -> AbstractQueue:
 QUEUE_MATCHING = "ai.matching.q"
 QUEUE_MATCHING_DLQ = "ai.matching.dlq"
 QUEUE_BACKEND_MATCHING_RESULT = "backend.matching.result.q"
+# 결과 큐는 Spring RabbitMQConfig가 생성(DLX 포함). 워커는 passive로 존재만 확인 후 bind.
 ROUTING_MATCHING_DLQ = "matching.failed"
 RK_MATCHING_REQUESTED = "matching.round.requested"
 RK_MATCHING_COMPLETED = "matching.round.completed"
@@ -78,7 +79,7 @@ async def declare_matching_topology(channel: AbstractChannel) -> AbstractQueue:
     )
     await mq.bind(events, routing_key=RK_MATCHING_REQUESTED)
 
-    result_q = await channel.declare_queue(QUEUE_BACKEND_MATCHING_RESULT, durable=True)
+    result_q = await channel.declare_queue(QUEUE_BACKEND_MATCHING_RESULT, passive=True)
     await result_q.bind(events, routing_key=RK_MATCHING_COMPLETED)
     await result_q.bind(events, routing_key=RK_MATCHING_FAILED)
     logger.info(

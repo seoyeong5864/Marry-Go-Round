@@ -1,7 +1,7 @@
 {
   "event": "MATCHING_ROUND_REQUESTED",
   "occurred_at": "2026-05-20T09:00:00+09:00",
-  "session_participants_id": 99001,
+  "session_participants_id": "b0000000-0000-4000-8000-000000009901",
   "application_slot": "WEEKEND",
   "applicants": [
     { "user_id": "00000000-0000-4000-8000-000000000001", "sex": "MALE" },
