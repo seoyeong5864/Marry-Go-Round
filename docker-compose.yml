@@ -24,6 +24,8 @@ services:
     image: ${SPRING_IMAGE:-marry-go-round-api:local}
     container_name: marry-go-round-api
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-8080}:${SERVER_PORT:-8080}"
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
       SERVER_PORT: ${SERVER_PORT}
@@ -131,6 +133,34 @@ services:
         condition: service_healthy
       ollama:
         condition: service_started
+    networks:
+      - app-net
+
+  ai-matching-worker:
+    build:
+      context: ./ai-server
+      dockerfile: Dockerfile
+    image: ${AI_SERVER_IMAGE:-marry-go-round-ai:local}
+    container_name: marry-go-round-ai-matching-worker
+    restart: unless-stopped
+    command: ["python", "-m", "app.matching_worker"]
+    environment:
+      APP_ENV: ${APP_ENV:-prod}
+      AI_POSTGRES_HOST: postgres
+      AI_POSTGRES_PORT: "5432"
+      AI_POSTGRES_USER: ${POSTGRES_USER}
+      AI_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AI_POSTGRES_DATABASE: ${POSTGRES_DB}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
     networks:
       - app-net
 

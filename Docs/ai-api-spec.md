@@ -248,17 +248,15 @@ Content-Type: application/json
 
 ---
 
-## 6. 백엔드의 태그 조회 방식 (미정)
+## 6. 백엔드의 태그 조회 방식 (확정 · 2026-05-13)
 
-매칭 시 백엔드가 사용자별 태그를 **직접** 읽을지는 PR 3 이후 결정한다. **매칭 실행 자체**는 `ai-matching-api-spec.md`대로 RabbitMQ 비동기이며, AI 워커가 `user_image_tags`를 읽어 그룹을 만든다.
+**백엔드는 매칭 목적으로 `user_image_tags`를 조회하지 않는다.** 태그는 **AI 서버가 매칭 라운드 처리 시** DB에서 읽어 유사도·그룹화에만 사용한다(`ai-matching-api-spec.md` §6.1·§6.2).
 
-후보(태그를 백엔드가 참고만 할 때).
+과거 후보(참고용, 현재 채택 안 함).
 
 1. AI 서버가 `GET /api/v1/users/{user_id}/tags`를 제공
 2. 백엔드가 `user_image_tags` 테이블을 직접 read (read-only role)
 3. (매칭 요청 메시지에 태그 스냅샷 포함 — 비권장, 단일 진실 원천 깨짐)
-
-→ **PR 3 머지 시점에 결정 후 본 문서에 추가**.
 
 ---
 
@@ -278,3 +276,4 @@ Content-Type: application/json
 
 - 2026-05-12: 초안. RabbitMQ 토폴로지, 두 가지 이벤트 메시지, 시나리오, 검증용 HTTP API 정의.
 - 2026-05-13: 이미지 태깅 메시지·검증용 `POST /api/v1/tag`의 **`user_id`를 UUID 문자열**로 통일(`users.id`·`user_image_tags`·`ai-matching-api-spec.md`와 동일 규약). 예시 UUID 정리.
+- 2026-05-13: §6 확정. 백엔드는 매칭용으로 `user_image_tags`를 읽지 않으며, 태그는 AI 매칭 워커만 사용.
