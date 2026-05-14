@@ -49,6 +49,12 @@ public class Session extends BaseEntity {
         this.status = SessionStatus.PROGRESS;
     }
 
+    // 테스트용으로 라운드 설정을 덮어쓴다 — 페어링 초기화 전에 호출해야 totalRounds가 반영된다.
+    public void configureTestDuration(int roundDurationMin, int totalRounds) {
+        this.roundDurationMin = roundDurationMin;
+        this.totalRounds = totalRounds;
+    }
+
     // 모든 라운드가 끝난 세션을 종료 상태로 바꾼다.
     public void endSession() {
         this.status = SessionStatus.END;

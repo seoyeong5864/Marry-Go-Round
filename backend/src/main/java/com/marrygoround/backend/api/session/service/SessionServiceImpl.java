@@ -2,7 +2,6 @@ package com.marrygoround.backend.api.session.service;
 
 import com.marrygoround.backend.api.round.dto.RoundPairingInfo;
 import com.marrygoround.backend.api.round.repository.RoundPairingRedisRepository;
-import com.marrygoround.backend.api.round.service.RoundPairingService;
 import com.marrygoround.backend.api.session.dto.response.CurrentRoundResponseDto;
 import com.marrygoround.backend.api.session.dto.response.SessionApplyResponseDto;
 import com.marrygoround.backend.api.session.dto.response.SessionTimerResponseDto;
@@ -25,7 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,7 +37,6 @@ public class SessionServiceImpl implements SessionService {
     private final SessionParticipantRepository participantRepository;
     private final UserRepository userRepository;
     private final RoundPairingRedisRepository roundPairingRedisRepository;
-    private final RoundPairingService roundPairingService;
 
     @Override
     public SessionTimerResponseDto getSessionTimer(UUID sessionId) {
@@ -127,45 +124,6 @@ public class SessionServiceImpl implements SessionService {
                 .status(SessionParticipantStatus.APPLIED.name())
                 .message("소개팅 참여 신청이 완료되었습니다. 결과는 추후 확인할 수 있습니다.")
                 .build();
-    }
-
-    @Override
-    @Transactional
-    public UUID createAndStartImmediateTestSession(int roundDurationMin, int totalRounds) {
-        validateTestSettings(roundDurationMin, totalRounds);
-
-        List<SessionParticipant> appliedParticipants = participantRepository
-                .findByStatusAndSessionIdIsNull(SessionParticipantStatus.APPLIED).stream()
-                .sorted(Comparator
-                        .comparing(SessionParticipant::getAppliedAt)
-                        .thenComparing(SessionParticipant::getId))
-                .toList();
-
-        if (appliedParticipants.size() < 8) {
-            throw new GlobalException(ResultCode.INVALID_INPUT);
-        }
-
-        List<SessionParticipant> matchedParticipants = appliedParticipants.stream()
-                .limit(8)
-                .toList();
-
-        LocalDateTime now = LocalDateTime.now();
-        Session session = Session.builder()
-                .totalRounds(totalRounds)
-                .roundDurationMin(roundDurationMin)
-                .status(SessionStatus.READY)
-                .scheduledAt(now)
-                .build();
-
-        Session savedSession = sessionRepository.save(session);
-
-        matchedParticipants.forEach(participant -> participant.assignSession(savedSession.getId()));
-        participantRepository.flush();
-
-        roundPairingService.initializePairingsFromParticipants(savedSession);
-        savedSession.startSessionAt(now);
-
-        return savedSession.getId();
     }
 
     private boolean hasActiveSessionApplication(UUID userId) {
@@ -266,13 +224,4 @@ public class SessionServiceImpl implements SessionService {
         };
     }
 
-    private void validateTestSettings(int roundDurationMin, int totalRounds) {
-        if (roundDurationMin < 1) {
-            throw new GlobalException(ResultCode.INVALID_INPUT);
-        }
-
-        if (totalRounds < 1 || totalRounds > 4) {
-            throw new GlobalException(ResultCode.INVALID_INPUT);
-        }
-    }
 }

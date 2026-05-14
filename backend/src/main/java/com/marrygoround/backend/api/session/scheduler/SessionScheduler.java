@@ -1,14 +1,18 @@
 package com.marrygoround.backend.api.session.scheduler;
 
+import com.marrygoround.backend.api.matching.publisher.MatchingRequestPublisher;
+import com.marrygoround.backend.api.matching.repository.MatchingBatchRedisRepository;
 import com.marrygoround.backend.api.round.service.RoundPairingService;
 import com.marrygoround.backend.api.session.entity.Pool;
 import com.marrygoround.backend.api.session.entity.Session;
 import com.marrygoround.backend.api.session.entity.SessionParticipant;
 import com.marrygoround.backend.api.session.entity.SessionParticipantStatus;
-import com.marrygoround.backend.api.session.entity.SessionSlot;
 import com.marrygoround.backend.api.session.entity.SessionStatus;
 import com.marrygoround.backend.api.session.repository.SessionParticipantRepository;
 import com.marrygoround.backend.api.session.repository.SessionRepository;
+import com.marrygoround.backend.api.user.entity.Gender;
+import com.marrygoround.backend.api.user.entity.User;
+import com.marrygoround.backend.api.user.repository.UserRepository;
 import com.marrygoround.backend.global.exception.GlobalException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,10 +25,8 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -35,7 +37,10 @@ public class SessionScheduler {
 
     private final SessionRepository sessionRepository;
     private final SessionParticipantRepository participantRepository;
+    private final UserRepository userRepository;
     private final RoundPairingService roundPairingService;
+    private final MatchingBatchRedisRepository batchRedisRepository;
+    private final MatchingRequestPublisher matchingRequestPublisher;
     private final PlatformTransactionManager transactionManager;
 
     @Scheduled(fixedDelay = 10_000)
@@ -65,7 +70,7 @@ public class SessionScheduler {
         processBatch(Pool.WEEKEND, nextSaturday);
     }
 
-    private void processBatch(Pool pool, LocalDate scheduledDate) {
+    public void processBatch(Pool pool, LocalDate scheduledDate) {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             List<SessionParticipant> applicants = participantRepository.findByPoolAndScheduledDateAndStatus(
                     pool, scheduledDate, SessionParticipantStatus.APPLIED
@@ -80,59 +85,15 @@ public class SessionScheduler {
                     .map(SessionParticipant::getUserId)
                     .toList();
 
-            log.info("[Batch] AI 매칭 요청 대상 수집: pool={}, date={}, applicants={}", pool, scheduledDate, userIds.size());
+            Map<UUID, Gender> genderMap = userRepository.findAllById(userIds).stream()
+                    .collect(Collectors.toMap(User::getId, User::getGender));
 
-            List<List<UUID>> matchedGroups = requestAiBatch(userIds);
-            Set<UUID> matchedUserIds = new HashSet<>();
+            String batchId = UUID.randomUUID().toString();
+            batchRedisRepository.save(batchId, pool, scheduledDate);
+            matchingRequestPublisher.publish(batchId, pool, scheduledDate, applicants, genderMap);
 
-            Map<UUID, SessionParticipant> participantMap = applicants.stream()
-                    .collect(Collectors.toMap(SessionParticipant::getUserId, participant -> participant));
-
-            SessionSlot[] slots = SessionSlot.values();
-            int slotIndex = 0;
-
-            for (List<UUID> group : matchedGroups) {
-                SessionSlot slot = slots[slotIndex % 2];
-                slotIndex++;
-
-                Session session = Session.builder()
-                        .totalRounds(4)
-                        .roundDurationMin(10)
-                        .status(SessionStatus.READY)
-                        .scheduledAt(slot.toScheduledAt(scheduledDate))
-                        .build();
-
-                Session saved = sessionRepository.save(session);
-                log.info("[Batch] 세션 생성: sessionId={}, slot={}", saved.getId(), slot);
-
-                for (UUID userId : group) {
-                    matchedUserIds.add(userId);
-                    SessionParticipant participant = participantMap.get(userId);
-                    if (participant != null) {
-                        participant.assignSession(saved.getId());
-                    }
-                }
-            }
-
-            for (SessionParticipant participant : applicants) {
-                if (!matchedUserIds.contains(participant.getUserId())) {
-                    participant.markUnmatched();
-                    log.info("[Batch] unmatched 처리: userId={}", participant.getUserId());
-                }
-            }
-
-            log.info(
-                    "[Batch] 매칭 종료: pool={}, matched={}, unmatched={}",
-                    pool,
-                    matchedUserIds.size(),
-                    applicants.size() - matchedUserIds.size()
-            );
+            log.info("[Batch] AI 매칭 요청 발행: pool={}, date={}, applicants={}", pool, scheduledDate, applicants.size());
         });
-    }
-
-    private List<List<UUID>> requestAiBatch(List<UUID> userIds) {
-        log.warn("[Batch] AI 연동이 아직 없어 unmatched 처리됩니다: applicants={}", userIds.size());
-        return List.of();
     }
 
     private void startReadySession(UUID sessionId) {
