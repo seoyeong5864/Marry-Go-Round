@@ -101,8 +101,8 @@ export function Header({
   }, [showNotifications]);
 
   return (
-    <nav className="fixed top-0 w-full z-50 border-b border-zinc-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)] bg-white antialiased">
-      <div className="flex justify-between items-center max-w-container-max mx-auto px-6 h-20">
+    <nav className="fixed top-0 w-full z-50 bg-white/70 backdrop-blur-xl border-b border-white/50 shadow-sm antialiased transition-all duration-300">
+      <div className="flex justify-between items-center max-w-container-max mx-auto px-6 h-16">
         <button onClick={onHomeClick} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
           <img src="/logo.png" alt="Marry Go Round 로고" className="h-8 w-auto object-contain" />
           <span className="text-xl font-bold tracking-tight text-primary-600 font-display-lg hidden md:block">Marry Go Round</span>
