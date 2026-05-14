@@ -42,7 +42,10 @@ function AuthLayout({
   };
 
   return (
-    <div className="min-h-screen bg-background text-on-background relative flex flex-col font-body-md pt-20">
+    <div className="bg-gradient-to-br from-primary-50 via-white to-primary-100 text-zinc-900 font-body-md min-h-screen flex flex-col pt-16 pb-safe relative overflow-hidden">
+      {/* Decorative background blobs */}
+      <div className="fixed top-0 left-0 w-[600px] h-[600px] bg-primary-300 rounded-full mix-blend-multiply filter blur-[120px] opacity-20 animate-blob pointer-events-none z-0"></div>
+      <div className="fixed bottom-0 right-0 w-[600px] h-[600px] bg-pink-300 rounded-full mix-blend-multiply filter blur-[120px] opacity-20 animate-blob animation-delay-2000 pointer-events-none z-0"></div>
       <Header
         isLoggedIn={isLoggedIn}
         onLoginToggle={handleLoginToggle}
