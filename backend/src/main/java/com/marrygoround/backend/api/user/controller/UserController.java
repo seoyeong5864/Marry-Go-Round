@@ -1,5 +1,6 @@
 package com.marrygoround.backend.api.user.controller;
 
+import com.marrygoround.backend.api.user.dto.request.UpdateProfileRequestDto;
 import com.marrygoround.backend.api.user.dto.response.UserProfileResponseDto;
 import com.marrygoround.backend.api.user.service.UserService;
 import com.marrygoround.backend.global.response.CommonResponse;
@@ -7,10 +8,8 @@ import com.marrygoround.backend.global.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
 
 import java.util.Map;
 
@@ -34,5 +33,14 @@ public class UserController {
     public ResponseEntity<CommonResponse<UserProfileResponseDto>> getMyProfile(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         return ResponseEntity.ok(CommonResponse.success(userService.getMyProfile(userDetails.getUserId())));
+    }
+
+    // 내 프로필 수정 API
+    @PatchMapping("/me")
+    public ResponseEntity<CommonResponse<Map<String, Object>>> updateProfile(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestBody UpdateProfileRequestDto request) {
+        userService.updateProfile(userDetails.getUserId(), request);
+        return ResponseEntity.ok(CommonResponse.success(Map.of("message", "프로필이 수정되었습니다.")));
     }
 }
