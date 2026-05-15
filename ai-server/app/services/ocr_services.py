@@ -1,94 +1,86 @@
-import re
+# 신분증 YOLO 영역 검출 + PaddleOCR 인식 파이프라인
+from __future__ import annotations
+
 import os
+
 import cv2
 import numpy as np
-import torch
-import paddle
-from PIL import Image
-from ultralytics import YOLO
 from paddleocr import PaddleOCR
-import gc
-# 로그
+from ultralytics import YOLO
+
+from app.core.config import get_settings
+from app.services.ocr_postprocess import (
+    clean_name,
+    is_valid_korean_name,
+    mask_id_number,
+)
 from app.utils.logger import logger
 
-
-# 서버 시작 시 모델 로드
-# YOLO 모델
 YOLO_MODEL_PATH = r"app/assets/ocr_model/weights/best.pt"
 YOLO_MODEL = YOLO(YOLO_MODEL_PATH)
+OCR_ENGINE = PaddleOCR(lang="korean", use_gpu=False, show_log=False)
 
-# OCR 모델
-OCR_ENGINE = PaddleOCR(lang='korean', use_gpu=False, show_log=False)
+_DEBUG_ENVS = frozenset({"local", "dev", "test"})
 
 
+def _ocr_debug_enabled() -> bool:
+    env = os.getenv("APP_ENV")
+    if env:
+        return env in _DEBUG_ENVS
+    return get_settings().app_env in _DEBUG_ENVS
 
-def mask_id_number(text):
-    """
-    주민번호 중 필요한 부분만 추출하는 로직
-    """
-    if '-' in text:
-        parts = text.split('-')
-        prefix = parts[0]
-        suffix = parts[1][0]
-        if suffix == '3':
-            suffix = '1'  # 남자 : 1
-        elif suffix == '4':
-            suffix = '2'  # 여자 : 2
-        # if len(suffix) > 0:
-        #     return f"{prefix}-{suffix[0]}{'*' * (len(suffix) - 1)}"
-    return (prefix, suffix)
 
-def clean_name(text):
-    """
-    인식한 이름 정리
-    - 한글만 인식되도록 정리
-    """
-    # 1. 한글(가-힣)만 추출하여 리스트로 만듦
-    # 이렇게 하면 괄호, 한자, 숫자, 공백이 모두 걸러집니다.
-    hangul_parts = re.findall(r'[가-힣]+', text)
-    
-    # 2. 추출된 한글 조각들을 다시 합침
-    cleaned = "".join(hangul_parts)
-    
-    return cleaned
-
-def run_ocr(image_bytes):
+def run_ocr(image_bytes: bytes) -> dict | None:
+    debug: dict[str, str] = {}
     try:
-        # logger.info("ocr 시작")
-        # 1. 업로드된 파일을 읽어서 이미지 변환
         nparr = np.frombuffer(image_bytes, np.uint8)
         img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
         if img is None:
             logger.error("이미지 없음")
             return None
-            # raise ValueError("Invalid Image")
 
-        # 2. YOLO 진행
         results = YOLO_MODEL.predict(source=img, conf=0.5, imgsz=1024, verbose=False)
-        extracted_data = {"name": "", "birthday": "", "sex": ""}
-        # logger.info("YOLO 진행")
-        
+        extracted_data: dict[str, str] = {"name": "", "birthday": "", "sex": ""}
+
         for r in results:
             for box in r.boxes:
                 cls_name = YOLO_MODEL.names[int(box.cls[0])]
-                if cls_name in ["name", "id_number"]:
-                    x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
-                    crop = img[y1:y2, x1:x2]
-                    
-                    # 3. OCR 인식
-                    ocr_res = OCR_ENGINE.ocr(crop, cls=False)
-                    # logger.info(f"{cls_name} OCR 인식 시작")
-                    if ocr_res and ocr_res[0]:
-                        text = "".join([line[1][0] for line in ocr_res[0]])
+                if cls_name not in ("name", "id_number"):
+                    continue
 
-                        if cls_name == "name":
-                            extracted_data["name"] = clean_name(text)
+                x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
+                crop = img[y1:y2, x1:x2]
+                ocr_res = OCR_ENGINE.ocr(crop, cls=False)
+                if not ocr_res or not ocr_res[0]:
+                    continue
 
-                        elif cls_name == "id_number":
-                            extracted_data["birthday"], extracted_data["sex"] = mask_id_number(text) # 원본 저장 후 나중에 파싱
-                        
+                raw_text = "".join(line[1][0] for line in ocr_res[0])
+
+                if cls_name == "name":
+                    if _ocr_debug_enabled():
+                        debug["raw_name_ocr"] = raw_text
+                    cleaned = clean_name(raw_text)
+                    if is_valid_korean_name(cleaned):
+                        extracted_data["name"] = cleaned
+                    else:
+                        logger.warning(
+                            "이름 후처리 실패 raw=%r cleaned=%r",
+                            raw_text,
+                            cleaned,
+                        )
+
+                elif cls_name == "id_number":
+                    if _ocr_debug_enabled():
+                        debug["raw_id_number_ocr"] = raw_text
+                    birth, sex = mask_id_number(raw_text)
+                    extracted_data["birthday"] = birth
+                    extracted_data["sex"] = sex
+
+        if _ocr_debug_enabled() and debug:
+            extracted_data["_debug"] = debug
+
         return extracted_data
-    except Exception as e:
-        # logger.error(f"OCR 인식 실패 : {str(e)}")
+    except Exception:
+        logger.exception("OCR 파이프라인 오류")
         return None
