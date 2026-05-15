@@ -3,6 +3,7 @@ package com.marrygoround.backend.api.auth.controller;
 import com.marrygoround.backend.api.auth.dto.request.SignInRequestDto;
 import com.marrygoround.backend.api.auth.dto.request.SignupRequestDto;
 import com.marrygoround.backend.api.auth.dto.response.SignInResponseDto;
+import com.marrygoround.backend.api.auth.dto.response.TokenRefreshResponseDto;
 import com.marrygoround.backend.api.auth.service.AuthService;
 import com.marrygoround.backend.global.response.CommonResponse;
 import com.marrygoround.backend.global.response.ResultCode;
@@ -37,6 +38,13 @@ public class AuthController {
             HttpServletResponse response) {
         SignInResponseDto result = authService.signIn(request, response);
         return ResponseEntity.ok(CommonResponse.success(result));
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<CommonResponse<TokenRefreshResponseDto>> refresh(
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        return ResponseEntity.ok(CommonResponse.success(authService.refresh(request, response)));
     }
 
     @PostMapping("/logout")
