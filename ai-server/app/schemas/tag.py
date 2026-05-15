@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 _TAG_EXAMPLE_USER = UUID("7c9e6679-7425-40de-944b-e07fc1f90ae7")
+_TAG_EXAMPLE_IMAGE = UUID("a1b2c3d4-e5f6-4789-a012-345678901234")
 
 
 class TagRequest(BaseModel):
@@ -13,7 +14,7 @@ class TagRequest(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "image_id": 9876,
+                    "image_id": str(_TAG_EXAMPLE_IMAGE),
                     "user_id": str(_TAG_EXAMPLE_USER),
                     "image_url": "https://cdn.example.com/users/7c9e6679/img1.jpg",
                 }
@@ -21,7 +22,11 @@ class TagRequest(BaseModel):
         }
     )
 
-    image_id: int = Field(..., description="user_images.id", examples=[9876])
+    image_id: UUID = Field(
+        ...,
+        description="user_images.id (RFC 4122 문자열, OpenAPI에서는 string format: uuid)",
+        examples=[_TAG_EXAMPLE_IMAGE],
+    )
     user_id: UUID = Field(
         ...,
         description="users.id (RFC 4122 문자열, OpenAPI에서는 string format: uuid)",
@@ -39,7 +44,7 @@ class TagResponse(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "image_id": 9876,
+                    "image_id": str(_TAG_EXAMPLE_IMAGE),
                     "user_id": str(_TAG_EXAMPLE_USER),
                     "tags": ["감성카페", "반려동물"],
                     "elapsed_ms": 12345,
@@ -48,7 +53,7 @@ class TagResponse(BaseModel):
         }
     )
 
-    image_id: int = Field(..., examples=[9876])
+    image_id: UUID = Field(..., examples=[_TAG_EXAMPLE_IMAGE])
     user_id: UUID = Field(..., examples=[_TAG_EXAMPLE_USER])
     tags: list[str] = Field(..., examples=[["감성카페", "반려동물"]])
     elapsed_ms: int = Field(..., examples=[12345])

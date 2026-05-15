@@ -18,7 +18,7 @@ class ImageTagRequestedEvent(BaseModel):
     occurred_at: datetime
     request_id: UUID
     user_id: UUID
-    image_id: int = Field(..., ge=1)
+    image_id: UUID
     image_url: str = Field(..., min_length=8, max_length=2048)
     source: SourceLiteral
 
@@ -35,4 +35,4 @@ class ImageTagDeletedEvent(BaseModel):
     occurred_at: datetime
     request_id: UUID
     user_id: UUID
-    image_id: int = Field(..., ge=1)
+    image_id: UUID

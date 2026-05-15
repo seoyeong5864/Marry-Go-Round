@@ -212,7 +212,7 @@
   - 사용자 단위 단일 행 저장(`user_lifestyle_tags`) → 이미지별 등록/삭제 추적 불가라 폐기. `user_image_tags`로 재설계.
   - "Mock 우선 후 VLM 교체"(`ai_pipeline_architecture.md` 5.1) → 처음부터 실제 VLM으로.
 - **검색 결과 주의**. 2026-05-12 기준 외부 검색이 Gemma 4를 아직 인덱싱 못 함. 모델 호환성은 사용자/실측을 신뢰.
-- **매칭**은 `Docs/ai-matching-api-spec.md` — **RabbitMQ 비동기**(동일 `ai.events`, `matching.round.*` routing key). 금·화 회차마다 신청자 전원 `applicants`를 `requested`로 publish(`session_participants_id` = `session_participants.id`, `user_id` = UUID 문자열). AI 워커가 `user_image_tags` 기반 유사도로 남4·여4 그룹 후 `completed`/`failed` publish. 태그를 백엔드가 직접 읽을지는 `ai-api-spec.md` §6.
+- **매칭**은 `Docs/ai-matching-api-spec.md` — **RabbitMQ 비동기**(동일 `ai.events`, `matching.round.*` routing key). 금·화 회차마다 신청자 전원 `applicants`를 `requested`로 publish(`session_participants_id` = `session_participants.id` UUID, `user_id` = UUID 문자열). AI 워커가 `user_image_tags` 기반 유사도로 남4·여4 그룹 후 `completed`/`failed` publish. 태그를 백엔드가 직접 읽을지는 `ai-api-spec.md` §6.
 - **매칭 태그·보안(확정).** 유사도는 `user_image_tags`만. COMPLETED 태그 없는 신청자는 그룹 제외·`unmatched_user_ids`만(`ai-matching-api-spec.md` §6.2). RabbitMQ·Management UI는 내부망·비공개(동 문서 §6.3).
 - **Ollama 메모리**. `mem_limit: 10g` (gemma4:e2b 약 7.2GB + KV cache + 작업 메모리 여유). 기존 `6g`는 모델 로드 시점에 OOM 위험.
 

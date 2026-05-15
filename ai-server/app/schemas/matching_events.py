@@ -27,15 +27,15 @@ class MatchingRoundRequested(BaseModel):
 
     event: Literal["MATCHING_ROUND_REQUESTED"]
     occurred_at: datetime
-    session_participants_id: int = Field(..., ge=1)
+    session_participants_id: UUID
     application_slot: SlotLiteral
     applicants: list[MatchingApplicant] = Field(default_factory=list)
 
     @field_validator("session_participants_id", mode="before")
     @classmethod
-    def coerce_session_id(cls, v: object) -> int:
-        if isinstance(v, str):
-            return int(v)
-        if isinstance(v, int):
+    def coerce_session_id(cls, v: object) -> UUID:
+        if isinstance(v, UUID):
             return v
-        raise TypeError("session_participants_id must be int or decimal string")
+        if isinstance(v, str):
+            return UUID(v)
+        raise TypeError("session_participants_id must be UUID or RFC 4122 string")

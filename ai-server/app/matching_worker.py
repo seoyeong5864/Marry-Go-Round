@@ -24,6 +24,10 @@ from app.core.rabbitmq_client import (
     build_amqp_url,
     declare_matching_topology,
 )
+from app.repositories.matching_idempotency_repo import (
+    fetch_completed_payload,
+    insert_completed_payload,
+)
 from app.repositories.user_image_tags_read_repo import fetch_completed_tag_sets
 from app.schemas.matching_events import (
     EVENT_MATCHING_ROUND_COMPLETED,
@@ -82,7 +86,7 @@ async def _publish_json(
 async def _publish_failed(
     exchange: AbstractExchange,
     *,
-    session_participants_id: int,
+    session_participants_id: UUID,
     application_slot: str,
     error_code: str,
     message: str,
@@ -112,6 +116,13 @@ async def handle_matching_message(
         logger.warning("invalid MATCHING_ROUND_REQUESTED ack only err=%s", e)
         return
 
+    logger.info(
+        "MATCHING_ROUND_REQUESTED received session_participants_id=%s applicants=%d application_slot=%s",
+        req.session_participants_id,
+        len(req.applicants),
+        req.application_slot,
+    )
+
     uids = [a.user_id for a in req.applicants]
     if len(uids) != len(set(uids)):
         await _publish_failed(
@@ -124,43 +135,63 @@ async def handle_matching_message(
         return
 
     started = time.perf_counter()
+    lock_label = f"mr:{req.session_participants_id}"
+
     async with pool.acquire() as conn:
-        tag_map = await fetch_completed_tag_sets(conn, uids)
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock((hashtext($1::text))::bigint)",
+                lock_label,
+            )
+            existing = await fetch_completed_payload(conn, req.session_participants_id)
+            if existing is not None:
+                await _publish_json(exchange, RK_MATCHING_COMPLETED, existing)
+                logger.info(
+                    "MATCHING_ROUND_COMPLETED idempotent_replay session_participants_id=%s",
+                    req.session_participants_id,
+                )
+                return
 
-    males, females, unmatched = _partition_eligible(req, tag_map)
-    groups_tuples, leftovers = build_groups_greedy(males, females, tag_map)
-    unmatched = unmatched + leftovers
+            tag_map = await fetch_completed_tag_sets(conn, uids)
 
-    groups_payload = []
-    for idx, (user_ids, dbg) in enumerate(groups_tuples):
-        groups_payload.append(
-            {
-                "group_index": idx,
-                "user_ids": [str(u) for u in user_ids],
-                "debug_tags": dbg,
+            males, females, unmatched = _partition_eligible(req, tag_map)
+            groups_tuples, leftovers = build_groups_greedy(males, females, tag_map)
+            unmatched = unmatched + leftovers
+
+            groups_payload = []
+            for idx, (user_ids, dbg) in enumerate(groups_tuples):
+                groups_payload.append(
+                    {
+                        "group_index": idx,
+                        "user_ids": [str(u) for u in user_ids],
+                        "debug_tags": dbg,
+                    }
+                )
+
+            elapsed_ms = int((time.perf_counter() - started) * 1000)
+            completed_dict = {
+                "event": EVENT_MATCHING_ROUND_COMPLETED,
+                "occurred_at": datetime.now(_KST).isoformat(),
+                "session_participants_id": req.session_participants_id,
+                "application_slot": str(req.application_slot),
+                "groups": groups_payload,
+                "unmatched_user_ids": [str(u) for u in unmatched],
+                "elapsed_ms": elapsed_ms,
             }
-        )
+            await _publish_json(exchange, RK_MATCHING_COMPLETED, completed_dict)
+            await insert_completed_payload(
+                conn,
+                req.session_participants_id,
+                str(req.application_slot),
+                completed_dict,
+            )
 
-    elapsed_ms = int((time.perf_counter() - started) * 1000)
-    await _publish_json(
-        exchange,
-        RK_MATCHING_COMPLETED,
-        {
-            "event": EVENT_MATCHING_ROUND_COMPLETED,
-            "occurred_at": datetime.now(_KST).isoformat(),
-            "session_participants_id": req.session_participants_id,
-            "application_slot": str(req.application_slot),
-            "groups": groups_payload,
-            "unmatched_user_ids": [str(u) for u in unmatched],
-            "elapsed_ms": elapsed_ms,
-        },
-    )
     logger.info(
         "MATCHING_ROUND_COMPLETED session_participants_id=%s groups=%d unmatched=%d elapsed_ms=%d",
         req.session_participants_id,
-        len(groups_payload),
-        len(unmatched),
-        elapsed_ms,
+        len(completed_dict["groups"]),
+        len(completed_dict["unmatched_user_ids"]),
+        completed_dict["elapsed_ms"],
     )
 
 
