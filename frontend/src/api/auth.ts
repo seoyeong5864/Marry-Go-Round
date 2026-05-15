@@ -69,15 +69,26 @@ export const mapSignupPayload = (payload: {
   ocrToken: payload.ocrToken,
 });
 
+// auth.ts의 login 함수 수정
 export const login = async (email: string, password: string): Promise<LoginResponse> => {
   const response = await apiRequest<LoginResponse>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
 
-  localStorage.setItem('accessToken', response.accessToken);
-  localStorage.setItem('tokenType', response.tokenType || 'Bearer');
-  localStorage.setItem('userId', String(response.userId));
+  // 명세서에 따라 데이터가 한 번 더 감싸져 있을 수 있으므로 확인 (이미 apiRequest에서 처리 중이면 패스)
+  const token = response.accessToken;
+  const userId = response.userId;
+
+  if (token) {
+    localStorage.setItem('accessToken', token);
+    localStorage.setItem('tokenType', response.tokenType || 'Bearer');
+    localStorage.setItem('userId', String(userId));
+
+    // ✅ 중요: 토큰 저장 직후에 axios나 fetch의 기본 헤더를 갱신하거나 
+    // 페이지를 새로고침/이동시켜서 새로운 토큰이 반영되도록 흐름을 잡아주세요.
+    console.log("로그인 성공 및 토큰 저장 완료!");
+  }
 
   return response;
 };

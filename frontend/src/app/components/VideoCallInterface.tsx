@@ -1,14 +1,31 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+// 🚀 [추가] 오픈비두 라이브러리 임포트 (npm install openvidu-browser 하셨죠?)
+import { OpenVidu, Session as OVSession, Publisher, Subscriber } from 'openvidu-browser';
+// 🚀 [추가] api.ts 파일 경로에 맞게 수정해주세요!
+import { getOpenViduToken } from '../../api/session';
 
 interface VideoCallInterfaceProps {
+  sessionId: string; // 🚀 [추가] 입장할 방 ID를 받아야 합니다
   onExit?: () => void;
 }
 
-// ─── Mock Data ───────────────────────────────────────────────
+// ─── OpenVidu Video Component (UI 비율 파괴 방지용) ──────────
+function OpenViduVideo({ streamManager }: { streamManager: Publisher | Subscriber }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    if (streamManager && videoRef.current) {
+      streamManager.addVideoElement(videoRef.current);
+    }
+  }, [streamManager]);
+
+  // 🚀 핵심: absolute inset-0 w-full h-full object-cover로 찌그러짐 원천 차단!
+  return <video autoPlay={true} ref={videoRef} className="absolute inset-0 w-full h-full object-cover" />;
+}
+
+// ─── Mock Data (나중에 프로필 API 연동 시 교체) ────────────────
 const partnerImage =
   'https://lh3.googleusercontent.com/aida-public/AB6AXuAzibU0b9Gd_S0SwZ91c4whslhgzkjM4p2pPmUq-nXyWvz0cszPM3sSUup0KM4VkVBHldZ2tLcDCBs4765xkF7nW41MAlFD7nAsImyU-dfp2RJ1HX9PHwQnP676KdrHNSXAVafQXUFW6Rwi9vdPWhzSUzC8UKse-hgpWbjij3MGF85RyX6q9M5GbuHHMQC3bLZ8UevoxMT_iWl3VQm0FPjvUcamMiWmJndWr2GSPtJ3vVERhSTOZDPp29lRyuTNxYKBCWCvEAGYJ2s7';
-const myImage =
-  'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=1000&q=80';
 
 const mockPartner = {
   name: '지은', age: 28, nickname: 'jieun_28', birthday: '1997.04.12',
@@ -56,48 +73,109 @@ function PillLabel({ children }: { children: React.ReactNode }) {
 }
 
 // ─── Main Component ──────────────────────────────────────────
-export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
+export function VideoCallInterface({ sessionId, onExit }: VideoCallInterfaceProps) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [memo, setMemo] = useState('');
-  const [timeRemaining, setTimeRemaining] = useState(9 * 60 + 59);
+  const [timeRemaining, setTimeRemaining] = useState(0);
 
+  // 🚀 [추가] OpenVidu 상태 관리
+  const [session, setSession] = useState<OVSession | undefined>(undefined);
+  const [publisher, setPublisher] = useState<Publisher | undefined>(undefined);
+  const [subscriber, setSubscriber] = useState<Subscriber | undefined>(undefined);
+
+  // 🚀 [추가] 백엔드에서 받아올 실제 파트너 정보 (우선 더미 데이터 연결)
+  const [partner, setPartner] = useState(mockPartner);
+
+  // 🚀 [추가] 타이머 및 OpenVidu 연결 Effect
   useEffect(() => {
-    const t = setInterval(() => setTimeRemaining(p => p <= 0 ? (clearInterval(t), 0) : p - 1), 1000);
+    let ov: OpenVidu;
+    let mySession: OVSession;
+
+    const joinSession = async () => {
+      try {
+        // 1. API 찔러서 토큰 받아오기!
+        const tokenRes = await getOpenViduToken(sessionId);
+        setTimeRemaining(tokenRes.remainSeconds); // 서버가 준 시간으로 세팅
+
+        // 2. OpenVidu 세션 초기화
+        ov = new OpenVidu();
+        mySession = ov.initSession();
+        setSession(mySession);
+
+        // 3. 누군가(상대방) 방에 들어오면 화면(Subscriber) 연결
+        mySession.on('streamCreated', (event) => {
+          const sub = mySession.subscribe(event.stream, undefined);
+          setSubscriber(sub);
+        });
+
+        // 상대방이 나가면 화면 지우기
+        mySession.on('streamDestroyed', () => {
+          setSubscriber(undefined);
+        });
+
+        // 4. 발급받은 토큰으로 방에 접속
+        await mySession.connect(tokenRes.openViduToken);
+
+        // 5. 내 카메라 켜서(Publisher) 방에 송출하기
+        const pub = await ov.initPublisherAsync(undefined, {
+          audioSource: undefined,
+          videoSource: undefined,
+          publishAudio: true,
+          publishVideo: true,
+          resolution: '1280x720', // 고화질!
+          frameRate: 30,
+          insertMode: 'APPEND',
+          mirror: true, // 거울 모드
+        });
+
+        mySession.publish(pub);
+        setPublisher(pub);
+
+      } catch (error) {
+        console.error("화상 연결 중 에러 발생:", error);
+      }
+    };
+
+    joinSession();
+
+    // 6. 컴포넌트 꺼지면(방 나가면) 카메라 끄고 세션 종료
+    return () => {
+      if (mySession) mySession.disconnect();
+      setSession(undefined);
+      setPublisher(undefined);
+      setSubscriber(undefined);
+    };
+  }, [sessionId]);
+
+  // 타이머 로직 (기존 유지, 받아온 시간에서 1초씩 깎음)
+  useEffect(() => {
+    if (timeRemaining <= 0) return;
+    const t = setInterval(() => setTimeRemaining(p => p - 1), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [timeRemaining]);
 
   const fmt = (s: number) =>
     `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 
   return (
-    /**
-     * ┌─────────────────────────────────────────────────────────────┐
-     * │  ① Profile Sidebar  │  ② Main Group (flex-1)               │
-     * │  (w-0 / w-[300px])  │  ②-A Videos (flex-1)  │ ②-B Panel   │
-     * └─────────────────────────────────────────────────────────────┘
-     */
     <div className="h-[calc(100vh-64px)] w-full flex overflow-hidden font-sans">
-
-      {/* ① LEFT: Profile Sidebar — w-0 → w-[300px] */}
+      {/* ① LEFT: Profile Sidebar (기존 UI 완벽 유지!) */}
       <div className={`shrink-0 overflow-hidden transition-all duration-300 ease-in-out ${isProfileOpen ? 'w-[300px]' : 'w-0'}`}>
         <div className="w-[300px] h-full overflow-y-auto bg-white/70 backdrop-blur-2xl border-r border-white/50 shadow-[4px_0_24px_rgba(0,0,0,0.04)] flex flex-col gap-5 p-6">
-
           <div className="flex flex-col items-center gap-3 text-center pt-2">
-            <img src={mockPartner.imageUrl} alt="프로필" className="w-20 h-20 rounded-full border-4 border-white object-cover object-top shadow-md" />
+            <img src={partner.imageUrl} alt="프로필" className="w-20 h-20 rounded-full border-4 border-white object-cover object-top shadow-md" />
             <div>
-              <h2 className="text-xl font-extrabold text-zinc-900 tracking-tight">{mockPartner.name}, {mockPartner.age}</h2>
-              <p className="text-sm text-zinc-500 mt-0.5">{mockPartner.job}</p>
+              <h2 className="text-xl font-extrabold text-zinc-900 tracking-tight">{partner.name}, {partner.age}</h2>
+              <p className="text-sm text-zinc-500 mt-0.5">{partner.job}</p>
             </div>
           </div>
-
           <hr className="border-zinc-200" />
-
           <section className="flex flex-col gap-1.5">
             <h3 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">기본 정보</h3>
             {[
-              { label: '닉네임', value: mockPartner.nickname },
-              { label: '생년월일', value: mockPartner.birthday },
-              { label: '신체 정보', value: mockPartner.physical },
+              { label: '닉네임', value: partner.nickname },
+              { label: '생년월일', value: partner.birthday },
+              { label: '신체 정보', value: partner.physical },
             ].map(({ label, value }) => (
               <div key={label} className="flex justify-between py-1.5 border-b border-zinc-100">
                 <span className="text-xs text-zinc-500">{label}</span>
@@ -106,87 +184,74 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
             ))}
             <div className="flex justify-between py-1.5">
               <span className="text-xs text-zinc-500">MBTI</span>
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-600">{mockPartner.mbti}</span>
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-600">{partner.mbti}</span>
             </div>
           </section>
-
           <hr className="border-zinc-200" />
-
           <section className="flex flex-col gap-2">
             <h3 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">관심사</h3>
             <div className="flex flex-wrap gap-1.5">
-              {mockPartner.interests.map(i => (
+              {partner.interests.map(i => (
                 <span key={i} className="text-xs px-3 py-1 rounded-full bg-primary-50 border border-primary-100 text-primary-600 font-semibold">{i}</span>
               ))}
             </div>
           </section>
-
           <hr className="border-zinc-200" />
-
           <section className="flex-1 flex flex-col gap-2">
             <h3 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">자기소개</h3>
-            <p className="text-xs text-zinc-600 leading-relaxed bg-zinc-50 rounded-xl p-3">{mockPartner.intro}</p>
+            <p className="text-xs text-zinc-600 leading-relaxed bg-zinc-50 rounded-xl p-3">{partner.intro}</p>
           </section>
-
         </div>
       </div>
 
-      {/* ② RIGHT MAIN GROUP: Videos + Panel as one flex-1 unit */}
+      {/* ② RIGHT MAIN GROUP */}
       <div className="flex-1 flex overflow-hidden min-w-0">
-
-        {/* ②-A Video Area: px shrinks when profile open to compensate narrower space */}
         <div className={`flex-1 flex flex-col py-0 gap-2 min-w-0 overflow-hidden transition-all duration-300 ${isProfileOpen ? 'px-16' : 'px-32'}`}>
 
-          {/* Partner Video — flex-1, fills top half exactly */}
+          {/* 🚀 상대방 비디오 (Subscriber) */}
           <div className="relative flex-1 overflow-hidden rounded-[20px] bg-gradient-to-br from-purple-900 via-purple-700 to-indigo-800 min-h-0">
-            {/* Placeholder — real video stream goes here */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center opacity-30 select-none">
-              <span className="material-symbols-outlined text-[80px] text-white">person</span>
-              <span className="text-white text-sm font-medium mt-2">상대방 비디오</span>
-            </div>
-
-            {/* Profile avatar — top-left, clickable */}
+            {subscriber ? (
+              <OpenViduVideo streamManager={subscriber} />
+            ) : (
+              <div className="absolute inset-0 flex flex-col items-center justify-center opacity-30 select-none">
+                <span className="material-symbols-outlined text-[80px] text-white">person</span>
+                <span className="text-white text-sm font-medium mt-2">상대방 연결 대기 중...</span>
+              </div>
+            )}
             <button
               onClick={() => setIsProfileOpen(p => !p)}
               title="프로필 보기"
               className={`absolute top-3 left-3 z-20 w-10 h-10 rounded-full border-2 overflow-hidden shadow-lg transition-all duration-200 active:scale-90 hover:scale-105 ${isProfileOpen ? 'border-primary-400 ring-2 ring-primary-300' : 'border-white/80'}`}
             >
-              <img src={mockPartner.imageUrl} alt="프로필" className="w-full h-full object-cover object-top" />
+              <img src={partner.imageUrl} alt="프로필" className="w-full h-full object-cover object-top" />
             </button>
-
-            {/* Top-right badge */}
             <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5 bg-black/60 backdrop-blur-sm px-2.5 py-1 rounded-full text-[11px] font-semibold text-white">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               상대방 비디오
             </div>
-
-            {/* Bottom-left label */}
-            <PillLabel>{mockPartner.name}</PillLabel>
+            <PillLabel>{partner.name}</PillLabel>
           </div>
 
-          {/* My Video — flex-1, fills bottom half exactly */}
+          {/* 🚀 내 비디오 (Publisher) */}
           <div className="relative flex-1 overflow-hidden rounded-[20px] bg-gradient-to-br from-slate-700 via-blue-900 to-slate-800 min-h-0">
-            {/* Placeholder — real video stream goes here */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center opacity-30 select-none">
-              <span className="material-symbols-outlined text-[80px] text-white">person</span>
-              <span className="text-white text-sm font-medium mt-2">내 비디오</span>
-            </div>
-
-            {/* Top-right badge */}
+            {publisher ? (
+              <OpenViduVideo streamManager={publisher} />
+            ) : (
+              <div className="absolute inset-0 flex flex-col items-center justify-center opacity-30 select-none">
+                <span className="material-symbols-outlined text-[80px] text-white">videocam</span>
+                <span className="text-white text-sm font-medium mt-2">내 카메라 켜는 중...</span>
+              </div>
+            )}
             <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5 bg-black/60 backdrop-blur-sm px-2.5 py-1 rounded-full text-[11px] font-semibold text-white">
               나
             </div>
-
-            {/* Bottom-left label — same position as partner */}
             <PillLabel>내 비디오</PillLabel>
           </div>
 
         </div>
 
-        {/* ②-B Right Panel: fixed w-[320px], py-6 px-5 */}
+        {/* ②-B Right Panel (메모장 & 타이머 UI 완벽 유지!) */}
         <div className="w-[320px] shrink-0 flex flex-col gap-4 py-6 px-5 overflow-hidden bg-white/60 backdrop-blur-2xl border-l border-white/50">
-
-          {/* Timer */}
           <div className="shrink-0 flex flex-col items-center gap-3">
             <span className="text-xs font-bold text-zinc-400 tracking-widest uppercase">남은 시간</span>
             <div className="flex items-center gap-3">
@@ -196,10 +261,7 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
               </span>
             </div>
           </div>
-
           <hr className="border-zinc-200 shrink-0" />
-
-          {/* Memo */}
           <div className="flex-1 min-h-0 flex flex-col gap-3">
             <div className="flex items-center gap-2 shrink-0">
               <span className="material-symbols-outlined text-primary-400 text-[18px]">edit_note</span>
@@ -218,12 +280,9 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
               </span>
             </div>
           </div>
-
         </div>
-
       </div>
 
-      {/* DEV-ONLY ghost button — fixed, zero layout impact */}
       {onExit && (
         <button
           onClick={onExit}
@@ -232,7 +291,6 @@ export function VideoCallInterface({ onExit }: VideoCallInterfaceProps) {
           🛠️ 종료
         </button>
       )}
-
     </div>
   );
 }
