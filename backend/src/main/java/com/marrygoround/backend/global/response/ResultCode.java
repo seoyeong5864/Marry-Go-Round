@@ -14,11 +14,11 @@ public enum ResultCode {
 
     // 파일/이미지 2000번대
     FILE_SAVE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 2000, "파일 저장에 실패했습니다."),
-    INVALID_FILE_TYPE(HttpStatus.BAD_REQUEST, 2001, "지원하지 않는 파일 형식입니다."),
-    INVALID_FILE_SIZE(HttpStatus.BAD_REQUEST, 2002, "파일 용량이 제한을 초과했습니다."),
-    MALICIOUS_FILE_DETECTED(HttpStatus.BAD_REQUEST, 2003, "파일 처리 중 알 수 없는 오류가 발생했습니다."),
+    INVALID_FILE_TYPE(HttpStatus.BAD_REQUEST, 2001, "허용되지 않는 파일 형식입니다."),
+    INVALID_FILE_SIZE(HttpStatus.BAD_REQUEST, 2002, "파일 크기가 제한을 초과했습니다."),
+    MALICIOUS_FILE_DETECTED(HttpStatus.BAD_REQUEST, 2003, "허용되지 않는 파일이 감지되었습니다."),
     TOO_MANY_UPLOAD_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, 2004, "업로드 요청이 너무 많습니다."),
-    IMAGE_COUNT_EXCEEDED(HttpStatus.BAD_REQUEST, 2005, "이미지는 최대 10장까지 업로드 가능합니다."),
+    IMAGE_COUNT_EXCEEDED(HttpStatus.BAD_REQUEST, 2005, "이미지는 최대 10장까지 등록할 수 있습니다."),
     IMAGE_COUNT_INSUFFICIENT(HttpStatus.BAD_REQUEST, 2006, "이미지는 최소 3장 이상 등록해야 합니다."),
 
     // 인증/회원 3000번대
@@ -29,7 +29,7 @@ public enum ResultCode {
     NICKNAME_ALREADY_EXISTS(HttpStatus.CONFLICT, 3001, "이미 사용 중인 닉네임입니다."),
     EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, 3002, "이메일 인증이 필요합니다."),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, 3003, "이메일 또는 비밀번호가 올바르지 않습니다."),
-    INVALID_VERIFICATION_CODE(HttpStatus.BAD_REQUEST, 3004, "유효하지 않은 인증 코드입니다."),
+    INVALID_VERIFICATION_CODE(HttpStatus.BAD_REQUEST, 3004, "인증 코드가 올바르지 않습니다."),
     VERIFICATION_CODE_EXPIRED(HttpStatus.BAD_REQUEST, 3005, "인증 코드가 만료되었습니다."),
 
     // 유저 4000번대
@@ -38,31 +38,33 @@ public enum ResultCode {
     IDENTITY_NOT_VERIFIED(HttpStatus.FORBIDDEN, 4002, "신분증 인증이 필요합니다."),
     IDENTITY_VERIFICATION_FAILED(HttpStatus.BAD_REQUEST, 4003, "신분증 정보가 일치하지 않습니다."),
 
-    // 소개팅 세션 6000번대
-    SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, 6000, "존재하지 않는 세션입니다."),
-    SESSION_ALREADY_APPLIED(HttpStatus.CONFLICT, 6001, "이미 신청한 소개팅입니다."),
-    SESSION_APPLY_CLOSED(HttpStatus.BAD_REQUEST, 6002, "신청 마감된 소개팅입니다."),
-    SESSION_ENTRY_NOT_ALLOWED(HttpStatus.FORBIDDEN, 6003, "현재 입장할 수 없는 소개팅입니다."),
-    SESSION_CANCEL_NOT_ALLOWED(HttpStatus.BAD_REQUEST, 6004, "매칭 완료 후에는 참여 취소가 불가합니다."),
+    // 토큰
+    TOKEN_MISSING(HttpStatus.UNAUTHORIZED, 5000, "토큰이 존재하지 않습니다."),
+    TOKEN_INVALID(HttpStatus.UNAUTHORIZED, 5001, "유효하지 않은 토큰입니다."),
+    TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, 5002, "토큰이 만료되었습니다."),
+    UNAUTHORIZED_ACCESS(HttpStatus.UNAUTHORIZED, 5003, "인증이 필요한 요청입니다."),
+
+    // 세션
+    SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, 6000, "세션을 찾을 수 없습니다."),
+    SESSION_ALREADY_APPLIED(HttpStatus.CONFLICT, 6001, "이미 소개팅에 신청했습니다."),
+    SESSION_APPLY_CLOSED(HttpStatus.BAD_REQUEST, 6002, "소개팅 신청이 마감되었습니다."),
+    SESSION_ENTRY_NOT_ALLOWED(HttpStatus.FORBIDDEN, 6003, "세션에 입장할 수 없습니다."),
+    SESSION_CANCEL_NOT_ALLOWED(HttpStatus.BAD_REQUEST, 6004, "현재 상태에서는 소개팅 신청을 취소할 수 없습니다."),
     SESSION_APPLY_NOT_FOUND(HttpStatus.NOT_FOUND, 6005, "취소할 소개팅 신청이 없습니다."),
+    SESSION_MEMO_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, 6006, "세션 메모를 조회하거나 수정할 수 있는 시간이 아닙니다."),
+    SESSION_MEMO_REDIS_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 6007, "세션 메모 처리 중 오류가 발생했습니다."),
     SESSION_CANCEL_SUCCESS(HttpStatus.OK, 0, "소개팅 참여 취소가 완료되었습니다."),
 
-    // 토큰 5000번대
-    TOKEN_MISSING(HttpStatus.UNAUTHORIZED, 5000, "접근 토큰이 없습니다."),
-    TOKEN_INVALID(HttpStatus.UNAUTHORIZED, 5001, "유효하지 않은 접근 토큰입니다."),
-    TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, 5002, "접근 토큰이 만료되었습니다."),
-    UNAUTHORIZED_ACCESS(HttpStatus.UNAUTHORIZED, 5003, "인증되지 않은 접근입니다."),
-
-    // 라운드/OpenVidu 7000번대
+    // 라운드/OpenVidu
     ROUND_PAIRING_NOT_FOUND(HttpStatus.NOT_FOUND, 7000, "라운드 페어링 정보를 찾을 수 없습니다."),
-    ROUND_PAIRING_SAVE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 7001, "라운드 페어링 정보 저장에 실패했습니다."),
+    ROUND_PAIRING_SAVE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 7001, "라운드 페어링 저장에 실패했습니다."),
     OPENVIDU_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, 7002, "OpenVidu 세션을 찾을 수 없습니다."),
     OPENVIDU_SESSION_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 7003, "OpenVidu 세션 생성에 실패했습니다."),
     OPENVIDU_TOKEN_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 7004, "OpenVidu 토큰 발급에 실패했습니다."),
 
-    // AI 매칭 8000번대
+    // AI 매칭
     MATCHING_BATCH_CONTEXT_NOT_FOUND(HttpStatus.INTERNAL_SERVER_ERROR, 8000, "매칭 배치 컨텍스트를 찾을 수 없습니다."),
-    MATCHING_PUBLISH_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 8001, "AI 매칭 요청 발행에 실패했습니다.");
+    MATCHING_PUBLISH_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 8001, "AI 매칭 요청 전송에 실패했습니다.");
 
     private final HttpStatus status;
     private final int code;
