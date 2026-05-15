@@ -1,5 +1,7 @@
+// 로컬 환경 전용 테스트 컨트롤러 — AI 매칭 배치 트리거 및 세션 즉시 시작 API 제공
 package com.marrygoround.backend.api.test.controller;
 
+import com.marrygoround.backend.api.session.entity.Pool;
 import com.marrygoround.backend.api.test.dto.TestSetupResponseDto;
 import com.marrygoround.backend.api.test.service.TestSetupService;
 import com.marrygoround.backend.global.response.CommonResponse;
@@ -7,15 +9,17 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Profile;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
+import java.util.UUID;
+
 @Tag(name = "test-setup-controller")
-@Profile("local")
 @RestController
 @RequestMapping("/api/test")
 @RequiredArgsConstructor
@@ -24,35 +28,69 @@ public class TestSetupController {
     private final TestSetupService testSetupService;
 
     @Operation(
-            summary = "[테스트] 신청자 8명으로 즉시 세션 시작",
+            summary = "[테스트] AI 매칭 배치 즉시 실행",
             description = """
                     local 환경에서만 사용하는 테스트 API입니다.
 
-                    테스트 순서:
-                    1. 테스트할 사용자 8명이 먼저 `POST /api/sessions/apply`를 호출합니다.
-                    2. 그 다음 이 API를 1번 호출합니다.
-                    3. 현재 `APPLIED` 상태이면서 `session_id`가 없는 신청자 중 신청순 8명을 골라 바로 세션을 만듭니다.
-                    4. 선택된 8명에게 같은 `session_id`를 부여하고, Redis 라운드 정보를 생성한 뒤 즉시 소개팅을 시작합니다.
-                    5. 응답으로 받은 `sessionId`와 `accessToken`으로 실제 운영 API를 테스트합니다.
+                    현재 `APPLIED` 상태인 신청자들을 대상으로 AI 매칭 요청을 RabbitMQ에 즉시 발행합니다.
+                    실제 화/금 배치 스케줄과 동일한 코드(`processBatch`)를 실행합니다.
 
-                    이후 확인할 운영 API:
-                    - `GET /api/sessions/{sessionId}/timer`
-                    - `GET /api/sessions/{sessionId}/rounds/current`
-                    - `GET /api/sessions/{sessionId}/entry-token`
+                    테스트 순서:
+                    1. 테스트할 사용자 8명이 `POST /api/sessions/apply`를 각자 호출합니다.
+                    2. 이 API를 호출합니다. → RabbitMQ `matching.round.requested` 발행
+                    3. AI 서버가 응답하면 `MatchingResultConsumer`가 세션을 생성합니다. (READY 상태)
+                    4. 생성된 `sessionId`를 확인하고 `POST /api/test/session/setup`으로 즉시 시작합니다.
 
                     주의:
-                    - 이 API는 weekday/weekend, 수요일/토요일, 5시/7시 배치 로직을 모두 건너뜁니다.
-                    - 현재 신청된 사용자 중 앞의 8명을 바로 사용하므로, 테스트 전에 불필요한 신청 데이터가 없도록 맞추는 편이 안전합니다.
-                    - 라운드 페어링은 기존 운영 코드 그대로 생성되므로, 실제 1:1 라운드 테스트를 하려면 결과적으로 4:4 구성이 맞아야 합니다.
+                    - pool과 date는 실제 신청자들의 pool/scheduledDate와 일치해야 합니다.
+                    - RabbitMQ Management UI(http://localhost:15672)에서 메시지 발행 여부를 확인할 수 있습니다.
+                    """
+    )
+    @PostMapping("/matching/trigger")
+    public ResponseEntity<CommonResponse<Void>> triggerBatch(
+            @Parameter(description = "매칭 풀 (WEEKDAY 또는 WEEKEND)", example = "WEEKDAY")
+            @RequestParam String pool,
+            @Parameter(description = "소개팅 예정 날짜", example = "2026-05-21")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+    ) {
+        testSetupService.triggerBatch(Pool.valueOf(pool.toUpperCase()), date);
+        return ResponseEntity.ok(CommonResponse.success(null));
+    }
+
+    @Operation(
+            summary = "[테스트] READY 세션 즉시 시작",
+            description = """
+                    local 환경에서만 사용하는 테스트 API입니다.
+
+                    `POST /api/test/matching/trigger` → AI 응답으로 생성된 READY 세션을 즉시 시작합니다.
+                    실제 스케줄러가 `scheduledAt` 도달을 기다리지 않고 바로 PROGRESS 상태로 전환합니다.
+
+                    테스트 순서:
+                    1. `POST /api/test/matching/trigger`로 배치를 실행합니다.
+                    2. AI 응답 후 세션이 생성되면 sessionId를 확인합니다.
+                    3. 이 API를 호출하면 세션이 즉시 시작되고 참가자별 accessToken을 반환합니다.
+                    4. 응답의 accessToken으로 아래 API를 테스트합니다:
+                       - `GET /api/sessions/{sessionId}/timer`
+                       - `GET /api/sessions/{sessionId}/rounds/current`
+                       - `GET /api/sessions/{sessionId}/entry-token`
+                    5. ov-test.html에서 화상 카메라 연동을 직접 테스트합니다.
+
+                    주의:
+                    - sessionId는 READY 상태인 세션이어야 합니다.
+                    - roundDurationMin과 totalRounds는 AI가 생성한 기본값(10분/4라운드)을 덮어씁니다.
                     """
     )
     @PostMapping("/session/setup")
     public ResponseEntity<CommonResponse<TestSetupResponseDto>> setup(
+            @Parameter(description = "시작할 세션 ID", required = true)
+            @RequestParam UUID sessionId,
             @Parameter(description = "테스트 라운드 진행 시간(분)", example = "1")
             @RequestParam(defaultValue = "1") int roundDurationMin,
             @Parameter(description = "테스트 총 라운드 수", example = "4")
             @RequestParam(defaultValue = "4") int totalRounds
     ) {
-        return ResponseEntity.ok(CommonResponse.success(testSetupService.setup(roundDurationMin, totalRounds)));
+        return ResponseEntity.ok(CommonResponse.success(
+                testSetupService.setup(sessionId, roundDurationMin, totalRounds)
+        ));
     }
 }

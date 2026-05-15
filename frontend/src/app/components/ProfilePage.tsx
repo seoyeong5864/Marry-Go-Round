@@ -49,9 +49,8 @@ function DropdownSelect({ value, options, onChange, ariaLabel }: DropdownSelectP
                 onChange(option);
                 setOpen(false);
               }}
-              className={`w-full px-3 py-2 text-left text-xs transition-colors hover:bg-primary-50 ${
-                value === option ? 'text-primary-700 bg-primary-50 font-semibold' : 'text-zinc-700'
-              }`}
+              className={`w-full px-3 py-2 text-left text-xs transition-colors hover:bg-primary-50 ${value === option ? 'text-primary-700 bg-primary-50 font-semibold' : 'text-zinc-700'
+                }`}
             >
               {option}
             </button>
@@ -77,7 +76,7 @@ export function ProfilePage({
 }: ProfilePageProps) {
   const [activeTab, setActiveTab] = useState<'profile' | 'photos'>('profile');
   const [profilePic, setProfilePic] = useState('https://lh3.googleusercontent.com/aida-public/AB6AXuAzibU0b9Gd_S0SwZ91c4whslhgzkjM4p2pPmUq-nXyWvz0cszPM3sSUup0KM4VkVBHldZ2tLcDCBs4765xkF7nW41MAlFD7nAsImyU-dfp2RJ1HX9PHwQnP676KdrHNSXAVafQXUFW6Rwi9vdPWhzSUzC8UKse-hgpWbjij3MGF85RyX6q9M5GbuHHMQC3bLZ8UevoxMT_iWl3VQm0FPjvUcamMiWmJndWr2GSPtJ3vVERhSTOZDPp29lRyuTNxYKBCWCvEAGYJ2s7');
-  
+
   const [isEditingAbout, setIsEditingAbout] = useState(false);
   const [aboutText, setAboutText] = useState("안녕하세요. 새로운 장소를 발견하고 깊이 있는 대화를 나누는 것을 좋아합니다. 일상의 작은 즐거움을 함께 나눌 수 있는 사람을 만나고 싶어요.");
 
@@ -111,7 +110,7 @@ export function ProfilePage({
         setIsLoading(true);
         const data = await getMyProfile();
         setProfile(data);
-        
+
         // Map API data to UI state
         if (data.images.length > 0) {
           const repImage = data.images.find(img => img.isRepresentative) || data.images[0];
@@ -129,21 +128,21 @@ export function ProfilePage({
         setCompanyValue(data.company || "미입력");
         setSchoolValue(data.university);
         setMajorValue(data.major || "미입력");
-        
+
         const drinkingMap: Record<string, string> = { "SOMETIMES": "가끔 마셔요", "OFTEN": "자주 마셔요", "NONE": "마시지 않아요" };
         setDrinkingValue(drinkingMap[data.drinking] || data.drinking);
         setSmokingValue(data.smoking ? "흡연" : "비흡연");
         setReligionValue(data.religion === "NONE" ? "무교" : data.religion);
         setPreferredSpots(data.preferredRegions);
-        
+
       } catch (error: any) {
-        if (error.status === 401 || error.message.includes('401')) {
-          alert('로그인이 만료되었습니다. 다시 로그인해주세요.');
-          localStorage.removeItem('accessToken');
-          onHomeClick(); // Redirect to home/login
-        } else {
-          console.error("Failed to load profile", error);
-        }
+        //if (error.status === 401 || error.message.includes('401')) {
+        //   alert('로그인이 만료되었습니다. 다시 로그인해주세요.');
+        //   localStorage.removeItem('accessToken');
+        //   onHomeClick(); // Redirect to home/login
+        // } else {
+        //   console.error("Failed to load profile", error);
+        // }
       } finally {
         setIsLoading(false);
       }
@@ -390,412 +389,409 @@ export function ProfilePage({
         ) : (
           <>
             {/* Left Column: Personal Info */}
-        <section className="w-full lg:w-1/3 flex flex-col gap-6">
-          <h1 className="font-headline-md text-headline-md text-on-background text-3xl">내 프로필</h1>
-          
-          <div className="bg-surface-container-lowest rounded-xl shadow-sm p-6 flex flex-col gap-6 border border-surface-container-low">
-            {/* Avatar & Header */}
-            <div className="flex flex-col items-center text-center gap-4">
-              <div className="relative">
-                <img 
-                  src={profilePic} 
-                  alt="Profile" 
-                  className="w-32 h-32 rounded-full object-cover border-4 border-white shadow-sm"
-                />
-                <label aria-label="Edit Profile Photo" className="absolute bottom-0 right-0 bg-primary-600 text-white w-8 h-8 flex items-center justify-center rounded-full hover:bg-primary-700 transition-colors shadow-sm cursor-pointer">
-                  <input type="file" accept="image/*" className="hidden" onChange={handleProfilePhotoChange} />
-                  <span className="material-symbols-outlined text-sm">edit</span>
-                </label>
-              </div>
-              <div>
-                <h2 className="font-headline-md text-on-background text-2xl">{profile?.nickname || profile?.name || "사용자"}</h2>
-              </div>
-            </div>
-            
-            <hr className="border-zinc-200" />
-            
-            {/* About Me Section */}
-            <div className="flex flex-col gap-2">
-              <div className="flex justify-between items-center">
-                <h3 className="font-label-md text-zinc-500">자기소개</h3>
-                <button 
-                  onClick={handleAboutEditToggle}
-                  disabled={isSavingProfile}
-                  className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
-                  aria-label={isEditingAbout ? "자기소개 저장" : "자기소개 수정"}
-                >
-                  <span className="material-symbols-outlined text-[18px]">{isEditingAbout ? 'check' : 'edit'}</span>
-                </button>
-              </div>
-              
-              {isEditingAbout ? (
-                <textarea 
-                  value={aboutText} 
-                  onChange={(e) => setAboutText(e.target.value)}
-                  className="font-body-md text-on-background bg-zinc-50 p-4 rounded-lg text-sm border border-primary-300 focus:outline-none focus:border-primary-600 focus:ring-1 focus:ring-primary-600 w-full resize-none min-h-[100px] transition-all"
-                />
-              ) : (
-                <p className="font-body-md text-on-background bg-zinc-50 p-4 rounded-lg text-sm">
-                  {aboutText}
-                </p>
-              )}
-            </div>
-            
-            <hr className="border-zinc-200" />
-            
-            {/* Basic Info Section */}
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-3 mb-1">
-                <h3 className="font-label-md text-zinc-500">기본 정보</h3>
-                <button
-                  onClick={handleBasicInfoEditToggle}
-                  disabled={isSavingProfile}
-                  className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
-                  aria-label={isEditingBasicInfo ? "기본 정보 저장" : "기본 정보 수정"}
-                >
-                  <span className="material-symbols-outlined text-[18px]">
-                    {isEditingBasicInfo ? 'check' : 'edit'}
-                  </span>
-                </button>
-              </div>
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
-                  <span className="font-body-md text-zinc-500 text-sm">닉네임</span>
-                  <span className="font-body-md text-on-background font-medium text-sm">{profile?.nickname || '미입력'}</span>
-                </div>
-                <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
-                  <span className="font-body-md text-zinc-500 text-sm">생년월일</span>
-                  <span className="font-body-md text-on-background font-medium text-sm">{profile?.birth}</span>
-                </div>
-                <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
-                  <span className="font-body-md text-zinc-500 text-sm">MBTI</span>
-                  {isEditingBasicInfo ? (
-                    <input 
-                      type="text" 
-                      value={mbtiValue} 
-                      onChange={(e) => setMbtiValue(e.target.value.toUpperCase())}
-                      maxLength={4}
-                      className="font-body-md text-primary-600 bg-primary-50 px-2 py-0.5 rounded-md text-sm border border-primary-300 focus:outline-none focus:border-primary-600 w-16 text-center"
-                    />
-                  ) : (
-                    <span className="font-body-md text-primary-600 font-medium bg-primary-50 px-2 py-0.5 rounded-md text-sm">{mbtiValue}</span>
-                  )}
-                </div>
-                <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
-                  <span className="font-body-md text-zinc-500 text-sm">신체 정보</span>
-                  {isEditingBasicInfo ? (
-                    <input 
-                      type="text" 
-                      value={physicalValue} 
-                      onChange={(e) => setPhysicalValue(e.target.value)}
-                      className="font-body-md text-on-background bg-zinc-50 px-2 py-0.5 rounded-md text-sm border border-zinc-300 focus:outline-none focus:border-primary-600 w-32 text-right"
-                    />
-                  ) : (
-                    <span className="font-body-md text-on-background font-medium text-sm">{physicalValue}</span>
-                  )}
-                </div>
-              </div>
-            </div>
-            
-            <hr className="border-zinc-200" />
-            
-            {/* Career & Education Section */}
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="font-label-md text-zinc-500 mb-1">커리어 및 학력</h3>
-                <div className="flex items-center gap-2">
-                {isCareerVerified ? (
-                  <span className="text-xs font-label-md text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1 whitespace-nowrap shrink-0">
-                    <span className="material-symbols-outlined text-[16px]">verified</span>
-                    인증 완료
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onCareerVerifyClick}
-                    className="text-xs font-label-md text-zinc-600 hover:text-primary-700 bg-zinc-50 hover:bg-primary-50 border border-zinc-200 hover:border-primary-200 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">gpp_maybe</span>
-                    미인증
-                  </button>
-                )}
-                  <button
-                    type="button"
-                    onClick={handleCareerEducationEditToggle}
-                    disabled={isSavingProfile}
-                    className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
-                    aria-label={isEditingCareerEducation ? "커리어 및 학력 저장" : "커리어 및 학력 수정"}
-                  >
-                    <span className="material-symbols-outlined text-[18px]">
-                      {isEditingCareerEducation ? 'check' : 'edit'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center gap-3 py-2">
-                  <span className="material-symbols-outlined text-zinc-400 text-xl">work</span>
-                  <div className="flex flex-col flex-1">
-                    {isEditingCareerEducation ? (
-                      <div className="flex flex-col gap-2">
-                        <input
-                          type="text"
-                          value={companyValue}
-                          onChange={(e) => setCompanyValue(e.target.value)}
-                          className="font-body-md text-on-background bg-zinc-50 px-2 py-1 rounded-md text-sm border border-zinc-300 focus:outline-none focus:border-primary-600 w-full"
-                          aria-label="Company"
-                        />
-                        <input
-                          type="text"
-                          value={jobTitleValue}
-                          onChange={(e) => setJobTitleValue(e.target.value)}
-                          className="font-label-md text-xs text-zinc-600 bg-zinc-50 px-2 py-1 rounded-md border border-zinc-300 focus:outline-none focus:border-primary-600 w-full"
-                          aria-label="Job title"
-                        />
-                      </div>
-                    ) : (
-                      <>
-                        <span className="font-body-md text-on-background font-medium text-sm">{companyValue}</span>
-                        <span className="font-label-md text-xs text-zinc-500">{jobTitleValue}</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 py-2">
-                  <span className="material-symbols-outlined text-zinc-400 text-xl">school</span>
-                  <div className="flex flex-col flex-1">
-                    {isEditingCareerEducation ? (
-                      <div className="flex flex-col gap-2">
-                        <input
-                          type="text"
-                          value={schoolValue}
-                          onChange={(e) => setSchoolValue(e.target.value)}
-                          className="font-body-md text-on-background bg-zinc-50 px-2 py-1 rounded-md text-sm border border-zinc-300 focus:outline-none focus:border-primary-600 w-full"
-                          aria-label="School"
-                        />
-                        <input
-                          type="text"
-                          value={majorValue}
-                          onChange={(e) => setMajorValue(e.target.value)}
-                          className="font-label-md text-xs text-zinc-600 bg-zinc-50 px-2 py-1 rounded-md border border-zinc-300 focus:outline-none focus:border-primary-600 w-full"
-                          aria-label="Major"
-                        />
-                      </div>
-                    ) : (
-                      <>
-                        <span className="font-body-md text-on-background font-medium text-sm">{schoolValue}</span>
-                        <span className="font-label-md text-xs text-zinc-500">{majorValue}</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <hr className="border-zinc-200" />
-            
-            {/* Lifestyle & Personal Section */}
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-3 mb-1">
-                <h3 className="font-label-md text-zinc-500">라이프스타일</h3>
-                <button
-                  type="button"
-                  onClick={handleLifestyleEditToggle}
-                  disabled={isSavingProfile}
-                  className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
-                  aria-label={isEditingLifestyle ? "라이프스타일 저장" : "라이프스타일 수정"}
-                >
-                  <span className="material-symbols-outlined text-[18px]">
-                    {isEditingLifestyle ? 'check' : 'edit'}
-                  </span>
-                </button>
-              </div>
-              <div className="flex flex-col gap-2">
-                <div className="flex flex-col gap-2 py-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-body-md text-zinc-500 text-sm flex items-center gap-2"><span className="material-symbols-outlined text-lg">local_bar</span> 음주</span>
-                    {!isEditingLifestyle && <span className="font-body-md text-on-background font-medium text-sm">{drinkingValue}</span>}
-                  </div>
-                  {isEditingLifestyle && (
-                    <div className="flex flex-wrap gap-2 pl-7">
-                      {drinkingOptions.map((option) => (
-                        <button
-                          key={option}
-                          type="button"
-                          onClick={() => setDrinkingValue(option)}
-                          className={`px-3 py-1.5 rounded-full border font-body-md text-xs transition-colors ${
-                            drinkingValue === option
-                              ? 'bg-primary-50 border-primary-400 text-primary-700'
-                              : 'bg-white border-zinc-200 text-zinc-600 hover:border-primary-200 hover:text-primary-600'
-                          }`}
-                        >
-                          {option}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-col gap-2 py-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-body-md text-zinc-500 text-sm flex items-center gap-2"><span className="material-symbols-outlined text-lg">smoking_rooms</span> 흡연</span>
-                    {!isEditingLifestyle && <span className="font-body-md text-on-background font-medium text-sm">{smokingValue}</span>}
-                  </div>
-                  {isEditingLifestyle && (
-                    <div className="flex flex-wrap gap-2 pl-7">
-                      {smokingOptions.map((option) => (
-                        <button
-                          key={option}
-                          type="button"
-                          onClick={() => setSmokingValue(option)}
-                          className={`px-3 py-1.5 rounded-full border font-body-md text-xs transition-colors ${
-                            smokingValue === option
-                              ? 'bg-primary-50 border-primary-400 text-primary-700'
-                              : 'bg-white border-zinc-200 text-zinc-600 hover:border-primary-200 hover:text-primary-600'
-                          }`}
-                        >
-                          {option}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-col gap-2 py-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-body-md text-zinc-500 text-sm flex items-center gap-2"><span className="material-symbols-outlined text-lg">church</span> 종교</span>
-                    {!isEditingLifestyle && <span className="font-body-md text-on-background font-medium text-sm">{religionValue}</span>}
-                  </div>
-                  {isEditingLifestyle && (
-                    <div className="flex flex-wrap gap-2 pl-7">
-                      {religionOptions.map((option) => (
-                        <button
-                          key={option}
-                          type="button"
-                          onClick={() => setReligionValue(option)}
-                          className={`px-3 py-1.5 rounded-full border font-body-md text-xs transition-colors ${
-                            religionValue === option
-                              ? 'bg-primary-50 border-primary-400 text-primary-700'
-                              : 'bg-white border-zinc-200 text-zinc-600 hover:border-primary-200 hover:text-primary-600'
-                          }`}
-                        >
-                          {option}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <h4 className="font-label-md text-xs text-zinc-400 mt-3">선호 지역</h4>
-              {isEditingLifestyle && (
-                <div className="grid grid-cols-1 gap-2 mt-1">
-                  <div className="grid grid-cols-3 gap-2">
-                    <DropdownSelect
-                      value={spotCity}
-                      onChange={(nextCity) => {
-                        const nextDistrict = Object.keys(spotAddressOptions[nextCity])[0];
-                        setSpotCity(nextCity);
-                        setSpotDistrict(nextDistrict);
-                        setSpotNeighborhood(spotAddressOptions[nextCity][nextDistrict][0]);
-                      }}
-                      options={Object.keys(spotAddressOptions)}
-                      aria-label="선호 지역 시도"
-                    />
-                    <DropdownSelect
-                      value={spotDistrict}
-                      onChange={(nextDistrict) => {
-                        setSpotDistrict(nextDistrict);
-                        setSpotNeighborhood(spotAddressOptions[spotCity][nextDistrict][0]);
-                      }}
-                      options={Object.keys(spotAddressOptions[spotCity])}
-                      aria-label="선호 지역 시군구"
-                    />
-                    <DropdownSelect
-                      value={spotNeighborhood}
-                      onChange={setSpotNeighborhood}
-                      options={spotAddressOptions[spotCity][spotDistrict]}
-                      aria-label="선호 지역 상세"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addPreferredSpot}
-                    className="w-full rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-label-md text-primary-700 hover:bg-primary-100 transition-colors flex items-center justify-center gap-1"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">add_location_alt</span>
-                    지역 추가
-                  </button>
-                </div>
-              )}
-              <div className="flex flex-wrap gap-2 mt-2">
-                {preferredSpots.map((spot) => (
-                  isEditingLifestyle ? (
-                    <button
-                      key={spot}
-                      type="button"
-                      onClick={() => removePreferredSpot(spot)}
-                      className="bg-primary-50 border border-primary-200 text-primary-700 px-3 py-1.5 rounded-full font-body-md text-xs hover:bg-primary-100 transition-colors flex items-center gap-1"
-                    >
-                      {spot}
-                      <span className="material-symbols-outlined text-[14px]">close</span>
-                    </button>
-                  ) : (
-                    <span key={spot} className="bg-zinc-50 border border-zinc-200 text-on-surface px-3 py-1.5 rounded-full font-body-md text-xs">
-                      {spot}
-                    </span>
-                  )
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
+            <section className="w-full lg:w-1/3 flex flex-col gap-6">
+              <h1 className="font-headline-md text-headline-md text-on-background text-3xl">내 프로필</h1>
 
-        {/* Right Column: Photo Gallery */}
-        <section className="w-full lg:w-2/3 flex flex-col gap-6">
-          <div className="mb-2">
-            <h2 className="font-headline-md text-on-background text-3xl">내 사진</h2>
-          </div>
-          
-          {/* Bento Grid Photo Layout */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 auto-rows-[220px]">
-            {photos.map((photo, index) => (
-              <div 
-                key={photo.id} 
-                className={`${index === 0 ? 'col-span-2 row-span-2' : ''} relative group rounded-xl overflow-hidden shadow-sm`}
-              >
-                <img 
-                  src={photo.src} 
-                  alt={photo.title} 
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div className={`absolute inset-0 ${index === 0 ? 'bg-gradient-to-t from-black/40 to-transparent' : 'bg-black/20'} opacity-0 group-hover:opacity-100 transition-opacity flex ${index === 0 ? 'items-end p-6' : 'items-center justify-center'}`}>
-                  <div className={`flex flex-col ${index === 0 ? 'gap-4 w-full' : 'gap-2 w-full px-4'}`}>
-                    {index === 0 && (
-                      <p className="text-white font-body-lg font-medium drop-shadow-md px-2">{photo.title}</p>
-                    )}
-                    <div className={index === 0 ? "flex gap-2" : "flex flex-col gap-2"}>
-                      <button className={`${index === 0 ? 'flex-1' : 'w-full'} flex items-center justify-center gap-2 bg-primary-600 text-white font-label-md py-2${index === 0 ? '.5' : ''} rounded-lg hover:bg-primary-700 transition-colors text-sm`}>
-                        <span className="material-symbols-outlined text-sm">account_circle</span> 대표 사진으로 설정
-                      </button>
-                      <button 
-                        onClick={() => handleDeletePhoto(photo.id)}
-                        className={`${index === 0 ? 'flex-1' : 'w-full'} flex items-center justify-center gap-2 bg-black/50 backdrop-blur-sm text-white font-label-md py-2${index === 0 ? '.5' : ''} rounded-lg hover:bg-black/70 transition-colors text-sm`}
-                      >
-                        <span className="material-symbols-outlined text-sm">delete</span> 삭제
-                      </button>
+              <div className="bg-surface-container-lowest rounded-xl shadow-sm p-6 flex flex-col gap-6 border border-surface-container-low">
+                {/* Avatar & Header */}
+                <div className="flex flex-col items-center text-center gap-4">
+                  <div className="relative">
+                    <img
+                      src={profilePic}
+                      alt="Profile"
+                      className="w-32 h-32 rounded-full object-cover border-4 border-white shadow-sm"
+                    />
+                    <label aria-label="Edit Profile Photo" className="absolute bottom-0 right-0 bg-primary-600 text-white w-8 h-8 flex items-center justify-center rounded-full hover:bg-primary-700 transition-colors shadow-sm cursor-pointer">
+                      <input type="file" accept="image/*" className="hidden" onChange={handleProfilePhotoChange} />
+                      <span className="material-symbols-outlined text-sm">edit</span>
+                    </label>
+                  </div>
+                  <div>
+                    <h2 className="font-headline-md text-on-background text-2xl">{profile?.nickname || profile?.name || "사용자"}</h2>
+                  </div>
+                </div>
+
+                <hr className="border-zinc-200" />
+
+                {/* About Me Section */}
+                <div className="flex flex-col gap-2">
+                  <div className="flex justify-between items-center">
+                    <h3 className="font-label-md text-zinc-500">자기소개</h3>
+                    <button
+                      onClick={handleAboutEditToggle}
+                      disabled={isSavingProfile}
+                      className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
+                      aria-label={isEditingAbout ? "자기소개 저장" : "자기소개 수정"}
+                    >
+                      <span className="material-symbols-outlined text-[18px]">{isEditingAbout ? 'check' : 'edit'}</span>
+                    </button>
+                  </div>
+
+                  {isEditingAbout ? (
+                    <textarea
+                      value={aboutText}
+                      onChange={(e) => setAboutText(e.target.value)}
+                      className="font-body-md text-on-background bg-zinc-50 p-4 rounded-lg text-sm border border-primary-300 focus:outline-none focus:border-primary-600 focus:ring-1 focus:ring-primary-600 w-full resize-none min-h-[100px] transition-all"
+                    />
+                  ) : (
+                    <p className="font-body-md text-on-background bg-zinc-50 p-4 rounded-lg text-sm">
+                      {aboutText}
+                    </p>
+                  )}
+                </div>
+
+                <hr className="border-zinc-200" />
+
+                {/* Basic Info Section */}
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center justify-between gap-3 mb-1">
+                    <h3 className="font-label-md text-zinc-500">기본 정보</h3>
+                    <button
+                      onClick={handleBasicInfoEditToggle}
+                      disabled={isSavingProfile}
+                      className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
+                      aria-label={isEditingBasicInfo ? "기본 정보 저장" : "기본 정보 수정"}
+                    >
+                      <span className="material-symbols-outlined text-[18px]">
+                        {isEditingBasicInfo ? 'check' : 'edit'}
+                      </span>
+                    </button>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
+                      <span className="font-body-md text-zinc-500 text-sm">닉네임</span>
+                      <span className="font-body-md text-on-background font-medium text-sm">{profile?.nickname || '미입력'}</span>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
+                      <span className="font-body-md text-zinc-500 text-sm">생년월일</span>
+                      <span className="font-body-md text-on-background font-medium text-sm">{profile?.birth}</span>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
+                      <span className="font-body-md text-zinc-500 text-sm">MBTI</span>
+                      {isEditingBasicInfo ? (
+                        <input
+                          type="text"
+                          value={mbtiValue}
+                          onChange={(e) => setMbtiValue(e.target.value.toUpperCase())}
+                          maxLength={4}
+                          className="font-body-md text-primary-600 bg-primary-50 px-2 py-0.5 rounded-md text-sm border border-primary-300 focus:outline-none focus:border-primary-600 w-16 text-center"
+                        />
+                      ) : (
+                        <span className="font-body-md text-primary-600 font-medium bg-primary-50 px-2 py-0.5 rounded-md text-sm">{mbtiValue}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
+                      <span className="font-body-md text-zinc-500 text-sm">신체 정보</span>
+                      {isEditingBasicInfo ? (
+                        <input
+                          type="text"
+                          value={physicalValue}
+                          onChange={(e) => setPhysicalValue(e.target.value)}
+                          className="font-body-md text-on-background bg-zinc-50 px-2 py-0.5 rounded-md text-sm border border-zinc-300 focus:outline-none focus:border-primary-600 w-32 text-right"
+                        />
+                      ) : (
+                        <span className="font-body-md text-on-background font-medium text-sm">{physicalValue}</span>
+                      )}
                     </div>
                   </div>
                 </div>
+
+                <hr className="border-zinc-200" />
+
+                {/* Career & Education Section */}
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="font-label-md text-zinc-500 mb-1">커리어 및 학력</h3>
+                    <div className="flex items-center gap-2">
+                      {isCareerVerified ? (
+                        <span className="text-xs font-label-md text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1 whitespace-nowrap shrink-0">
+                          <span className="material-symbols-outlined text-[16px]">verified</span>
+                          인증 완료
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={onCareerVerifyClick}
+                          className="text-xs font-label-md text-zinc-600 hover:text-primary-700 bg-zinc-50 hover:bg-primary-50 border border-zinc-200 hover:border-primary-200 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
+                        >
+                          <span className="material-symbols-outlined text-[16px]">gpp_maybe</span>
+                          미인증
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleCareerEducationEditToggle}
+                        disabled={isSavingProfile}
+                        className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
+                        aria-label={isEditingCareerEducation ? "커리어 및 학력 저장" : "커리어 및 학력 수정"}
+                      >
+                        <span className="material-symbols-outlined text-[18px]">
+                          {isEditingCareerEducation ? 'check' : 'edit'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-3 py-2">
+                      <span className="material-symbols-outlined text-zinc-400 text-xl">work</span>
+                      <div className="flex flex-col flex-1">
+                        {isEditingCareerEducation ? (
+                          <div className="flex flex-col gap-2">
+                            <input
+                              type="text"
+                              value={companyValue}
+                              onChange={(e) => setCompanyValue(e.target.value)}
+                              className="font-body-md text-on-background bg-zinc-50 px-2 py-1 rounded-md text-sm border border-zinc-300 focus:outline-none focus:border-primary-600 w-full"
+                              aria-label="Company"
+                            />
+                            <input
+                              type="text"
+                              value={jobTitleValue}
+                              onChange={(e) => setJobTitleValue(e.target.value)}
+                              className="font-label-md text-xs text-zinc-600 bg-zinc-50 px-2 py-1 rounded-md border border-zinc-300 focus:outline-none focus:border-primary-600 w-full"
+                              aria-label="Job title"
+                            />
+                          </div>
+                        ) : (
+                          <>
+                            <span className="font-body-md text-on-background font-medium text-sm">{companyValue}</span>
+                            <span className="font-label-md text-xs text-zinc-500">{jobTitleValue}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3 py-2">
+                      <span className="material-symbols-outlined text-zinc-400 text-xl">school</span>
+                      <div className="flex flex-col flex-1">
+                        {isEditingCareerEducation ? (
+                          <div className="flex flex-col gap-2">
+                            <input
+                              type="text"
+                              value={schoolValue}
+                              onChange={(e) => setSchoolValue(e.target.value)}
+                              className="font-body-md text-on-background bg-zinc-50 px-2 py-1 rounded-md text-sm border border-zinc-300 focus:outline-none focus:border-primary-600 w-full"
+                              aria-label="School"
+                            />
+                            <input
+                              type="text"
+                              value={majorValue}
+                              onChange={(e) => setMajorValue(e.target.value)}
+                              className="font-label-md text-xs text-zinc-600 bg-zinc-50 px-2 py-1 rounded-md border border-zinc-300 focus:outline-none focus:border-primary-600 w-full"
+                              aria-label="Major"
+                            />
+                          </div>
+                        ) : (
+                          <>
+                            <span className="font-body-md text-on-background font-medium text-sm">{schoolValue}</span>
+                            <span className="font-label-md text-xs text-zinc-500">{majorValue}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <hr className="border-zinc-200" />
+
+                {/* Lifestyle & Personal Section */}
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center justify-between gap-3 mb-1">
+                    <h3 className="font-label-md text-zinc-500">라이프스타일</h3>
+                    <button
+                      type="button"
+                      onClick={handleLifestyleEditToggle}
+                      disabled={isSavingProfile}
+                      className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
+                      aria-label={isEditingLifestyle ? "라이프스타일 저장" : "라이프스타일 수정"}
+                    >
+                      <span className="material-symbols-outlined text-[18px]">
+                        {isEditingLifestyle ? 'check' : 'edit'}
+                      </span>
+                    </button>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-2 py-1">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-body-md text-zinc-500 text-sm flex items-center gap-2"><span className="material-symbols-outlined text-lg">local_bar</span> 음주</span>
+                        {!isEditingLifestyle && <span className="font-body-md text-on-background font-medium text-sm">{drinkingValue}</span>}
+                      </div>
+                      {isEditingLifestyle && (
+                        <div className="flex flex-wrap gap-2 pl-7">
+                          {drinkingOptions.map((option) => (
+                            <button
+                              key={option}
+                              type="button"
+                              onClick={() => setDrinkingValue(option)}
+                              className={`px-3 py-1.5 rounded-full border font-body-md text-xs transition-colors ${drinkingValue === option
+                                ? 'bg-primary-50 border-primary-400 text-primary-700'
+                                : 'bg-white border-zinc-200 text-zinc-600 hover:border-primary-200 hover:text-primary-600'
+                                }`}
+                            >
+                              {option}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-2 py-1">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-body-md text-zinc-500 text-sm flex items-center gap-2"><span className="material-symbols-outlined text-lg">smoking_rooms</span> 흡연</span>
+                        {!isEditingLifestyle && <span className="font-body-md text-on-background font-medium text-sm">{smokingValue}</span>}
+                      </div>
+                      {isEditingLifestyle && (
+                        <div className="flex flex-wrap gap-2 pl-7">
+                          {smokingOptions.map((option) => (
+                            <button
+                              key={option}
+                              type="button"
+                              onClick={() => setSmokingValue(option)}
+                              className={`px-3 py-1.5 rounded-full border font-body-md text-xs transition-colors ${smokingValue === option
+                                ? 'bg-primary-50 border-primary-400 text-primary-700'
+                                : 'bg-white border-zinc-200 text-zinc-600 hover:border-primary-200 hover:text-primary-600'
+                                }`}
+                            >
+                              {option}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-2 py-1">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-body-md text-zinc-500 text-sm flex items-center gap-2"><span className="material-symbols-outlined text-lg">church</span> 종교</span>
+                        {!isEditingLifestyle && <span className="font-body-md text-on-background font-medium text-sm">{religionValue}</span>}
+                      </div>
+                      {isEditingLifestyle && (
+                        <div className="flex flex-wrap gap-2 pl-7">
+                          {religionOptions.map((option) => (
+                            <button
+                              key={option}
+                              type="button"
+                              onClick={() => setReligionValue(option)}
+                              className={`px-3 py-1.5 rounded-full border font-body-md text-xs transition-colors ${religionValue === option
+                                ? 'bg-primary-50 border-primary-400 text-primary-700'
+                                : 'bg-white border-zinc-200 text-zinc-600 hover:border-primary-200 hover:text-primary-600'
+                                }`}
+                            >
+                              {option}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <h4 className="font-label-md text-xs text-zinc-400 mt-3">선호 지역</h4>
+                  {isEditingLifestyle && (
+                    <div className="grid grid-cols-1 gap-2 mt-1">
+                      <div className="grid grid-cols-3 gap-2">
+                        <DropdownSelect
+                          value={spotCity}
+                          onChange={(nextCity) => {
+                            const nextDistrict = Object.keys(spotAddressOptions[nextCity])[0];
+                            setSpotCity(nextCity);
+                            setSpotDistrict(nextDistrict);
+                            setSpotNeighborhood(spotAddressOptions[nextCity][nextDistrict][0]);
+                          }}
+                          options={Object.keys(spotAddressOptions)}
+                          aria-label="선호 지역 시도"
+                        />
+                        <DropdownSelect
+                          value={spotDistrict}
+                          onChange={(nextDistrict) => {
+                            setSpotDistrict(nextDistrict);
+                            setSpotNeighborhood(spotAddressOptions[spotCity][nextDistrict][0]);
+                          }}
+                          options={Object.keys(spotAddressOptions[spotCity])}
+                          aria-label="선호 지역 시군구"
+                        />
+                        <DropdownSelect
+                          value={spotNeighborhood}
+                          onChange={setSpotNeighborhood}
+                          options={spotAddressOptions[spotCity][spotDistrict]}
+                          aria-label="선호 지역 상세"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={addPreferredSpot}
+                        className="w-full rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-label-md text-primary-700 hover:bg-primary-100 transition-colors flex items-center justify-center gap-1"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">add_location_alt</span>
+                        지역 추가
+                      </button>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {preferredSpots.map((spot) => (
+                      isEditingLifestyle ? (
+                        <button
+                          key={spot}
+                          type="button"
+                          onClick={() => removePreferredSpot(spot)}
+                          className="bg-primary-50 border border-primary-200 text-primary-700 px-3 py-1.5 rounded-full font-body-md text-xs hover:bg-primary-100 transition-colors flex items-center gap-1"
+                        >
+                          {spot}
+                          <span className="material-symbols-outlined text-[14px]">close</span>
+                        </button>
+                      ) : (
+                        <span key={spot} className="bg-zinc-50 border border-zinc-200 text-on-surface px-3 py-1.5 rounded-full font-body-md text-xs">
+                          {spot}
+                        </span>
+                      )
+                    ))}
+                  </div>
+                </div>
               </div>
-            ))}
-            
-            {/* Empty State/Add Photo Slot */}
-            <label className="border-2 border-dashed border-zinc-200 rounded-xl flex flex-col items-center justify-center gap-2 text-zinc-400 hover:bg-zinc-50 hover:border-primary-600 hover:text-primary-600 transition-all cursor-pointer">
-              <input type="file" accept="image/*" className="hidden" onChange={handleAddPhoto} />
-              <span className="material-symbols-outlined text-3xl">add_circle</span>
-              <span className="font-label-md text-sm">사진 추가</span>
-            </label>
-            
-          </div>
-        </section>
+            </section>
+
+            {/* Right Column: Photo Gallery */}
+            <section className="w-full lg:w-2/3 flex flex-col gap-6">
+              <div className="mb-2">
+                <h2 className="font-headline-md text-on-background text-3xl">내 사진</h2>
+              </div>
+
+              {/* Bento Grid Photo Layout */}
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 auto-rows-[220px]">
+                {photos.map((photo, index) => (
+                  <div
+                    key={photo.id}
+                    className={`${index === 0 ? 'col-span-2 row-span-2' : ''} relative group rounded-xl overflow-hidden shadow-sm`}
+                  >
+                    <img
+                      src={photo.src}
+                      alt={photo.title}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className={`absolute inset-0 ${index === 0 ? 'bg-gradient-to-t from-black/40 to-transparent' : 'bg-black/20'} opacity-0 group-hover:opacity-100 transition-opacity flex ${index === 0 ? 'items-end p-6' : 'items-center justify-center'}`}>
+                      <div className={`flex flex-col ${index === 0 ? 'gap-4 w-full' : 'gap-2 w-full px-4'}`}>
+                        {index === 0 && (
+                          <p className="text-white font-body-lg font-medium drop-shadow-md px-2">{photo.title}</p>
+                        )}
+                        <div className={index === 0 ? "flex gap-2" : "flex flex-col gap-2"}>
+                          <button className={`${index === 0 ? 'flex-1' : 'w-full'} flex items-center justify-center gap-2 bg-primary-600 text-white font-label-md py-2${index === 0 ? '.5' : ''} rounded-lg hover:bg-primary-700 transition-colors text-sm`}>
+                            <span className="material-symbols-outlined text-sm">account_circle</span> 대표 사진으로 설정
+                          </button>
+                          <button
+                            onClick={() => handleDeletePhoto(photo.id)}
+                            className={`${index === 0 ? 'flex-1' : 'w-full'} flex items-center justify-center gap-2 bg-black/50 backdrop-blur-sm text-white font-label-md py-2${index === 0 ? '.5' : ''} rounded-lg hover:bg-black/70 transition-colors text-sm`}
+                          >
+                            <span className="material-symbols-outlined text-sm">delete</span> 삭제
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Empty State/Add Photo Slot */}
+                <label className="border-2 border-dashed border-zinc-200 rounded-xl flex flex-col items-center justify-center gap-2 text-zinc-400 hover:bg-zinc-50 hover:border-primary-600 hover:text-primary-600 transition-all cursor-pointer">
+                  <input type="file" accept="image/*" className="hidden" onChange={handleAddPhoto} />
+                  <span className="material-symbols-outlined text-3xl">add_circle</span>
+                  <span className="font-label-md text-sm">사진 추가</span>
+                </label>
+
+              </div>
+            </section>
           </>
         )}
       </main>

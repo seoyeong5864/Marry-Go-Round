@@ -41,6 +41,9 @@ public enum ResultCode {
     SESSION_ALREADY_APPLIED(HttpStatus.CONFLICT, 6001, "이미 신청한 소개팅입니다."),
     SESSION_APPLY_CLOSED(HttpStatus.BAD_REQUEST, 6002, "신청 마감된 소개팅입니다."),
     SESSION_ENTRY_NOT_ALLOWED(HttpStatus.FORBIDDEN, 6003, "현재 입장할 수 없는 소개팅입니다."),
+    SESSION_CANCEL_NOT_ALLOWED(HttpStatus.BAD_REQUEST, 6004, "매칭 완료 후에는 참여 취소가 불가합니다."),
+    SESSION_APPLY_NOT_FOUND(HttpStatus.NOT_FOUND, 6005, "취소할 소개팅 신청이 없습니다."),
+    SESSION_CANCEL_SUCCESS(HttpStatus.OK, 0, "소개팅 참여 취소가 완료되었습니다."),
 
     // 토큰 5000번대
     TOKEN_MISSING(HttpStatus.UNAUTHORIZED, 5000, "접근 토큰이 없습니다."),
@@ -53,7 +56,11 @@ public enum ResultCode {
     ROUND_PAIRING_SAVE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 7001, "라운드 페어링 정보 저장에 실패했습니다."),
     OPENVIDU_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, 7002, "OpenVidu 세션을 찾을 수 없습니다."),
     OPENVIDU_SESSION_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 7003, "OpenVidu 세션 생성에 실패했습니다."),
-    OPENVIDU_TOKEN_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 7004, "OpenVidu 토큰 발급에 실패했습니다.");
+    OPENVIDU_TOKEN_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 7004, "OpenVidu 토큰 발급에 실패했습니다."),
+
+    // AI 매칭 8000번대
+    MATCHING_BATCH_CONTEXT_NOT_FOUND(HttpStatus.INTERNAL_SERVER_ERROR, 8000, "매칭 배치 컨텍스트를 찾을 수 없습니다."),
+    MATCHING_PUBLISH_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 8001, "AI 매칭 요청 발행에 실패했습니다.");
 
     private final HttpStatus status;
     private final int code;

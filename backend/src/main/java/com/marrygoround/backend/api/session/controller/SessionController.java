@@ -1,6 +1,7 @@
 package com.marrygoround.backend.api.session.controller;
 
 import com.marrygoround.backend.api.session.dto.response.CurrentRoundResponseDto;
+import com.marrygoround.backend.api.session.dto.response.MySessionResponseDto;
 import com.marrygoround.backend.api.session.dto.response.SessionApplyResponseDto;
 import com.marrygoround.backend.api.session.dto.response.SessionTimerResponseDto;
 import com.marrygoround.backend.api.session.service.SessionService;
@@ -14,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -76,6 +78,38 @@ public class SessionController {
         return ResponseEntity.ok(CommonResponse.success(
                 sessionService.applySession(requireUserId(userDetails))
         ));
+    }
+
+    @Operation(
+            summary = "내 소개팅 신청 현황 조회",
+            description = """
+                    JWT 인증 사용자의 가장 최근 소개팅 신청 현황을 조회합니다.
+                    APPLIED | MATCHED | UNMATCHED | ATTENDED | CANCELLED 상태를 반환하며,
+                    신청 내역이 없으면 모든 필드가 null인 응답을 반환합니다.
+                    """
+    )
+    @GetMapping("/my")
+    public ResponseEntity<CommonResponse<MySessionResponseDto>> getMySession(
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        return ResponseEntity.ok(CommonResponse.success(
+                sessionService.getMySession(requireUserId(userDetails))
+        ));
+    }
+
+    @Operation(
+            summary = "소개팅 참여 취소",
+            description = """
+                    JWT 인증 사용자의 소개팅 신청을 취소합니다.
+                    APPLIED 상태인 신청만 취소 가능하며, MATCHED 이후에는 취소할 수 없습니다.
+                    """
+    )
+    @DeleteMapping("/apply")
+    public ResponseEntity<CommonResponse<Void>> cancelSession(
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        sessionService.cancelSession(requireUserId(userDetails));
+        return ResponseEntity.ok(CommonResponse.success(ResultCode.SESSION_CANCEL_SUCCESS, null));
     }
 
     // JWT에서 인증 사용자 ID를 안전하게 꺼낸다.

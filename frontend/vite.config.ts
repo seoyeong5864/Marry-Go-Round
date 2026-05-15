@@ -37,7 +37,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'https://k14a102.p.ssafy.io',
+        target: 'https://marrygoround.co.kr',
         changeOrigin: true,
         secure: false,
         headers: {

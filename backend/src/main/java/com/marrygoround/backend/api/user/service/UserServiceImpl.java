@@ -1,18 +1,27 @@
 package com.marrygoround.backend.api.user.service;
 
+import com.marrygoround.backend.api.user.dto.request.UpdateProfileRequestDto;
+import com.marrygoround.backend.api.user.dto.response.UserProfileResponseDto;
+import com.marrygoround.backend.api.user.entity.User;
+import com.marrygoround.backend.api.user.entity.UserImage;
+import com.marrygoround.backend.api.user.repository.UserImageRepository;
 import com.marrygoround.backend.api.user.repository.UserRepository;
 import com.marrygoround.backend.global.exception.GlobalException;
 import com.marrygoround.backend.global.response.ResultCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final UserImageRepository userImageRepository;
 
     @Override
     public Map<String, Object> checkDuplicate(String type, String value) {
@@ -29,6 +38,34 @@ public class UserServiceImpl implements UserService {
         };
 
         return Map.of("available", available, "message", message);
+    }
+
+    @Override
+    @Transactional
+    public void updateProfile(UUID userId, UpdateProfileRequestDto request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new GlobalException(ResultCode.USER_NOT_FOUND));
+
+        List<String> regions = request.getPreferredRegions();
+        String region1 = (regions != null && regions.size() > 0) ? regions.get(0) : null;
+        String region2 = (regions != null && regions.size() > 1) ? regions.get(1) : null;
+        String region3 = (regions != null && regions.size() > 2) ? regions.get(2) : null;
+
+        user.updateProfile(
+                request.getNickname(), request.getAvailableTime(), request.getMbti(),
+                region1, region2, region3,
+                request.getBio(), request.getHeight(), request.getWeight(),
+                request.getDrinking(), request.getSmoking(), request.getReligion(),
+                request.getCompany(), request.getJobCategory(), request.getUniversity()
+        );
+    }
+
+    @Override
+    public UserProfileResponseDto getMyProfile(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new GlobalException(ResultCode.USER_NOT_FOUND));
+        List<UserImage> images = userImageRepository.findByUserIdOrderByDisplayOrderAsc(userId);
+        return UserProfileResponseDto.of(user, images);
     }
 
     private boolean isAvailableEmail(String email) {

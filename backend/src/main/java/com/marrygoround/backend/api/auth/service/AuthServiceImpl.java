@@ -3,11 +3,12 @@ package com.marrygoround.backend.api.auth.service;
 import com.marrygoround.backend.api.auth.dto.request.SignInRequestDto;
 import com.marrygoround.backend.api.auth.dto.request.SignupRequestDto;
 import com.marrygoround.backend.api.auth.dto.response.SignInResponseDto;
+import com.marrygoround.backend.api.auth.dto.response.TokenRefreshResponseDto;
+import io.jsonwebtoken.JwtException;
 import com.marrygoround.backend.api.auth.refresh.BlacklistedToken;
 import com.marrygoround.backend.api.auth.refresh.BlacklistedTokenRepository;
 import com.marrygoround.backend.api.auth.refresh.RefreshToken;
 import com.marrygoround.backend.api.auth.refresh.RefreshTokenRepository;
-import com.marrygoround.backend.api.email.entity.EmailVerified;
 import com.marrygoround.backend.api.email.repository.EmailVerifiedRepository;
 import com.marrygoround.backend.api.user.entity.User;
 import com.marrygoround.backend.api.user.repository.UserRepository;
@@ -124,6 +125,58 @@ public class AuthServiceImpl implements AuthService {
         cookie.setPath("/");
         cookie.setMaxAge(0);
         response.addCookie(cookie);
+    }
+
+    @Override
+    public TokenRefreshResponseDto refresh(HttpServletRequest request, HttpServletResponse response) {
+        String refreshToken = extractRefreshTokenFromCookie(request);
+
+        if (refreshToken == null) {
+            throw new GlobalException(ResultCode.TOKEN_MISSING);
+        }
+
+        if (blacklistedTokenRepository.existsById(refreshToken)) {
+            throw new GlobalException(ResultCode.TOKEN_INVALID);
+        }
+
+        UUID userId;
+        try {
+            userId = jwtProvider.validateRefreshTokenAndGetUserId(refreshToken);
+        } catch (JwtException e) {
+            throw new GlobalException(ResultCode.TOKEN_INVALID);
+        }
+
+        RefreshToken stored = refreshTokenRepository.findById(userId.toString())
+                .orElseThrow(() -> new GlobalException(ResultCode.TOKEN_INVALID));
+
+        if (!stored.getToken().equals(refreshToken)) {
+            throw new GlobalException(ResultCode.TOKEN_INVALID);
+        }
+
+        String newAccessToken = jwtProvider.generateAccessToken(userId);
+        String newRefreshToken = jwtProvider.generateRefreshToken(userId);
+
+        blacklistedTokenRepository.save(BlacklistedToken.builder()
+                .token(refreshToken)
+                .ttl(jwtProvider.getRemainingExpiration(refreshToken))
+                .build());
+
+        refreshTokenRepository.save(RefreshToken.builder()
+                .userId(userId.toString())
+                .token(newRefreshToken)
+                .ttl(jwtProperties.getRefreshExpirationSeconds())
+                .build());
+
+        Cookie cookie = new Cookie("refreshToken", newRefreshToken);
+        cookie.setHttpOnly(true);
+        cookie.setSecure(cookieSecure);
+        cookie.setPath("/");
+        cookie.setMaxAge((int) jwtProperties.getRefreshExpirationSeconds());
+        response.addCookie(cookie);
+
+        return TokenRefreshResponseDto.builder()
+                .accessToken(newAccessToken)
+                .build();
     }
 
     private String extractRefreshTokenFromCookie(HttpServletRequest request) {

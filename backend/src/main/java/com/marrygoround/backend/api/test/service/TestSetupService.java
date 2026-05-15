@@ -1,15 +1,26 @@
+// AI 매칭 배치 트리거 및 READY 세션 즉시 시작을 처리하는 로컬 테스트 전용 서비스
 package com.marrygoround.backend.api.test.service;
 
+import com.marrygoround.backend.api.round.service.RoundPairingService;
+import com.marrygoround.backend.api.session.entity.Pool;
+import com.marrygoround.backend.api.session.entity.Session;
 import com.marrygoround.backend.api.session.entity.SessionParticipant;
-import com.marrygoround.backend.api.session.service.SessionService;
+import com.marrygoround.backend.api.session.entity.SessionStatus;
+import com.marrygoround.backend.api.session.repository.SessionParticipantRepository;
+import com.marrygoround.backend.api.session.repository.SessionRepository;
+import com.marrygoround.backend.api.session.scheduler.SessionScheduler;
 import com.marrygoround.backend.api.test.dto.TestSetupResponseDto;
 import com.marrygoround.backend.api.user.entity.User;
 import com.marrygoround.backend.api.user.repository.UserRepository;
+import com.marrygoround.backend.global.exception.GlobalException;
+import com.marrygoround.backend.global.response.ResultCode;
 import com.marrygoround.backend.global.security.JwtProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -20,15 +31,26 @@ import java.util.stream.Collectors;
 @Transactional
 public class TestSetupService {
 
-    private final com.marrygoround.backend.api.session.repository.SessionParticipantRepository participantRepository;
+    private final SessionRepository sessionRepository;
+    private final SessionParticipantRepository participantRepository;
     private final UserRepository userRepository;
-    private final SessionService sessionService;
+    private final RoundPairingService roundPairingService;
+    private final SessionScheduler sessionScheduler;
     private final JwtProvider jwtProvider;
 
-    // 신청된 사용자 중 즉시 테스트 세션에 배치된 참가자 정보를 한 번에 준비한다.
-    public TestSetupResponseDto setup(int roundDurationMin, int totalRounds) {
-        UUID sessionId = sessionService.createAndStartImmediateTestSession(roundDurationMin, totalRounds);
-        var timer = sessionService.getSessionTimer(sessionId);
+    // AI 응답으로 생성된 READY 세션을 즉시 시작하고 참가자별 accessToken을 반환한다.
+    public TestSetupResponseDto setup(UUID sessionId, int roundDurationMin, int totalRounds) {
+        Session session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new GlobalException(ResultCode.SESSION_NOT_FOUND));
+
+        if (session.getStatus() != SessionStatus.READY) {
+            throw new GlobalException(ResultCode.INVALID_INPUT);
+        }
+
+        // 페어링 초기화 전에 라운드 설정을 덮어써야 totalRounds가 Redis에 올바르게 반영된다.
+        session.configureTestDuration(roundDurationMin, totalRounds);
+        roundPairingService.initializePairingsFromParticipants(session);
+        session.startSessionAt(LocalDateTime.now());
 
         List<SessionParticipant> participantsInSession = participantRepository.findBySessionId(sessionId);
         List<UUID> userIds = participantsInSession.stream()
@@ -52,10 +74,15 @@ public class TestSetupService {
 
         return TestSetupResponseDto.builder()
                 .sessionId(sessionId)
-                .roundDurationMin(timer.getRoundDurationMin())
-                .totalRounds(timer.getTotalRounds())
-                .scheduledAt(timer.getScheduledAt())
+                .roundDurationMin(roundDurationMin)
+                .totalRounds(totalRounds)
+                .scheduledAt(session.getScheduledAt())
                 .participants(participants)
                 .build();
+    }
+
+    // processBatch()를 즉시 실행해 RabbitMQ로 AI 매칭 요청을 발행한다.
+    public void triggerBatch(Pool pool, LocalDate scheduledDate) {
+        sessionScheduler.processBatch(pool, scheduledDate);
     }
 }
