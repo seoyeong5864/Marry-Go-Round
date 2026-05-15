@@ -96,9 +96,9 @@ public class Session extends BaseEntity {
         return !now.isBefore(getSessionEndAt());
     }
 
-    // 메모는 세션이 끝난 뒤부터 만료 시각 전까지만 조회/수정할 수 있다.
+    // 메모는 대기방 오픈 시각부터 만료 시각(세션 종료 후 3시간)까지 조회/수정할 수 있다.
     public boolean isMemoAvailableAt(LocalDateTime now) {
-        return isFinishedAt(now) && now.isBefore(getMemoExpireAt());
+        return !now.isBefore(getWaitingRoomOpenAt()) && now.isBefore(getMemoExpireAt());
     }
 
     // 현재 시각 기준으로 몇 번째 라운드가 진행 중인지 계산한다.
