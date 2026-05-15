@@ -3,10 +3,9 @@ package com.marrygoround.backend.api.identity.service;
 
 import com.marrygoround.backend.api.identity.dto.IdentityVerifyResultDto;
 import com.marrygoround.backend.api.identity.dto.OcrResponseDto;
+import com.marrygoround.backend.api.identity.dto.VerifyStatus;
 import com.marrygoround.backend.api.identity.entity.IdentityVerified;
 import com.marrygoround.backend.api.identity.repository.IdentityVerifiedRepository;
-import com.marrygoround.backend.global.exception.GlobalException;
-import com.marrygoround.backend.global.response.ResultCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
@@ -16,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -36,12 +36,23 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
     @Value("${ai.server.base-url}")
     private String aiServerBaseUrl;
 
+    private static final IdentityVerifyResultDto OCR_FAILED_RESULT = IdentityVerifyResultDto.builder()
+            .status(VerifyStatus.OCR_FAILED)
+            .message("신분증 이미지 인식에 실패했습니다. 이미지를 다시 촬영하여 업로드해 주세요.")
+            .ocr(null)
+            .build();
+
     @Override
     public IdentityVerifyResultDto verify(String email, String name, String birth, String gender, MultipartFile idCardImage) {
         OcrResponseDto ocr = callOcrApi(idCardImage);
+        if (ocr == null) return OCR_FAILED_RESULT;
 
         if (!matchName(name, ocr.getName()) || !matchBirthday(birth, ocr.getBirthday()) || !matchGender(gender, ocr.getSex())) {
-            return IdentityVerifyResultDto.builder().verified(false).ocr(ocr).build();
+            return IdentityVerifyResultDto.builder()
+                    .status(VerifyStatus.INFO_MISMATCH)
+                    .message("입력하신 정보가 신분증과 일치하지 않습니다. 다시 확인해 주세요.")
+                    .ocr(ocr)
+                    .build();
         }
 
         identityVerifiedRepository.save(IdentityVerified.builder()
@@ -49,7 +60,11 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
                 .ttl(VERIFIED_TTL_SECONDS)
                 .build());
 
-        return IdentityVerifyResultDto.builder().verified(true).ocr(ocr).build();
+        return IdentityVerifyResultDto.builder()
+                .status(VerifyStatus.SUCCESS)
+                .message("신분증 인증이 완료되었습니다. 원본 이미지는 즉시 삭제됩니다.")
+                .ocr(ocr)
+                .build();
     }
 
     private OcrResponseDto callOcrApi(MultipartFile idCardImage) {
@@ -68,15 +83,9 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
             body.add("idCardImage", fileResource);
 
             HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
-            OcrResponseDto response = restTemplate.postForObject(
-                    aiServerBaseUrl + "/api/v1/ocr", requestEntity, OcrResponseDto.class);
-
-            if (response == null) {
-                throw new GlobalException(ResultCode.IDENTITY_VERIFICATION_FAILED);
-            }
-            return response;
-        } catch (IOException e) {
-            throw new GlobalException(ResultCode.IDENTITY_VERIFICATION_FAILED);
+            return restTemplate.postForObject(aiServerBaseUrl + "/api/v1/ocr", requestEntity, OcrResponseDto.class);
+        } catch (IOException | RestClientException e) {
+            return null;
         }
     }
 

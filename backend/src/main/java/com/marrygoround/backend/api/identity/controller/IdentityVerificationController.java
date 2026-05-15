@@ -30,13 +30,10 @@ public class IdentityVerificationController {
             @RequestParam String gender,
             @RequestParam MultipartFile idCardImage) {
         IdentityVerifyResultDto result = identityVerificationService.verify(email, name, birth, gender, idCardImage);
-        if (result.isVerified()) {
-            return ResponseEntity.ok(CommonResponse.success(Map.of(
-                    "verified", true,
-                    "message", "신분증 인증이 완료되었습니다. 원본 이미지는 즉시 삭제됩니다.",
-                    "ocr", result.getOcr()
-            )));
-        }
-        return ResponseEntity.ok(CommonResponse.success(Map.of("verified", false, "ocr", result.getOcr())));
+        return ResponseEntity.ok(CommonResponse.success(Map.of(
+                "status", result.getStatus(),
+                "message", result.getMessage(),
+                "ocr", result.getOcr() != null ? result.getOcr() : Map.of()
+        )));
     }
 }
