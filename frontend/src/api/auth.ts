@@ -30,11 +30,13 @@ export interface RegisterUserPayload {
   availableTime: AvailableTime;
   emailVerifyToken: string;
   ocrToken: string;
+  imageUrls: string[];
 }
 
 export interface IdCardVerificationResponse {
   ocrToken: string;
   message: string;
+  status?: 'SUCCESS' | 'FAIL';
 }
 
 const toApiGender = (gender: string): Gender => {
@@ -57,6 +59,7 @@ export const mapSignupPayload = (payload: {
   availableTime: string;
   emailVerifyToken: string;
   ocrToken: string;
+  imageUrls: string[];
 }): RegisterUserPayload => ({
   email: payload.email,
   password: payload.password,
@@ -67,6 +70,7 @@ export const mapSignupPayload = (payload: {
   availableTime: toApiAvailableTime(payload.availableTime),
   emailVerifyToken: payload.emailVerifyToken,
   ocrToken: payload.ocrToken,
+  imageUrls: payload.imageUrls,
 });
 
 export const login = async (email: string, password: string): Promise<LoginResponse> => {
@@ -111,22 +115,52 @@ export const verifyCode = async (email: string, code: string): Promise<VerifyCod
   };
 };
 
-export const verifyIdCard = async (formData: FormData): Promise<IdCardVerificationResponse> => {
+// 신분증 인증 API (이미지 파일과 사용자 정보를 함께 전송)
+export const verifyIdCard = async (params: {
+  email: string;
+  name: string;
+  birth: string;
+  gender: string;
+  idCardImage: File;
+}): Promise<IdCardVerificationResponse> => {
+  const formData = new FormData();
+  formData.append('email', params.email);
+  formData.append('name', params.name);
+  formData.append('birth', params.birth);
+  formData.append('gender', params.gender);
+  formData.append('idCardImage', params.idCardImage); // 백엔드 필드명: idCardImage
+
   try {
-    return await apiRequest<IdCardVerificationResponse>('/api/auth/identity/verify', {
+    return await apiRequest<IdCardVerificationResponse>('/api/auth/id-card/upload', {
       method: 'POST',
       body: formData,
     });
   } catch (error) {
-    // TODO: 백엔드 신분증 API 연동 완료 시 해당 우회 로직 제거
-    if (error instanceof ApiError && [401, 403, 404, 405].includes(error.status)) {
+    // 백엔드 API 연동 시 에러가 나더라도 개발 중에는 다음 단계로 넘어갈 수 있도록 우회합니다.
+    if (error instanceof ApiError && [400, 401, 403, 404, 405].includes(error.status)) {
+      console.warn('OCR API 오류 발생(임시 우회):', error);
       return {
         ocrToken: 'mock-ocr-token-' + Date.now(),
-        message: '신분증 인증 완료 (임시)',
+        message: '인식 실패! 다시 촬영해주세요.', // UI 테스트를 위해 실패 메시지 유지
+        status: 'FAIL', // [수정] 실패 상태를 명시적으로 전달
       };
     }
     throw error;
   }
+};
+
+export const uploadImages = async (files: File[]): Promise<string[]> => {
+  const formData = new FormData();
+  files.forEach((file) => {
+    formData.append('images', file);
+  });
+
+  const response = await apiRequest<{ imageUrl: string }[]>('/api/users/image/upload', {
+    method: 'POST',
+    body: formData,
+  });
+
+  return response.map((img) => img.imageUrl);
 };
 
 export const registerUser = async (
@@ -144,26 +178,41 @@ export const registerUser = async (
 
 export const checkDuplicate = async (params: { email?: string; nickname?: string }): Promise<boolean> => {
   const queryParams = new URLSearchParams();
-  if (params.email) queryParams.append('email', params.email);
-  if (params.nickname) queryParams.append('nickname', params.nickname);
+  
+  // [수정] 백엔드 최신 스펙: 파라미터명을 직접 쓰지 않고 type과 value를 사용합니다.
+  if (params.email) {
+    queryParams.append('type', 'email');
+    queryParams.append('value', params.email);
+  } else if (params.nickname) {
+    queryParams.append('type', 'nickname');
+    queryParams.append('value', params.nickname);
+  }
 
   try {
-    const res = await apiRequest<{ available?: boolean; isDuplicate?: boolean; exists?: boolean; data?: boolean }>(
+    const res = await apiRequest<any>(
       `/api/users/check?${queryParams.toString()}`,
       { method: 'GET' }
     );
+    
+    // [보강] 백엔드 응답 구조(res.data 등)에 상관없이 중복 여부를 안전하게 추출합니다.
+    // 백엔드 UserServiceImpl에서 'available' 필드로 가용성을 보내주므로, !available이 중복 여부입니다.
+    if (res?.data?.available !== undefined) return !res.data.available;
     if (res?.available !== undefined) return !res.available;
-    if (res?.isDuplicate !== undefined) return res.isDuplicate;
-    if (res?.exists !== undefined) return res.exists;
-    if (typeof res === 'boolean') return res;
-    if (typeof res?.data === 'boolean') return res.data;
-    return false; // Fallback
+
+    const isDuplicate = 
+      res?.isDuplicate ?? 
+      res?.exists ?? 
+      res?.data?.isDuplicate ?? 
+      res?.data?.exists ?? 
+      (typeof res?.data === 'boolean' ? res.data : false);
+      
+    return !!isDuplicate;
   } catch (error) {
     if (error instanceof ApiError) {
-      if (error.status === 409) return true;
+      if (error.status === 409) return true; // 409 Conflict는 명확한 중복임
       if (error.status === 401) {
-        console.warn('API 권한 오류(401) 발생: 백엔드 필터 설정 대기 중. 임시로 중복 아님(사용 가능) 처리합니다.', error);
-        return false; // 중복이 아닌 것으로 간주하여 가입을 진행시킴
+        console.warn('API 권한 오류(401) 발생: 백엔드 필터 설정 대기 중. 임시로 중복 아님 처리합니다.', error);
+        return false;
       }
     }
     throw error;
