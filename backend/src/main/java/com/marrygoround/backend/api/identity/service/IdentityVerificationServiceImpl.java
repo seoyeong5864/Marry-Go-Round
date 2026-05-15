@@ -1,6 +1,7 @@
 // 신분증 OCR 인증 서비스 구현체
 package com.marrygoround.backend.api.identity.service;
 
+import com.marrygoround.backend.api.identity.dto.IdentityVerifyResultDto;
 import com.marrygoround.backend.api.identity.dto.OcrResponseDto;
 import com.marrygoround.backend.api.identity.entity.IdentityVerified;
 import com.marrygoround.backend.api.identity.repository.IdentityVerifiedRepository;
@@ -34,19 +35,19 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
     private String aiServerBaseUrl;
 
     @Override
-    public boolean verify(String email, String name, String birth, String gender, MultipartFile idCardImage) {
+    public IdentityVerifyResultDto verify(String email, String name, String birth, String gender, MultipartFile idCardImage) {
         OcrResponseDto ocr = callOcrApi(idCardImage);
 
-        if (!matchName(name, ocr.getName())) return false;
-        if (!matchBirthday(birth, ocr.getBirthday())) return false;
-        if (!matchGender(gender, ocr.getSex())) return false;
+        if (!matchName(name, ocr.getName()) || !matchBirthday(birth, ocr.getBirthday()) || !matchGender(gender, ocr.getSex())) {
+            return IdentityVerifyResultDto.builder().verified(false).ocr(ocr).build();
+        }
 
         identityVerifiedRepository.save(IdentityVerified.builder()
                 .email(email)
                 .ttl(VERIFIED_TTL_SECONDS)
                 .build());
 
-        return true;
+        return IdentityVerifyResultDto.builder().verified(true).ocr(ocr).build();
     }
 
     private OcrResponseDto callOcrApi(MultipartFile idCardImage) {
