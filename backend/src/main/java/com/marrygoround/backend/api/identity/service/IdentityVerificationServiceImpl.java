@@ -21,6 +21,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 
 @Service
 @RequiredArgsConstructor
@@ -85,6 +87,7 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
 
     private boolean matchBirthday(String userInput, String ocrBirthday) {
         if (ocrBirthday == null || ocrBirthday.length() != 6) return false;
+        if (userInput == null || userInput.isBlank()) return false;
 
         int yy = Integer.parseInt(ocrBirthday.substring(0, 2));
         int mm = Integer.parseInt(ocrBirthday.substring(2, 4));
@@ -93,8 +96,15 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
         int year = (yy <= currentYY) ? 2000 + yy : 1900 + yy;
 
         LocalDate ocrDate = LocalDate.of(year, mm, dd);
-        LocalDate userDate = LocalDate.parse(userInput);
-        return userDate.equals(ocrDate);
+        String birth = userInput.trim();
+        try {
+            LocalDate userDate = birth.length() == 8
+                    ? LocalDate.parse(birth, DateTimeFormatter.BASIC_ISO_DATE)
+                    : LocalDate.parse(birth);
+            return userDate.equals(ocrDate);
+        } catch (DateTimeParseException e) {
+            return false;
+        }
     }
 
     private boolean matchGender(String userInput, String ocrSex) {
