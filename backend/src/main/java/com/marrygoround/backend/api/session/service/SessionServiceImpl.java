@@ -1,16 +1,19 @@
 package com.marrygoround.backend.api.session.service;
 
+import com.marrygoround.backend.api.session.dto.SessionMemoInfo;
 import com.marrygoround.backend.api.round.dto.RoundPairingInfo;
 import com.marrygoround.backend.api.round.repository.RoundPairingRedisRepository;
 import com.marrygoround.backend.api.session.dto.response.CurrentRoundResponseDto;
 import com.marrygoround.backend.api.session.dto.response.MySessionResponseDto;
 import com.marrygoround.backend.api.session.dto.response.SessionApplyResponseDto;
+import com.marrygoround.backend.api.session.dto.response.SessionMemoResponseDto;
 import com.marrygoround.backend.api.session.dto.response.SessionTimerResponseDto;
 import com.marrygoround.backend.api.session.entity.Pool;
 import com.marrygoround.backend.api.session.entity.Session;
 import com.marrygoround.backend.api.session.entity.SessionParticipant;
 import com.marrygoround.backend.api.session.entity.SessionParticipantStatus;
 import com.marrygoround.backend.api.session.entity.SessionStatus;
+import com.marrygoround.backend.api.session.repository.SessionMemoRedisRepository;
 import com.marrygoround.backend.api.session.repository.SessionParticipantRepository;
 import com.marrygoround.backend.api.session.repository.SessionRepository;
 import com.marrygoround.backend.api.user.entity.AvailableTime;
@@ -23,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -38,6 +42,7 @@ public class SessionServiceImpl implements SessionService {
 
     private final SessionRepository sessionRepository;
     private final SessionParticipantRepository participantRepository;
+    private final SessionMemoRedisRepository sessionMemoRedisRepository;
     private final UserRepository userRepository;
     private final RoundPairingRedisRepository roundPairingRedisRepository;
 
@@ -191,6 +196,44 @@ public class SessionServiceImpl implements SessionService {
                 .build();
     }
 
+    @Override
+    public SessionMemoResponseDto getSessionMemo(UUID sessionId, UUID userId) {
+        Session session = getMemoAccessibleSession(sessionId, userId);
+        LocalDateTime now = LocalDateTime.now();
+
+        validateMemoAvailable(session, now);
+
+        SessionMemoInfo memoInfo = sessionMemoRedisRepository.find(sessionId, userId)
+                .orElse(null);
+
+        return buildSessionMemoResponse(session, memoInfo);
+    }
+
+    @Override
+    @Transactional
+    public SessionMemoResponseDto upsertSessionMemo(UUID sessionId, UUID userId, String content) {
+        Session session = getMemoAccessibleSession(sessionId, userId);
+        LocalDateTime now = LocalDateTime.now();
+
+        validateMemoAvailable(session, now);
+
+        String normalizedContent = content.trim();
+        if (normalizedContent.isEmpty()) {
+            sessionMemoRedisRepository.delete(sessionId, userId);
+            return buildSessionMemoResponse(session, null);
+        }
+
+        SessionMemoInfo memoInfo = SessionMemoInfo.builder()
+                .content(normalizedContent)
+                .updatedAt(now)
+                .build();
+
+        Duration ttl = Duration.between(now, session.getMemoExpireAt());
+        sessionMemoRedisRepository.save(sessionId, userId, memoInfo, ttl);
+
+        return buildSessionMemoResponse(session, memoInfo);
+    }
+
     private boolean hasActiveSessionApplication(UUID userId) {
         LocalDateTime now = LocalDateTime.now();
         List<SessionParticipant> activeEntries = participantRepository.findByUserIdAndStatusIn(
@@ -228,6 +271,33 @@ public class SessionServiceImpl implements SessionService {
                 .forEach(SessionParticipant::markAttended);
 
         return false;
+    }
+
+    // 세션 참가자만 메모를 조회/수정할 수 있다.
+    private Session getMemoAccessibleSession(UUID sessionId, UUID userId) {
+        Session session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new GlobalException(ResultCode.SESSION_NOT_FOUND));
+
+        participantRepository.findBySessionIdAndUserId(sessionId, userId)
+                .orElseThrow(() -> new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED));
+
+        return session;
+    }
+
+    // 메모는 세션 종료 후부터 종료 3시간 뒤까지 사용할 수 있다.
+    private void validateMemoAvailable(Session session, LocalDateTime now) {
+        if (!session.isMemoAvailableAt(now)) {
+            throw new GlobalException(ResultCode.SESSION_MEMO_NOT_AVAILABLE);
+        }
+    }
+
+    private SessionMemoResponseDto buildSessionMemoResponse(Session session, SessionMemoInfo memoInfo) {
+        return SessionMemoResponseDto.builder()
+                .sessionId(session.getId())
+                .content(memoInfo == null ? "" : memoInfo.getContent())
+                .updatedAt(memoInfo == null ? null : memoInfo.getUpdatedAt())
+                .expiresAt(session.getMemoExpireAt())
+                .build();
     }
 
     private Pool determinePool(AvailableTime availableTime) {
