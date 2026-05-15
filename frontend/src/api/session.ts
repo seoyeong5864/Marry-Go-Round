@@ -538,6 +538,7 @@ export interface MySessionStatus {
   status: "APPLIED" | "MATCHED" | "UNMATCHED" | "ATTENDED" | "CANCELLED" | null;
   sessionId: string | null;
   scheduledTime: string | null;
+  scheduledDate: string | null;
   canEnterWaiting: boolean;
 }
 

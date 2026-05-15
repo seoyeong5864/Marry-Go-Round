@@ -43,6 +43,7 @@ export function HomePage({ onJoin }: HomePageProps) {
           status: 'APPLIED',
           sessionId: null,
           scheduledTime: null,
+          scheduledDate: null,
           canEnterWaiting: false
         });
         setShowApplyModal(true);
@@ -63,10 +64,11 @@ export function HomePage({ onJoin }: HomePageProps) {
   const getButtonProps = () => {
     if (isLoadingSession) return { text: '정보 확인 중...', disabled: true };
     if (isApplying) return { text: '신청 처리 중...', disabled: true };
-    
+
     const status = sessionStatus?.status;
     const canEnter = sessionStatus?.canEnterWaiting;
     const scheduledTime = sessionStatus?.scheduledTime;
+    const scheduledDate = sessionStatus?.scheduledDate;
 
     if (status === null) {
       return { text: '소개팅 참여 신청하기', disabled: false };
@@ -74,16 +76,30 @@ export function HomePage({ onJoin }: HomePageProps) {
     if (status === 'APPLIED') {
       return { text: '매칭 결과 대기 중', disabled: true };
     }
+
     if (status === 'MATCHED') {
+      let timeStr = '곧';
+
+      if (scheduledDate && scheduledTime) {
+        // 1. 하이픈(-)을 슬래시(/)로 바꾸고, T 대신 띄어쓰기, 마지막에 초(:00) 추가!
+        const safeDateString = `${scheduledDate.replace(/-/g, '/')} ${scheduledTime}:00`;
+        const dateObj = new Date(safeDateString);
+
+        // 2. 만약 또 튕겨낸다면? 그냥 "20:00" 글자 자체라도 화면에 띄우는 최후의 방어막!
+        if (!isNaN(dateObj.getTime())) {
+          timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } else {
+          timeStr = scheduledTime;
+        }
+      }
+
       if (!canEnter) {
-        const timeStr = scheduledTime 
-          ? new Date(scheduledTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
-          : '곧';
         return { text: `${timeStr} 시작 대기 중`, disabled: true };
       } else {
         return { text: '대기방 입장하기', disabled: false };
       }
     }
+
     // "UNMATCHED", "ATTENDED", "CANCELLED"
     if (status === 'UNMATCHED') return { text: '매칭에 실패했어요', disabled: true };
     if (status === 'ATTENDED') return { text: '이미 참여한 세션입니다', disabled: true };
@@ -103,15 +119,15 @@ export function HomePage({ onJoin }: HomePageProps) {
   ];
 
   // Fallback instructions if none provided by API
-  const displayInstructions = session?.instructions?.length 
+  const displayInstructions = session?.instructions?.length
     ? session.instructions.map(text => ({ icon: 'info', text }))
     : defaultInstructions;
 
   return (
     <>
-      
+
       <main className="flex-grow flex flex-col items-center w-full max-w-container-max mx-auto px-6 py-8 md:py-12 gap-12 relative z-10">
-        
+
         {/* Hero Section */}
         <section className="w-full relative overflow-hidden rounded-[2rem] bg-white/40 backdrop-blur-xl border border-white/50 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between p-8 md:p-12 gap-8 group">
           <div className="flex flex-col gap-4 max-w-2xl z-10">
@@ -205,7 +221,7 @@ export function HomePage({ onJoin }: HomePageProps) {
             </div>
             <h3 className="text-2xl font-bold text-zinc-900 mb-3 tracking-tight">신청 완료!</h3>
             <p className="text-zinc-600 mb-8 leading-relaxed font-medium">
-              소개팅 참여 신청이 완료되었습니다.<br/>
+              소개팅 참여 신청이 완료되었습니다.<br />
               매칭 결과는 추후 안내해 드릴게요.
             </p>
             <button
