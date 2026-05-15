@@ -1,58 +1,165 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
+import { OpenVidu, Publisher } from 'openvidu-browser';
+
+// 🚀 [핵심 1] api 파일에서 getSessionTimer 임포트!
+// (경로는 WaitingRoom.tsx와 session.ts의 실제 폴더 위치에 맞게 '../' 개수를 조절해주세요)
+import { getSessionTimer } from '../../api/session';
 
 interface VideoWaitingRoomProps {
+  // 🚀 [핵심 2] 어떤 방의 타이머를 가져올지 알아야 하니 sessionId를 Props로 받습니다.
+  sessionId: string;
   onClose?: () => void;
   onEnter?: () => void;
 }
 
-export function VideoWaitingRoom({ onClose }: VideoWaitingRoomProps) {
+export function VideoWaitingRoom({ sessionId, onClose }: VideoWaitingRoomProps) {
   const navigate = useNavigate();
   const [memo, setMemo] = useState('');
-  const [timeLeft, setTimeLeft] = useState('00:59');
+
+  // 🚀 남은 시간(초)을 관리하는 상태
+  const [remainSeconds, setRemainSeconds] = useState<number | null>(null);
+
+  // 카메라 상태 관리
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [publisher, setPublisher] = useState<Publisher | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+
+  // ──────────────────────────────────────────────────────────
+  // 1️⃣ 백엔드 타이머 연동 로직
+  // ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    const fetchTimer = async () => {
+      try {
+        // 🚀 방금 session.ts에서 만든 함수 호출!
+        const data = await getSessionTimer(sessionId);
+
+        // 백엔드에서 이미 시작된 방이라고 하면 바로 본 게임(화상방)으로 튕겨냄
+        if (data.status === 'PROGRESS') {
+          navigate('/video-call');
+          return;
+        }
+
+        // 🚀 서버 시계 기준으로 남은 시간 계산 (소개팅 시작 시간 - 현재 서버 시간)
+        const scheduled = new Date(data.scheduledAt).getTime();
+        const server = new Date(data.serverTime).getTime();
+        const diffSeconds = Math.floor((scheduled - server) / 1000);
+
+        if (diffSeconds > 0) {
+          setRemainSeconds(diffSeconds);
+        } else {
+          setRemainSeconds(0);
+          navigate('/video-call'); // 이미 대기 시간이 끝났으면 바로 입장
+        }
+      } catch (error) {
+        console.error("타이머 정보 불러오기 실패:", error);
+      }
+    };
+
+    fetchTimer();
+  }, [sessionId, navigate]);
+
+  // 🚀 계산된 남은 시간부터 1초씩 깎아내려가는 클라이언트 타이머
+  useEffect(() => {
+    if (remainSeconds === null || remainSeconds <= 0) return;
+
+    const interval = setInterval(() => {
+      setRemainSeconds((prev) => {
+        if (prev === null) return null;
+        if (prev <= 1) {
+          clearInterval(interval);
+          navigate('/video-call'); // 0초 되면 화상방으로 이동!
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [remainSeconds, navigate]);
+
+  // ──────────────────────────────────────────────────────────
+  // 2️⃣ OpenVidu 로컬 카메라 켜기 (대기실 거울)
+  // ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    const ov = new OpenVidu();
+    let pub: Publisher;
+
+    const initCamera = async () => {
+      try {
+        pub = await ov.initPublisherAsync(undefined, {
+          audioSource: undefined,
+          videoSource: undefined,
+          publishAudio: true,
+          publishVideo: true,
+          resolution: '1280x720',
+          frameRate: 30,
+          insertMode: 'APPEND',
+          mirror: true,
+        });
+        setPublisher(pub);
+      } catch (error: any) {
+        if (error.name === 'DEVICE_ACCESS_DENIED') {
+          setCameraError('브라우저 설정에서 카메라 권한을 허용해주세요.');
+        } else {
+          setCameraError('카메라 장치를 찾을 수 없습니다.');
+        }
+      }
+    };
+
+    initCamera();
+
+    // 컴포넌트 꺼질 때 카메라 불빛 끄기 (메모리 누수 방지)
+    return () => {
+      if (pub) {
+        pub.stream.getMediaStream().getTracks().forEach(track => track.stop());
+      }
+    };
+  }, []);
 
   useEffect(() => {
-    let seconds = 59;
-    const interval = setInterval(() => {
-      seconds--;
-      if (seconds <= 0) {
-        setTimeLeft('00:00');
-        clearInterval(interval);
-        setTimeout(() => navigate('/video-call'), 1000);
-      } else {
-        setTimeLeft(`00:${seconds.toString().padStart(2, '0')}`);
-      }
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [navigate]);
+    if (publisher && videoRef.current) {
+      publisher.addVideoElement(videoRef.current);
+    }
+  }, [publisher]);
+
+  // 초(숫자)를 '00:00' 포맷으로 예쁘게 바꿔주는 함수
+  const formatTime = (secs: number | null) => {
+    if (secs === null) return '00:00';
+    const m = Math.floor(secs / 60).toString().padStart(2, '0');
+    const s = (secs % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  };
 
   return (
-    /**
-     * ┌────────────────────────────────────────────────────────┐
-     * │   Camera Preview (flex-1, px-8 py-6)  │  Panel w-320  │
-     * └────────────────────────────────────────────────────────┘
-     */
     <div className="h-[calc(100vh-64px)] w-full flex overflow-hidden font-sans" onClick={onClose ? undefined : undefined}>
 
-      {/* Camera Preview Area: flex-1, px-8 py-6 */}
+      {/* ─── Camera Preview Area ─── */}
       <div className="flex-1 flex flex-col px-8 py-6 min-w-0 overflow-hidden">
-        <div className="flex-1 relative overflow-hidden rounded-[20px] bg-gradient-to-br from-zinc-100 to-zinc-200 flex items-center justify-center min-h-0 border border-white/60 shadow-sm">
-          {/* Placeholder */}
-          <div className="flex flex-col items-center gap-4 opacity-40 z-10 select-none">
-            <span className="material-symbols-outlined text-[90px] text-zinc-500">person</span>
-            <span className="text-sm text-zinc-500 font-medium">카메라 화면 미리보기</span>
-          </div>
+        <div className="flex-1 relative overflow-hidden rounded-[20px] bg-zinc-900 flex items-center justify-center min-h-0 border border-white/60 shadow-sm">
+          {publisher ? (
+            <video ref={videoRef} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover" />
+          ) : cameraError ? (
+            <div className="flex flex-col items-center gap-4 z-10 select-none text-red-400">
+              <span className="material-symbols-outlined text-[60px]">videocam_off</span>
+              <span className="text-sm font-medium">{cameraError}</span>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-4 opacity-60 z-10 select-none text-zinc-400">
+              <span className="material-symbols-outlined text-[90px]">videocam</span>
+              <span className="text-sm font-medium animate-pulse">카메라 켜는 중...</span>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Right Panel: fixed w-[320px] — Design unified with VideoCallInterface */}
+      {/* ─── Right Panel ─── */}
       <div className="w-[320px] shrink-0 flex flex-col gap-4 py-6 px-5 overflow-hidden bg-white/60 backdrop-blur-2xl border-l border-white/50">
-
-        {/* Timer — horizontal layout matching VideoCallInterface */}
         <div className="shrink-0 flex flex-col items-center gap-3">
           <span className="text-xs font-bold text-zinc-400 tracking-widest uppercase">다음 매칭까지</span>
           <div className="flex items-center gap-3">
-            {/* Heart Hourglass SVG — Design unified */}
+
+            {/* Heart Hourglass SVG */}
             <div className="w-10 h-14 shrink-0">
               <svg viewBox="0 0 64 80" className="w-full h-full overflow-visible" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <line x1="14" y1="6" x2="50" y2="6" stroke="#f472b6" strokeWidth="5" strokeLinecap="round" />
@@ -61,12 +168,7 @@ export function VideoWaitingRoom({ onClose }: VideoWaitingRoomProps) {
                 <path d="M18 72 C18 50, 30 42, 32 40 C34 42, 46 50, 46 72" stroke="#fbcfe8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                 <circle cx="32" cy="45" r="2.5" fill="#f472b6" className="animate-[fall_1.5s_infinite_linear]" />
                 <circle cx="32" cy="35" r="2.5" fill="#f472b6" className="animate-[fall_1.5s_infinite_linear_0.75s]" />
-                <path
-                  className="animate-pulse"
-                  style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
-                  d="M32 68 C32 68, 22 57, 22 51 C22 46, 26 43, 30.5 43 C33 43, 35 44.5, 36 46 C37 44.5, 39 43, 41.5 43 C46 43, 50 46, 50 51 C50 57, 32 68, 32 68 Z"
-                  fill="url(#hgWR)"
-                />
+                <path className="animate-pulse" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} d="M32 68 C32 68, 22 57, 22 51 C22 46, 26 43, 30.5 43 C33 43, 35 44.5, 36 46 C37 44.5, 39 43, 41.5 43 C46 43, 50 46, 50 51 C50 57, 32 68, 32 68 Z" fill="url(#hgWR)" />
                 <defs>
                   <linearGradient id="hgWR" x1="22" y1="43" x2="50" y2="68" gradientUnits="userSpaceOnUse">
                     <stop stopColor="#f472b6" /><stop offset="1" stopColor="#fb7185" />
@@ -75,15 +177,16 @@ export function VideoWaitingRoom({ onClose }: VideoWaitingRoomProps) {
                 <style>{`@keyframes fall{0%{transform:translateY(-12px);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translateY(22px);opacity:0}}`}</style>
               </svg>
             </div>
+
+            {/* 🚀 받아온 시간으로 변환된 타이머 표시! */}
             <span className="text-[48px] leading-none font-black text-zinc-800 tracking-tighter font-display-lg">
-              {timeLeft}
+              {formatTime(remainSeconds)}
             </span>
           </div>
         </div>
 
         <hr className="border-zinc-200 shrink-0" />
 
-        {/* Memo */}
         <div className="flex-1 min-h-0 flex flex-col gap-3">
           <div className="flex items-center gap-2 shrink-0">
             <span className="material-symbols-outlined text-primary-400 text-[18px]">edit_note</span>
@@ -95,24 +198,8 @@ export function VideoWaitingRoom({ onClose }: VideoWaitingRoomProps) {
             placeholder="대화 내용이나 기억하고 싶은 점을 적어보세요."
             className="flex-1 min-h-0 w-full bg-zinc-50 rounded-2xl p-4 text-zinc-700 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary-200 border border-zinc-100 transition-all placeholder:text-zinc-400"
           />
-          <div className="flex justify-end shrink-0">
-            <span className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-400">
-              <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse" />
-              자동 저장됨
-            </span>
-          </div>
         </div>
-
       </div>
-
-      {/* DEV-ONLY ghost button — fixed, zero layout impact */}
-      <button
-        onClick={() => navigate('/video-call')}
-        className="fixed bottom-3 right-3 z-50 text-[10px] text-zinc-400 border border-dashed border-zinc-300 px-2 py-1 rounded-lg opacity-30 hover:opacity-100 transition-opacity"
-      >
-        🛠️ [임시] 입장
-      </button>
-
     </div>
   );
 }

@@ -26,8 +26,9 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     headers.set('Content-Type', 'application/json');
   }
 
-  if (token && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${token}`);
+  if (token && token !== 'undefined' && token !== 'null' && !headers.has('Authorization')) {
+    const authHeader = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
+    headers.set('Authorization', authHeader);
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {

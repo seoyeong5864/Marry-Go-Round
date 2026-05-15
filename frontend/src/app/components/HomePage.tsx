@@ -1,23 +1,30 @@
 import { useEffect, useState } from 'react';
-import { FeaturedSession, getFeaturedSession, registerFeaturedSession } from '../../api/session';
+import { FeaturedSession, getFeaturedSession, getMySessionStatus, MySessionStatus, applyForSession } from '../../api/session';
 
 interface HomePageProps {
-  onJoin: () => void;
+  onJoin: (sessionId?: string) => void;
 }
 
 export function HomePage({ onJoin }: HomePageProps) {
   const [session, setSession] = useState<FeaturedSession | null>(null);
+  const [sessionStatus, setSessionStatus] = useState<MySessionStatus | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
-  const [isJoiningSession, setIsJoiningSession] = useState(false);
+  const [isApplying, setIsApplying] = useState(false);
+  const [showApplyModal, setShowApplyModal] = useState(false);
 
   useEffect(() => {
     const loadSession = async () => {
       try {
         setIsLoadingSession(true);
-        const data = await getFeaturedSession();
-        setSession(data);
+        // 병렬로 API 호출
+        const [featuredData, statusData] = await Promise.all([
+          getFeaturedSession(),
+          getMySessionStatus()
+        ]);
+        setSession(featuredData);
+        setSessionStatus(statusData);
       } catch (error) {
-        console.error('Failed to load featured session', error);
+        console.error('Failed to load session data', error);
       } finally {
         setIsLoadingSession(false);
       }
@@ -25,29 +32,83 @@ export function HomePage({ onJoin }: HomePageProps) {
     loadSession();
   }, []);
 
-  const handleJoin = async () => {
-    if (!session) {
-      onJoin();
+  const handleAction = async () => {
+    if (!sessionStatus) return;
+
+    if (sessionStatus.status === null) {
+      try {
+        setIsApplying(true);
+        await applyForSession();
+        setSessionStatus(prev => prev ? { ...prev, status: 'APPLIED' } : {
+          status: 'APPLIED',
+          sessionId: null,
+          scheduledTime: null,
+          scheduledDate: null,
+          canEnterWaiting: false
+        });
+        setShowApplyModal(true);
+      } catch (error) {
+        console.error('Failed to apply for session', error);
+        alert('소개팅 참여 신청에 실패했습니다. 잠시 후 다시 시도해주세요.');
+      } finally {
+        setIsApplying(false);
+      }
       return;
     }
 
-    if (session.isRegistered) {
-      onJoin();
-      return;
-    }
-
-    try {
-      setIsJoiningSession(true);
-      const updatedSession = await registerFeaturedSession(session.id);
-      setSession(updatedSession);
-      onJoin();
-    } catch (error) {
-      console.error('Failed to join session', error);
-      alert('세션 참여 신청에 실패했습니다. 잠시 후 다시 시도해주세요.');
-    } finally {
-      setIsJoiningSession(false);
+    if (sessionStatus.status === 'MATCHED' && sessionStatus.canEnterWaiting) {
+      onJoin(sessionStatus.sessionId || undefined);
     }
   };
+
+  const getButtonProps = () => {
+    if (isLoadingSession) return { text: '정보 확인 중...', disabled: true };
+    if (isApplying) return { text: '신청 처리 중...', disabled: true };
+
+    const status = sessionStatus?.status;
+    const canEnter = sessionStatus?.canEnterWaiting;
+    const scheduledTime = sessionStatus?.scheduledTime;
+    const scheduledDate = sessionStatus?.scheduledDate;
+
+    if (status === null) {
+      return { text: '소개팅 참여 신청하기', disabled: false };
+    }
+    if (status === 'APPLIED') {
+      return { text: '매칭 결과 대기 중', disabled: true };
+    }
+
+    if (status === 'MATCHED') {
+      let timeStr = '곧';
+
+      if (scheduledDate && scheduledTime) {
+        // 1. 하이픈(-)을 슬래시(/)로 바꾸고, T 대신 띄어쓰기, 마지막에 초(:00) 추가!
+        const safeDateString = `${scheduledDate.replace(/-/g, '/')} ${scheduledTime}:00`;
+        const dateObj = new Date(safeDateString);
+
+        // 2. 만약 또 튕겨낸다면? 그냥 "20:00" 글자 자체라도 화면에 띄우는 최후의 방어막!
+        if (!isNaN(dateObj.getTime())) {
+          timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } else {
+          timeStr = scheduledTime;
+        }
+      }
+
+      if (!canEnter) {
+        return { text: `${timeStr} 시작 대기 중`, disabled: true };
+      } else {
+        return { text: '대기방 입장하기', disabled: false };
+      }
+    }
+
+    // "UNMATCHED", "ATTENDED", "CANCELLED"
+    if (status === 'UNMATCHED') return { text: '매칭에 실패했어요', disabled: true };
+    if (status === 'ATTENDED') return { text: '이미 참여한 세션입니다', disabled: true };
+    if (status === 'CANCELLED') return { text: '취소된 세션입니다', disabled: true };
+
+    return { text: '입장 불가', disabled: true };
+  };
+
+  const buttonProps = getButtonProps();
 
   const defaultInstructions = [
     { icon: 'schedule', text: '10분 전부터 입장 가능합니다' },
@@ -58,15 +119,15 @@ export function HomePage({ onJoin }: HomePageProps) {
   ];
 
   // Fallback instructions if none provided by API
-  const displayInstructions = session?.instructions?.length 
+  const displayInstructions = session?.instructions?.length
     ? session.instructions.map(text => ({ icon: 'info', text }))
     : defaultInstructions;
 
   return (
     <>
-      
+
       <main className="flex-grow flex flex-col items-center w-full max-w-container-max mx-auto px-6 py-8 md:py-12 gap-12 relative z-10">
-        
+
         {/* Hero Section */}
         <section className="w-full relative overflow-hidden rounded-[2rem] bg-white/40 backdrop-blur-xl border border-white/50 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between p-8 md:p-12 gap-8 group">
           <div className="flex flex-col gap-4 max-w-2xl z-10">
@@ -84,12 +145,12 @@ export function HomePage({ onJoin }: HomePageProps) {
           </div>
           <div className="flex flex-col items-start md:items-end gap-3 shrink-0 z-10">
             <button
-              onClick={handleJoin}
-              disabled={isLoadingSession || isJoiningSession}
-              className="bg-gradient-to-r from-primary-500 to-primary-600 text-white px-8 py-4 rounded-xl font-bold text-lg shadow-md hover:shadow-lg hover:from-primary-600 hover:to-primary-700 transition-all active:scale-95 flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
+              onClick={handleAction}
+              disabled={buttonProps.disabled}
+              className="bg-gradient-to-r from-primary-500 to-primary-600 text-white px-8 py-4 rounded-xl font-bold text-lg shadow-md hover:shadow-lg hover:from-primary-600 hover:to-primary-700 transition-all active:scale-95 flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:active:scale-100 disabled:hover:shadow-md"
             >
-              {isJoiningSession ? '입장 준비 중...' : session?.isRegistered ? '대기방 입장하기' : '로테이션 화상 소개팅 입장하기'}
-              <span className="material-symbols-outlined">arrow_forward</span>
+              {buttonProps.text}
+              {!buttonProps.disabled && <span className="material-symbols-outlined">arrow_forward</span>}
             </button>
             <span className="font-body-md text-sm font-medium text-zinc-500">
               {session?.seatsNotice ?? '입장 마감까지 얼마 남지 않았어요'}
@@ -150,6 +211,28 @@ export function HomePage({ onJoin }: HomePageProps) {
           </div>
         </div>
       </footer>
+
+      {/* Apply Success Modal */}
+      {showApplyModal && (
+        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm transition-opacity duration-300">
+          <div className="bg-white/90 backdrop-blur-xl border border-white/60 rounded-[32px] p-8 max-w-sm w-full shadow-2xl flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-16 h-16 bg-primary-50 rounded-full flex items-center justify-center text-primary-500 mb-6 shadow-sm border border-primary-100">
+              <span className="material-symbols-outlined text-[32px]">favorite</span>
+            </div>
+            <h3 className="text-2xl font-bold text-zinc-900 mb-3 tracking-tight">신청 완료!</h3>
+            <p className="text-zinc-600 mb-8 leading-relaxed font-medium">
+              소개팅 참여 신청이 완료되었습니다.<br />
+              매칭 결과는 추후 안내해 드릴게요.
+            </p>
+            <button
+              onClick={() => setShowApplyModal(false)}
+              className="w-full bg-zinc-900 text-white font-bold py-4 rounded-xl hover:bg-zinc-800 transition-colors active:scale-95"
+            >
+              확인
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

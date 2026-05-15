@@ -430,3 +430,147 @@ export const saveVotingMemo = async (sessionId: string, memo: string): Promise<v
     throw error;
   }
 };
+
+// 백엔드 명세에 맞춘 응답 타입 정의
+export interface CurrentRoundResponse {
+  currentRound: number;
+  totalRounds: number;
+  roundStatus: string;       // 예: "IN_PROGRESS"
+  remainSeconds: number;     // 남은 시간
+  opponentUserId: string;    // 상대방 ID (이걸로 프로필 조회 필요)
+  entryAllowed: boolean;
+  roomType: string;
+}
+
+// 1. 현재 라운드 정보 조회 (타이머 & 상대방 ID 확인)
+export const getCurrentRoundInfo = async (sessionId: string): Promise<CurrentRoundResponse> => {
+  try {
+    // 🚀 실제 백엔드 연동 (주석 해제!)
+    const response = await apiRequest<CurrentRoundResponse>(`/api/sessions/${sessionId}/rounds/current`);
+    return response;
+  } catch (error) {
+    if (shouldUseFallback(error)) {
+      console.warn("백엔드 연결 실패, 임시 라운드 데이터를 반환합니다.");
+      return {
+        currentRound: 1,
+        totalRounds: 4,
+        roundStatus: "IN_PROGRESS",
+        remainSeconds: 300, // 5분
+        opponentUserId: "partner-fallback",
+        entryAllowed: true,
+        roomType: "ROUND"
+      };
+    }
+    throw error;
+  }
+};
+
+// 백엔드 명세에 맞춘 타이머 응답 타입 정의
+export interface SessionTimerResponse {
+  scheduledAt: string;       // 세션 시작 예정 시각 (ISO string)
+  roundDurationMin: number;  // 라운드당 진행 시간(분)
+  totalRounds: number;       // 총 라운드 수
+  status: string;            // 'READY' | 'PROGRESS' | 'END'
+  serverTime: string;        // 서버 현재 시각 (ISO string)
+}
+
+// 2. 세션 타이머 조회 (대기방 타이머 계산 및 상태 확인용)
+export const getSessionTimer = async (sessionId: string): Promise<SessionTimerResponse> => {
+  try {
+    // 🚀 실제 백엔드 연동 (주석 해제!)
+    const response = await apiRequest<SessionTimerResponse>(`/api/sessions/${sessionId}/timer`);
+    return response;
+  } catch (error) {
+    if (shouldUseFallback(error)) {
+      console.warn("백엔드 연결 실패, 임시 타이머 데이터를 반환합니다.");
+
+      // 테스트를 위해 당장 1분 뒤에 시작하는 가짜 데이터 생성
+      const now = new Date();
+      const scheduled = new Date(now.getTime() + 1 * 60000);
+      return {
+        scheduledAt: scheduled.toISOString(),
+        roundDurationMin: 5,
+        totalRounds: 4,
+        status: "READY",
+        serverTime: now.toISOString()
+      };
+    }
+    throw error;
+  }
+};
+
+// 백엔드 명세에 맞춘 오픈비두 토큰 응답 타입 정의
+export interface OpenViduTokenResponse {
+  roomType: string;             // 'NONE' | 'WAITING' | 'ROUND'
+  openViduToken: string;        // OpenVidu 연결 토큰 (wss://...)
+  openViduSessionId: string;    // OpenVidu 세션 ID
+  roundNumber: number;          // 현재 라운드 번호
+  totalRounds: number;          // 총 라운드 수
+  partnerUserId: string;        // 상대방 UUID (프로필 조회용)
+  remainSeconds: number;        // 현재 방 남은 시간(초)
+}
+
+// 3. OpenVidu 입장 토큰 발급 및 라운드 초기 정보 세팅
+export const getOpenViduToken = async (sessionId: string): Promise<OpenViduTokenResponse> => {
+  try {
+    // 🚀 실제 백엔드 연동 (주석 해제!)
+    const response = await apiRequest<OpenViduTokenResponse>(`/api/sessions/${sessionId}/entry-token`);
+    return response;
+  } catch (error) {
+    if (shouldUseFallback(error)) {
+      console.warn("백엔드 연결 실패, 임시 오픈비두 토큰 데이터를 반환합니다.");
+      return {
+        roomType: "ROUND",
+        openViduToken: "wss://dummy-token-for-testing", // 테스트용 가짜 토큰
+        openViduSessionId: "ses_fallback_123",
+        roundNumber: 1,
+        totalRounds: 4,
+        partnerUserId: "partner-fallback",
+        remainSeconds: 300
+      };
+    }
+    throw error;
+  }
+};
+
+// 4. 내 소개팅 신청 현황 조회
+export interface MySessionStatus {
+  status: "APPLIED" | "MATCHED" | "UNMATCHED" | "ATTENDED" | "CANCELLED" | null;
+  sessionId: string | null;
+  scheduledTime: string | null;
+  scheduledDate: string | null;
+  canEnterWaiting: boolean;
+}
+
+export const getMySessionStatus = async (): Promise<MySessionStatus> => {
+  try {
+    const response = await apiRequest<MySessionStatus>('/api/sessions/my');
+    return response;
+  } catch (error) {
+    if (shouldUseFallback(error)) {
+      console.warn("백엔드 연결 실패, 임시 내 세션 상태를 반환합니다.");
+      return {
+        status: null,
+        sessionId: null,
+        scheduledTime: null,
+        canEnterWaiting: false
+      };
+    }
+    throw error;
+  }
+};
+
+// 5. 소개팅 참여 신청
+export const applyForSession = async (): Promise<void> => {
+  try {
+    await apiRequest<void>('/api/sessions/apply', {
+      method: 'POST'
+    });
+  } catch (error) {
+    if (shouldUseFallback(error)) {
+      console.warn("백엔드 연결 실패, 임시로 신청 성공 처리합니다.");
+      return;
+    }
+    throw error;
+  }
+};
