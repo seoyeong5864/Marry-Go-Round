@@ -43,10 +43,14 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // Spring Boot 오류 처리(/error)는 기본 비공개. 업로드 파싱 실패 등으로 /error로 넘어가면
+                        // permitAll 엔드포인트였어도 401(인증 실패처럼 보임)이 나올 수 있음.
+                        .requestMatchers("/error", "/error/**").permitAll()
                         .requestMatchers(
                                 "/api/auth/register",
                                 "/api/auth/login",
                                 "/api/auth/refresh",
+                                "/api/auth/id-card/upload",
                                 "/api/users/check",
                                 "/api/auth/email/**",
                                 "/api/test/**",
