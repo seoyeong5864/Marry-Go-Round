@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { User, Mail, Lock, MapPin, Calendar, CheckCircle2 } from 'lucide-react';
-import { sendVerificationCode, verifyCode } from '../../../api/mockAuth';
+import { sendVerificationCode, verifyCode, checkDuplicate } from '../../../api/auth';
 
 interface Step1Props {
   data: any;
@@ -35,6 +35,8 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
   const [isVerifying, setIsVerifying] = useState(false);
   const [isEmailVerified, setIsEmailVerified] = useState(!!data.emailVerifyToken);
   const [timeLeft, setTimeLeft] = useState(300);
+  const [isEmailAvailable, setIsEmailAvailable] = useState(false); // [추가] 가용 이메일 여부 상태
+  const [isCheckingEmail, setIsCheckingEmail] = useState(false); // [추가] 이메일 중복 확인 중 상태
 
   useEffect(() => {
     let timer: any;
@@ -48,31 +50,83 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
     return () => clearInterval(timer);
   }, [isEmailSent, isEmailVerified, timeLeft]);
 
+  // [최종] 닉네임 방식 + 자동화: 형식 체크 -> 중복 체크 -> 자동 발송을 한 번에 수행합니다.
+  const checkEmailValidation = async () => {
+    const emailValue = formData.email;
+    
+    if (!emailValue || isEmailVerified) {
+      setIsEmailAvailable(false);
+      setIsCheckingEmail(false);
+      setErrors(prev => {
+        const { email, ...rest } = prev;
+        return rest;
+      });
+      return;
+    }
+
+    try {
+      // [1단계] 이메일 형식 체크 (닉네임처럼 즉시 빨간 글씨 표시)
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) {
+        setErrors(prev => ({ ...prev, email: '올바른 이메일 형식이 아닙니다' }));
+        setIsEmailAvailable(false);
+        return;
+      }
+
+      // [2단계] 형식이 맞다면 자동으로 API 호출하여 중복 여부 확인
+      const isDuplicate = await checkDuplicate({ email: emailValue });
+      
+      if (isDuplicate) {
+        // 중복인 경우 -> 빨간 글씨 표시
+        setErrors(prev => ({ ...prev, email: '이미 사용중인 이메일입니다' }));
+        setIsEmailAvailable(false);
+      } else {
+        // 중복이 아닌 경우 -> 초록 글씨 표시 및 자동 메일 발송
+        setErrors(prev => {
+          const { email, ...rest } = prev;
+          return rest;
+        });
+        setIsEmailAvailable(true);
+        
+        // [3단계] 사용 가능한 이메일일 때만 자동으로 인증 메일을 보냅니다.
+        if (!isEmailSent && !isEmailSending) {
+          handleSendEmail();
+        }
+      }
+    } catch (e) {
+      console.error('Email validation error:', e);
+    } finally {
+      setIsCheckingEmail(false);
+    }
+  };
+
+  // 입력 멈춤(0.5초) 감지 시 위의 통합 검증 로직을 실행합니다.
+  useEffect(() => {
+    const timer = setTimeout(checkEmailValidation, 500); 
+    return () => clearTimeout(timer);
+  }, [formData.email, isEmailVerified]);
+
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
     return `${m}:${s.toString().padStart(2, '0')}`;
   };
 
+  // [수정] 검증 로직을 빼고 '발송'만 전담하도록 단순화한 함수입니다.
   const handleSendEmail = async () => {
-    if (!formData.email) {
-      setErrors({ ...errors, email: '이메일을 입력해주세요' });
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      setErrors({ ...errors, email: '올바른 이메일 형식이 아닙니다.' });
-      return;
-    }
+    if (!formData.email) return;
 
     setIsEmailSending(true);
-    setErrors({ ...errors, email: '' });
+    setErrors(prev => ({ ...prev, email: '' }));
+
     try {
+      // 실제 인증 번호 발송 API 호출
       await sendVerificationCode(formData.email);
       setIsEmailSent(true);
       setTimeLeft(300);
       setVerificationCode('');
     } catch (e) {
-      setErrors({ ...errors, email: '인증번호 발송에 실패했습니다.' });
+      console.error('인증번호 발송 에러:', e);
+      setErrors(prev => ({ ...prev, email: '인증번호 발송에 실패했습니다.' }));
     } finally {
       setIsEmailSending(false);
     }
@@ -95,6 +149,13 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
       setIsVerifying(false);
     }
   };
+
+  // [자동화] 인증 번호 6자리가 모두 입력되면 사용자가 버튼을 누르지 않아도 즉시 검증을 수행합니다.
+  useEffect(() => {
+    if (verificationCode.length === 6 && !isEmailVerified) {
+      handleVerifyCode();
+    }
+  }, [verificationCode, isEmailVerified]);
 
   const handleRegionToggle = (region: string) => {
     const newRegions = formData.regions.includes(region)
@@ -125,6 +186,36 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
     }
   };
 
+  // 닉네임 입력란에서 포커스가 나갈 때 호출되어 중복 여부를 확인합니다.
+  const handleNicknameBlur = async () => {
+    if (!formData.nickname) return;
+
+    try {
+      // 백엔드 API를 호출하여 닉네임 중복 여부를 확인합니다.
+      const isDuplicate = await checkDuplicate({ nickname: formData.nickname });
+
+      if (isDuplicate) {
+        setErrors(prev => ({ ...prev, nickname: '이미 사용 중인 닉네임입니다.' }));
+      } else {
+        // 중복이 아니면 에러 메시지 초기화
+        setErrors(prev => {
+          const { nickname, ...rest } = prev;
+          return rest;
+        });
+      }
+    } catch (e) {
+      console.error('닉네임 중복 체크 중 에러:', e);
+    }
+  };
+
+  // [최종 수정] 포커스가 나갈 때 검증 로직을 실행합니다.
+  const handleEmailBlur = async () => {
+    if (!formData.email || isEmailVerified) return;
+
+    // [최종] 밖으로 꺼낸 검증 로직(checkEmailValidation)을 호출합니다.
+    checkEmailValidation();
+  };
+
   return (
     <div className="space-y-6">
       <div className="text-center mb-8">
@@ -141,9 +232,9 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
             type="text"
             value={formData.nickname}
             onChange={(e) => setFormData({ ...formData, nickname: e.target.value })}
-            className={`w-full pl-11 pr-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${
-              errors.nickname ? 'border-red-300 focus:ring-red-200' : 'border-gray-300 focus:ring-primary-200'
-            }`}
+            onBlur={handleNicknameBlur}
+            className={`w-full pl-11 pr-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.nickname ? 'border-red-300 focus:ring-red-200' : 'border-gray-300 focus:ring-primary-200'
+              }`}
             placeholder="닉네임을 입력하세요"
           />
         </div>
@@ -160,9 +251,8 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
               type="number"
               value={formData.age}
               onChange={(e) => setFormData({ ...formData, age: e.target.value })}
-              className={`w-full pl-11 pr-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${
-                errors.age ? 'border-red-300 focus:ring-red-200' : 'border-gray-300 focus:ring-primary-200'
-              }`}
+              className={`w-full pl-11 pr-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.age ? 'border-red-300 focus:ring-red-200' : 'border-gray-300 focus:ring-primary-200'
+                }`}
               placeholder="나이"
             />
           </div>
@@ -175,22 +265,20 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
             <button
               type="button"
               onClick={() => setFormData({ ...formData, gender: 'male' })}
-              className={`flex-1 py-3 rounded-xl border transition-all ${
-                formData.gender === 'male'
-                  ? 'bg-primary-500 text-white border-primary-500'
-                  : 'bg-white text-gray-700 border-gray-300 hover:border-primary-300'
-              }`}
+              className={`flex-1 py-3 rounded-xl border transition-all ${formData.gender === 'male'
+                ? 'bg-primary-500 text-white border-primary-500'
+                : 'bg-white text-gray-700 border-gray-300 hover:border-primary-300'
+                }`}
             >
               남성
             </button>
             <button
               type="button"
               onClick={() => setFormData({ ...formData, gender: 'female' })}
-              className={`flex-1 py-3 rounded-xl border transition-all ${
-                formData.gender === 'female'
-                  ? 'bg-primary-500 text-white border-primary-500'
-                  : 'bg-white text-gray-700 border-gray-300 hover:border-primary-300'
-              }`}
+              className={`flex-1 py-3 rounded-xl border transition-all ${formData.gender === 'female'
+                ? 'bg-primary-500 text-white border-primary-500'
+                : 'bg-white text-gray-700 border-gray-300 hover:border-primary-300'
+                }`}
             >
               여성
             </button>
@@ -211,11 +299,10 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
               key={region}
               type="button"
               onClick={() => handleRegionToggle(region)}
-              className={`px-4 py-2 rounded-full border transition-all ${
-                formData.regions.includes(region)
-                  ? 'bg-purple-500 text-white border-purple-500'
-                  : 'bg-white text-gray-700 border-gray-300 hover:border-purple-300'
-              }`}
+              className={`px-4 py-2 rounded-full border transition-all ${formData.regions.includes(region)
+                ? 'bg-purple-500 text-white border-purple-500'
+                : 'bg-white text-gray-700 border-gray-300 hover:border-purple-300'
+                }`}
             >
               {region}
             </button>
@@ -233,11 +320,10 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
               key={option.value}
               type="button"
               onClick={() => setFormData({ ...formData, availability: option.value })}
-              className={`py-3 rounded-xl border transition-all ${
-                formData.availability === option.value
-                  ? 'bg-primary-500 text-white border-primary-500'
-                  : 'bg-white text-gray-700 border-gray-300 hover:border-primary-300'
-              }`}
+              className={`py-3 rounded-xl border transition-all ${formData.availability === option.value
+                ? 'bg-primary-500 text-white border-primary-500'
+                : 'bg-white text-gray-700 border-gray-300 hover:border-primary-300'
+                }`}
             >
               {option.label}
             </button>
@@ -256,13 +342,28 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
               type="email"
               value={formData.email}
               onChange={(e) => {
-                setFormData({ ...formData, email: e.target.value });
+                const val = e.target.value;
+                setFormData({ ...formData, email: val });
+                
+                // [닉네임 패턴] 입력 시 에러 초기화 및 상태 제어
+                if (val && !isEmailVerified) {
+                  setIsCheckingEmail(true);
+                  setIsEmailAvailable(false);
+                  setErrors(prev => {
+                    const { email, ...rest } = prev;
+                    return rest;
+                  });
+                } else {
+                  setIsCheckingEmail(false);
+                }
+
+                if (isEmailSent) setIsEmailSent(false);
                 if (isEmailVerified) setIsEmailVerified(false);
               }}
+              onBlur={handleEmailBlur} // [추가] 포커스가 나갈 때 중복 체크 수행
               disabled={isEmailVerified}
-              className={`w-full pl-11 pr-4 py-3 border rounded-xl focus:outline-none focus:ring-2 disabled:bg-gray-50 disabled:text-gray-500 ${
-                errors.email ? 'border-red-300 focus:ring-red-200' : 'border-gray-300 focus:ring-primary-200'
-              }`}
+              className={`w-full pl-11 pr-4 py-3 border rounded-xl focus:outline-none focus:ring-2 disabled:bg-gray-50 disabled:text-gray-500 ${errors.email ? 'border-red-300 focus:ring-red-200' : 'border-gray-300 focus:ring-primary-200'
+                }`}
               placeholder="email@example.com"
             />
           </div>
@@ -283,7 +384,12 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
             )}
           </button>
         </div>
+        {/* [닉네임 패턴] 상태 및 에러 메시지 표시 */}
+        {isCheckingEmail && <p className="mt-1 text-sm text-primary-500 font-medium">중복 확인 중...</p>}
         {errors.email && <p className="mt-1 text-sm text-red-500">{errors.email}</p>}
+        {!errors.email && isEmailAvailable && !isEmailVerified && !isCheckingEmail && (
+          <p className="mt-1 text-sm text-green-600 font-medium">사용 가능한 이메일입니다</p>
+        )}
 
         {isEmailSent && !isEmailVerified && (
           <div className="mt-3 flex gap-2">
@@ -294,9 +400,8 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
                 onChange={(e) => setVerificationCode(e.target.value)}
                 placeholder="인증번호 6자리"
                 maxLength={6}
-                className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${
-                  errors.code ? 'border-red-300 focus:ring-red-200' : 'border-gray-300 focus:ring-primary-200'
-                }`}
+                className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.code ? 'border-red-300 focus:ring-red-200' : 'border-gray-300 focus:ring-primary-200'
+                  }`}
               />
               <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-red-500 font-medium">
                 {formatTime(timeLeft)}
@@ -324,9 +429,8 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
             type="password"
             value={formData.password}
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-            className={`w-full pl-11 pr-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${
-              errors.password ? 'border-red-300 focus:ring-red-200' : 'border-gray-300 focus:ring-primary-200'
-            }`}
+            className={`w-full pl-11 pr-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.password ? 'border-red-300 focus:ring-red-200' : 'border-gray-300 focus:ring-primary-200'
+              }`}
             placeholder="비밀번호를 입력하세요"
           />
         </div>
@@ -344,11 +448,10 @@ export function Step1BasicInfo({ data, onUpdate, onNext, onCancel }: Step1Props)
         <button
           onClick={handleNext}
           disabled={!isEmailVerified}
-          className={`flex-1 py-3 rounded-xl transition-all ${
-            isEmailVerified
-              ? 'bg-gradient-to-r from-primary-500 to-primary-400 text-white hover:from-primary-600 hover:to-primary-500'
-              : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-          }`}
+          className={`flex-1 py-3 rounded-xl transition-all ${isEmailVerified
+            ? 'bg-gradient-to-r from-primary-500 to-primary-400 text-white hover:from-primary-600 hover:to-primary-500'
+            : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+            }`}
         >
           신분증 인증(OCR) 단계로 이동
         </button>

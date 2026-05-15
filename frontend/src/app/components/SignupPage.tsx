@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { mapSignupPayload, registerUser, sendVerificationCode, verifyCode, verifyIdCard, checkDuplicate } from '../../api/auth';
+import { mapSignupPayload, registerUser, sendVerificationCode, verifyCode, verifyIdCard, checkDuplicate, uploadImages } from '../../api/auth';
 
 interface SignupPageProps {
   onComplete: (nickname?: string) => void;
@@ -31,6 +31,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
   const [idFile, setIdFile] = useState<File | null>(null);
   const [isAnalyzingId, setIsAnalyzingId] = useState(false);
   const [idAnalysisMessage, setIdAnalysisMessage] = useState('');
+  const [idAnalysisStatus, setIdAnalysisStatus] = useState<'SUCCESS' | 'FAIL' | null>(null); // [추가] OCR 결과 상태 저장
   const [isDraggingId, setIsDraggingId] = useState(false);
   const [profilePhotos, setProfilePhotos] = useState<File[]>([]);
   const [isDraggingPhotos, setIsDraggingPhotos] = useState(false);
@@ -172,22 +173,29 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
 
     setIsRegistering(true);
 
-    const payload = mapSignupPayload({
-      email: formData.email,
-      password: formData.password,
-      fullName: formData.fullName,
-      nickname: formData.nickname,
-      dateOfBirth: formData.dateOfBirth,
-      gender: formData.gender,
-      availableTime: formData.availableTime,
-      emailVerifyToken: formData.emailVerifyToken,
-      ocrToken: formData.ocrToken,
-    });
-
     try {
+      // 1. 프로필 이미지 업로드
+      const imageUrls = await uploadImages(profilePhotos);
+
+      // 2. 가입 페이로드 생성 (이미지 URL 포함)
+      const payload = mapSignupPayload({
+        email: formData.email,
+        password: formData.password,
+        fullName: formData.fullName,
+        nickname: formData.nickname,
+        dateOfBirth: formData.dateOfBirth,
+        gender: formData.gender,
+        availableTime: formData.availableTime,
+        emailVerifyToken: formData.emailVerifyToken,
+        ocrToken: formData.ocrToken,
+        imageUrls: imageUrls,
+      });
+
+      // 3. 회원가입 API 호출
       await registerUser(payload, formData.password);
       onComplete(formData.nickname);
     } catch (e) {
+      console.error('Registration failed:', e);
       alert("회원가입 중 오류가 발생했습니다. 다시 시도해주세요.");
     } finally {
       setIsRegistering(false);
@@ -198,20 +206,29 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
     if (currentStep > 1) setCurrentStep((prev) => prev - 1);
   };
 
+  // 신분증 파일을 처리하고 백엔드 OCR API에 인증을 요청하는 함수
   const processIdFile = async (file: File) => {
     setIdFile(file);
     setIsAnalyzingId(true);
     setIdAnalysisMessage("신분증 정보를 분석하고 있습니다...");
     
-    const formDataObj = new FormData();
-    formDataObj.append('idCard', file);
-    
     try {
-      const res = await verifyIdCard(formDataObj);
+      // [수정] 백엔드 최신 스펙: 이미지와 함께 이메일, 이름, 생일, 성별 정보를 전송합니다.
+      const res = await verifyIdCard({
+        email: formData.email,
+        name: formData.fullName,
+        birth: formData.dateOfBirth,
+        gender: formData.gender,
+        idCardImage: file
+      });
+      
       setFormData(prev => ({ ...prev, ocrToken: res.ocrToken }));
       setIdAnalysisMessage(res.message);
+      setIdAnalysisStatus(res.status || 'SUCCESS'); // [추가] 서버에서 온 상태 저장
     } catch (err) {
+      console.error('OCR API 호출 에러:', err);
       setIdAnalysisMessage("신분증 분석에 실패했습니다. 다시 시도해주세요.");
+      setIdAnalysisStatus('FAIL'); // [추가] 에러 시 실패 상태로 설정
       setIdFile(null);
     } finally {
       setIsAnalyzingId(false);
@@ -587,14 +604,16 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                           <div className="flex flex-col items-center">
                             <div className="relative w-full max-w-xs aspect-[1.6] rounded-lg overflow-hidden mb-4 shadow-sm border border-zinc-200">
                               <img src={URL.createObjectURL(idFile)} alt="신분증 미리보기" className="w-full h-full object-cover" />
-                              <div className="absolute inset-0 bg-green-500/20 flex items-center justify-center backdrop-blur-[1px]">
+                              <div className={`absolute inset-0 ${idAnalysisStatus === 'FAIL' ? 'bg-red-500/20' : 'bg-green-500/20'} flex items-center justify-center backdrop-blur-[1px]`}>
                                 <div className="bg-white rounded-full p-1 shadow-md">
-                                  <span className="material-symbols-outlined text-green-600 text-4xl block">check_circle</span>
+                                  <span className={`material-symbols-outlined ${idAnalysisStatus === 'FAIL' ? 'text-red-500' : 'text-green-600'} text-4xl block`}>
+                                    {idAnalysisStatus === 'FAIL' ? 'cancel' : 'check_circle'}
+                                  </span>
                                 </div>
                               </div>
                             </div>
                             <h3 className="font-label-md text-label-md text-on-surface mb-2">{idFile.name}</h3>
-                            <p className="font-body-md text-body-md text-green-600 font-medium text-sm mb-2">{idAnalysisMessage}</p>
+                            <p className={`font-body-md text-body-md ${idAnalysisStatus === 'FAIL' ? 'text-red-500' : 'text-green-600'} font-medium text-sm mb-2`}>{idAnalysisMessage}</p>
                             <p className="font-body-md text-body-md text-zinc-500 text-sm hover:underline">클릭해서 다른 파일로 변경</p>
                           </div>
                         )
@@ -706,8 +725,8 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                 )}
 
                 <div className="flex gap-4 w-full sm:w-auto order-1 sm:order-2">
-                  <button
-                    type="submit"
+                    <button
+                      type="submit"
                     disabled={(currentStep === 1 && !isStep1Valid) || (currentStep === 2 && !formData.ocrToken) || (currentStep === 3 && isRegistering)}
                     className={`w-full sm:w-auto px-8 py-3 text-white font-label-md text-label-md rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-all active:scale-95 flex items-center justify-center gap-2 ${
                       currentStep === 3 && profilePhotos.length < 3
