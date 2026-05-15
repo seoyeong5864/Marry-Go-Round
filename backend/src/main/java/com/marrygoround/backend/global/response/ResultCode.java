@@ -35,6 +35,8 @@ public enum ResultCode {
     // 유저 4000번대
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, 4000, "존재하지 않는 사용자입니다."),
     USER_ALREADY_DELETED(HttpStatus.GONE, 4001, "이미 탈퇴한 사용자입니다."),
+    IDENTITY_NOT_VERIFIED(HttpStatus.FORBIDDEN, 4002, "신분증 인증이 필요합니다."),
+    IDENTITY_VERIFICATION_FAILED(HttpStatus.BAD_REQUEST, 4003, "신분증 정보가 일치하지 않습니다."),
 
     // 소개팅 세션 6000번대
     SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, 6000, "존재하지 않는 세션입니다."),
