@@ -241,6 +241,7 @@
     let ovSession = null;
     let publisher = null;
     let subscriber = null;
+    let localPreviewStream = null;
     let pollTimer = null;
     let isSyncing = false;
     let currentJwtToken = null;
@@ -271,6 +272,29 @@
 
     function clearVideos(container) {
       container.querySelectorAll('video').forEach((video) => video.remove());
+    }
+
+    async function startLocalPreviewOnly() {
+      try {
+        showPlaceholder(remotePlaceholder, '대기방입니다. 내 화면/음성만 로컬 미리보기로 유지합니다.');
+        localPreviewStream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: true
+        });
+
+        const previewVideo = document.createElement('video');
+        previewVideo.autoplay = true;
+        previewVideo.playsInline = true;
+        previewVideo.muted = true;
+        previewVideo.srcObject = localPreviewStream;
+        localContainer.appendChild(previewVideo);
+        hidePlaceholder(localPlaceholder);
+      } catch (error) {
+        console.error('local preview init failed', error);
+        showPlaceholder(localPlaceholder, '카메라/마이크 미리보기를 시작하지 못했습니다.');
+        setJoinStatus(`로컬 미리보기 시작 실패: ${error?.message || error}`, '#cf222e');
+        throw error;
+      }
     }
 
     function resetVideoUi() {
@@ -457,19 +481,22 @@
     }
 
     async function connectToRoom(entry) {
-      const OV = new window.OpenVidu();
-      const nextSession = OV.initSession();
-      ovSession = nextSession;
 
       clearVideos(localContainer);
       clearVideos(remoteContainer);
       showPlaceholder(localPlaceholder, '카메라 연결 중입니다.');
 
       if (entry.roomType === 'WAITING') {
+        await startLocalPreviewOnly();
+        return;
         showPlaceholder(remotePlaceholder, '대기방입니다. 상대 화면은 아직 없습니다.');
       } else {
         showPlaceholder(remotePlaceholder, '상대방 연결 대기 중입니다.');
       }
+
+      const OV = new window.OpenVidu();
+      const nextSession = OV.initSession();
+      ovSession = nextSession;
 
       nextSession.on('streamCreated', async (event) => {
         if (subscriber && subscriber.stream.streamId === event.stream.streamId) {
@@ -558,9 +585,16 @@
         console.warn('track stop failed', error);
       }
 
+      try {
+        localPreviewStream?.getTracks?.().forEach((track) => track.stop());
+      } catch (error) {
+        console.warn('local preview stop failed', error);
+      }
+
       ovSession = null;
       publisher = null;
       subscriber = null;
+      localPreviewStream = null;
       resetVideoUi();
     }
 

@@ -73,7 +73,7 @@ public class SessionServiceImpl implements SessionService {
         LocalDateTime now = LocalDateTime.now();
         SessionStatus runtimeStatus = resolveRuntimeStatus(session, now);
 
-        boolean waitingRoom = session.canEnterWaitingRoom(now);
+        boolean waitingRoom = session.isWaitingRoomActiveAt(now);
         boolean roundInProgress = session.isRoundInProgressAt(now);
 
         int currentRound = roundInProgress ? session.calculateCurrentRound(now) : 0;

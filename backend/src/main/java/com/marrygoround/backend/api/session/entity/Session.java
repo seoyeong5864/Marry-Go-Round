@@ -24,6 +24,7 @@ import java.time.temporal.ChronoUnit;
 public class Session extends BaseEntity {
 
     private static final long WAITING_ROOM_OPEN_MINUTES = 10L;
+    private static final long INTER_ROUND_BREAK_MINUTES = 1L;
     private static final long MEMO_EXPIRE_HOURS = 3L;
 
     @Column(name = "total_rounds", nullable = false)
@@ -68,7 +69,7 @@ public class Session extends BaseEntity {
 
     // 전체 라운드 기준 세션 종료 시각을 계산한다.
     public LocalDateTime getSessionEndAt() {
-        return scheduledAt.plusMinutes((long) totalRounds * roundDurationMin);
+        return getRoundEndAt(totalRounds);
     }
 
     // 세션 종료 후 메모가 Redis 에 남아있는 만료 시각을 계산한다.
@@ -81,6 +82,14 @@ public class Session extends BaseEntity {
         return !now.isBefore(getWaitingRoomOpenAt()) && now.isBefore(scheduledAt);
     }
 
+    public boolean isInterRoundWaitingAt(LocalDateTime now) {
+        return hasStarted(now) && now.isBefore(getSessionEndAt()) && !isRoundInProgressAt(now);
+    }
+
+    public boolean isWaitingRoomActiveAt(LocalDateTime now) {
+        return canEnterWaitingRoom(now) || isInterRoundWaitingAt(now);
+    }
+
     // 현재 시각이 세션 시작 이후인지 확인한다.
     public boolean hasStarted(LocalDateTime now) {
         return !now.isBefore(scheduledAt);
@@ -88,7 +97,7 @@ public class Session extends BaseEntity {
 
     // 현재 시각이 실제 1:1 라운드 진행 구간인지 확인한다.
     public boolean isRoundInProgressAt(LocalDateTime now) {
-        return hasStarted(now) && now.isBefore(getSessionEndAt());
+        return calculateCurrentRound(now) > 0;
     }
 
     // 현재 시각이 모든 라운드 종료 이후인지 확인한다.
@@ -103,12 +112,20 @@ public class Session extends BaseEntity {
 
     // 현재 시각 기준으로 몇 번째 라운드가 진행 중인지 계산한다.
     public int calculateCurrentRound(LocalDateTime now) {
-        if (!isRoundInProgressAt(now)) {
+        if (!hasStarted(now) || !now.isBefore(getSessionEndAt())) {
             return 0;
         }
 
         long elapsedSeconds = ChronoUnit.SECONDS.between(scheduledAt, now);
-        return (int) Math.min(elapsedSeconds / (roundDurationMin * 60L) + 1, totalRounds);
+        long cycleSeconds = getRoundCycleSeconds();
+        int roundNumber = (int) (elapsedSeconds / cycleSeconds) + 1;
+
+        if (roundNumber > totalRounds) {
+            return 0;
+        }
+
+        long offsetWithinCycle = elapsedSeconds % cycleSeconds;
+        return offsetWithinCycle < getRoundDurationSeconds() ? roundNumber : 0;
     }
 
     // 시작 전에는 시작까지, 진행 중에는 현재 라운드 종료까지 남은 초를 계산한다.
@@ -117,13 +134,54 @@ public class Session extends BaseEntity {
             return Math.max(0, ChronoUnit.SECONDS.between(now, scheduledAt));
         }
 
-        if (!isRoundInProgressAt(now)) {
+        int currentRound = calculateCurrentRound(now);
+        if (currentRound > 0) {
+            return Math.max(0, ChronoUnit.SECONDS.between(now, getRoundEndAt(currentRound)));
+        }
+
+        int nextRound = calculateNextRound(now);
+        if (nextRound > 0) {
+            return Math.max(0, ChronoUnit.SECONDS.between(now, getRoundStartAt(nextRound)));
+        }
+
+        return 0;
+    }
+
+    public LocalDateTime getRoundStartAt(int roundNumber) {
+        validateRoundNumber(roundNumber);
+        long offsetMinutes = (long) (roundNumber - 1) * (roundDurationMin + INTER_ROUND_BREAK_MINUTES);
+        return scheduledAt.plusMinutes(offsetMinutes);
+    }
+
+    public LocalDateTime getRoundEndAt(int roundNumber) {
+        return getRoundStartAt(roundNumber).plusMinutes(roundDurationMin);
+    }
+
+    private int calculateNextRound(LocalDateTime now) {
+        if (now.isBefore(scheduledAt)) {
+            return totalRounds > 0 ? 1 : 0;
+        }
+
+        if (!isInterRoundWaitingAt(now)) {
             return 0;
         }
 
-        int currentRound = calculateCurrentRound(now);
         long elapsedSeconds = ChronoUnit.SECONDS.between(scheduledAt, now);
-        long roundEndSeconds = (long) currentRound * roundDurationMin * 60L;
-        return Math.max(0, roundEndSeconds - elapsedSeconds);
+        long cycleSeconds = getRoundCycleSeconds();
+        return Math.min((int) (elapsedSeconds / cycleSeconds) + 2, totalRounds);
+    }
+
+    private long getRoundDurationSeconds() {
+        return roundDurationMin * 60L;
+    }
+
+    private long getRoundCycleSeconds() {
+        return (roundDurationMin + INTER_ROUND_BREAK_MINUTES) * 60L;
+    }
+
+    private void validateRoundNumber(int roundNumber) {
+        if (roundNumber < 1 || roundNumber > totalRounds) {
+            throw new IllegalArgumentException("roundNumber out of range: " + roundNumber);
+        }
     }
 }

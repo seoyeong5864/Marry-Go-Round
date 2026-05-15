@@ -211,7 +211,7 @@ public class RoundPairingService {
 
         LocalDateTime now = LocalDateTime.now();
 
-        if (session.canEnterWaitingRoom(now)) {
+        if (session.isWaitingRoomActiveAt(now)) {
             String waitingRoomSessionId = buildWaitingRoomSessionId(sessionId.toString(), userId.toString());
             io.openvidu.java.client.Session openViduSession = getOrCreateOpenViduSession(waitingRoomSessionId);
             String token = createConnectionToken(openViduSession);
