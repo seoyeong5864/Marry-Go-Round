@@ -19,7 +19,7 @@ public class UserImage extends BaseEntity {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Column(name = "image_url", nullable = false, length = 500)
+    @Column(name = "image_url", nullable = false, length = 512)
     private String imageUrl;
 
     @Column(name = "display_order", nullable = false)
@@ -27,4 +27,12 @@ public class UserImage extends BaseEntity {
 
     @Column(name = "is_representative", nullable = false)
     private Boolean isRepresentative;
+
+    public void markAsRepresentative() {
+        this.isRepresentative = true;
+    }
+
+    public void unmarkRepresentative() {
+        this.isRepresentative = false;
+    }
 }

@@ -12,4 +12,6 @@ public interface UserImageRepository extends JpaRepository<UserImage, UUID> {
     List<UserImage> findByUserIdOrderByDisplayOrderAsc(UUID userId);
 
     int countByUserId(UUID userId);
+
+    java.util.Optional<UserImage> findByUserIdAndIsRepresentativeTrue(UUID userId);
 }
