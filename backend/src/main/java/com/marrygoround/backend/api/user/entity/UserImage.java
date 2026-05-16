@@ -27,4 +27,8 @@ public class UserImage extends BaseEntity {
 
     @Column(name = "is_representative", nullable = false)
     private Boolean isRepresentative;
+
+    public void markAsRepresentative() {
+        this.isRepresentative = true;
+    }
 }
