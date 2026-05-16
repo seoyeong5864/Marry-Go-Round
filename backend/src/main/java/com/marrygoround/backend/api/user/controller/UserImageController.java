@@ -48,6 +48,15 @@ public class UserImageController {
         return ResponseEntity.ok(CommonResponse.success(null));
     }
 
+    @PatchMapping("/{imageId}/representative")
+    public ResponseEntity<CommonResponse<UserImageResponseDto>> setRepresentative(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable UUID imageId) {
+        User user = userRepository.findById(userDetails.getUserId())
+                .orElseThrow(() -> new GlobalException(ResultCode.USER_NOT_FOUND));
+        return ResponseEntity.ok(CommonResponse.success(userImageService.setRepresentative(user, imageId)));
+    }
+
     @GetMapping
     public ResponseEntity<CommonResponse<Map<String, Object>>> getImages(
             @AuthenticationPrincipal CustomUserDetails userDetails) {

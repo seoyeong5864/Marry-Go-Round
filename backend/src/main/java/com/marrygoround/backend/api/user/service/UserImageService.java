@@ -15,5 +15,7 @@ public interface UserImageService {
 
     void delete(User user, UUID imageId);
 
+    UserImageResponseDto setRepresentative(User user, UUID imageId);
+
     List<UserImageResponseDto> getImages(UUID userId);
 }

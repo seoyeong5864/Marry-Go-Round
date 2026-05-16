@@ -31,4 +31,8 @@ public class UserImage extends BaseEntity {
     public void markAsRepresentative() {
         this.isRepresentative = true;
     }
+
+    public void unmarkRepresentative() {
+        this.isRepresentative = false;
+    }
 }

@@ -71,6 +71,23 @@ public class UserImageServiceImpl implements UserImageService {
     }
 
     @Override
+    @Transactional
+    public UserImageResponseDto setRepresentative(User user, UUID imageId) {
+        UserImage image = userImageRepository.findById(imageId)
+                .orElseThrow(() -> new GlobalException(ResultCode.USER_NOT_FOUND));
+
+        if (!image.getUser().getId().equals(user.getId())) {
+            throw new GlobalException(ResultCode.UNAUTHORIZED_ACCESS);
+        }
+
+        userImageRepository.findByUserIdAndIsRepresentativeTrue(user.getId())
+                .ifPresent(UserImage::unmarkRepresentative);
+
+        image.markAsRepresentative();
+        return UserImageResponseDto.from(image);
+    }
+
+    @Override
     public List<UserImageResponseDto> getImages(UUID userId) {
         return userImageRepository.findByUserIdOrderByDisplayOrderAsc(userId)
                 .stream()
