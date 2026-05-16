@@ -65,7 +65,8 @@ public class SecurityConfig {
                                 "/v3/api-docs.yaml",
                                 "/ov-test.html",
                                 "/openvidu-browser.js",
-                                "/openvidu-browser-global.js"
+                                "/openvidu-browser-global.js",
+                                "/ws/**"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
