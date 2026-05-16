@@ -41,6 +41,16 @@ spring:
     serialization:
       write-dates-as-timestamps: false
 
+  cloud:
+    aws:
+      credentials:
+        access-key: ${AWS_ACCESS_KEY_ID}
+        secret-key: ${AWS_SECRET_ACCESS_KEY}
+      region:
+        static: ${AWS_REGION:ap-northeast-2}
+      s3:
+        bucket: ${AWS_S3_BUCKET_NAME}
+
 server:
   port: ${SERVER_PORT:8080}
 
@@ -63,17 +73,6 @@ jwt:
 ai:
   server:
     base-url: ${AI_SERVER_BASE_URL:http://localhost:8000}
-
-spring:
-  cloud:
-    aws:
-      credentials:
-        access-key: ${AWS_ACCESS_KEY_ID}
-        secret-key: ${AWS_SECRET_ACCESS_KEY}
-      region:
-        static: ${AWS_REGION:ap-northeast-2}
-      s3:
-        bucket: ${AWS_S3_BUCKET_NAME}
 
 springdoc:
   swagger-ui:
