@@ -574,3 +574,18 @@ export const applyForSession = async (): Promise<void> => {
     throw error;
   }
 };
+
+// 6. 소개팅 신청 취소
+export const cancelSessionApplication = async (): Promise<void> => {
+  try {
+    await apiRequest<void>('/api/sessions/apply', {
+      method: 'DELETE'
+    });
+  } catch (error) {
+    if (shouldUseFallback(error)) {
+      console.warn("백엔드 연결 실패, 임시로 취소 성공 처리합니다.");
+      return;
+    }
+    throw error;
+  }
+};
