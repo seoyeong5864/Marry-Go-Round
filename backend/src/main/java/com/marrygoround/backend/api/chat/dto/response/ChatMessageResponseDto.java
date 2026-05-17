@@ -15,4 +15,5 @@ public class ChatMessageResponseDto {
     private UUID senderId;
     private String content;
     private LocalDateTime sentAt;
+    private LocalDateTime readAt;
 }
