@@ -32,7 +32,9 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
   // 0️⃣ 토큰 발급 로직
   // ──────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!sessionId || sessionId === 'undefined') {
+    if (!sessionId) {
+      alert('세션 정보를 찾을 수 없습니다.');
+      navigate('/lobby');
       return;
     }
 
@@ -43,7 +45,7 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
         setOpenViduToken(data.openViduToken);
       } catch (error: any) {
         console.error('토큰 발급 실패:', error);
-        alert('아직 대기방 오픈 시간이 아닙니다. 시작 10분 전부터 입장이 가능합니다.');
+        alert('아직 대기방에 입장할 수 없거나 접근 권한이 없습니다.');
         navigate('/lobby');
       } finally {
         setIsTokenLoading(false);
@@ -57,9 +59,7 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
   // 1️⃣ 백엔드 타이머 연동 로직
   // ──────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!sessionId || sessionId === 'undefined') {
-      return;
-    }
+    if (!sessionId) return;
     
     const fetchTimer = async () => {
       try {
@@ -68,7 +68,7 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
 
         // 백엔드에서 이미 시작된 방이라고 하면 바로 본 게임(화상방)으로 튕겨냄
         if (data.status === 'PROGRESS') {
-          navigate('/video-call');
+          navigate(`/video-call/${sessionId}`);
           return;
         }
 
@@ -81,7 +81,7 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
           setRemainSeconds(diffSeconds);
         } else {
           setRemainSeconds(0);
-          navigate('/video-call'); // 이미 대기 시간이 끝났으면 바로 입장
+          // 0초 처리는 useEffect에서 담당
         }
       } catch (error) {
         console.error("타이머 정보 불러오기 실패:", error);
@@ -100,7 +100,6 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
         if (prev === null) return null;
         if (prev <= 1) {
           clearInterval(interval);
-          navigate('/video-call'); // 0초 되면 화상방으로 이동!
           return 0;
         }
         return prev - 1;
@@ -108,7 +107,14 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [remainSeconds, navigate]);
+  }, [remainSeconds]);
+
+  // 🚀 0초가 되면 안전하게 라우팅 (렌더링 도중 호출 방지)
+  useEffect(() => {
+    if (remainSeconds === 0 && sessionId) {
+      navigate(`/video-call/${sessionId}`);
+    }
+  }, [remainSeconds, sessionId, navigate]);
 
   // ──────────────────────────────────────────────────────────
   // 2️⃣ OpenVidu 로컬 카메라 켜기 (대기실 거울)

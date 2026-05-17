@@ -2,10 +2,12 @@ import { useState, useEffect, useRef } from 'react';
 // 🚀 [추가] 오픈비두 라이브러리 임포트 (npm install openvidu-browser 하셨죠?)
 import { OpenVidu, Session as OVSession, Publisher, Subscriber } from 'openvidu-browser';
 // 🚀 [추가] api.ts 파일 경로에 맞게 수정해주세요!
-import { getOpenViduToken } from '../../api/session';
+import { getOpenViduToken, getCurrentRound, getSessionMemo, updateSessionMemo } from '../../api/session';
+
+import { useParams, useNavigate } from 'react-router';
 
 interface VideoCallInterfaceProps {
-  sessionId: string; // 🚀 [추가] 입장할 방 ID를 받아야 합니다
+  sessionId?: string; // 🚀 [추가] 입장할 방 ID를 받아야 합니다
   onExit?: () => void;
 }
 
@@ -73,10 +75,15 @@ function PillLabel({ children }: { children: React.ReactNode }) {
 }
 
 // ─── Main Component ──────────────────────────────────────────
-export function VideoCallInterface({ sessionId, onExit }: VideoCallInterfaceProps) {
+export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCallInterfaceProps) {
+  const { sessionId: paramSessionId } = useParams<{ sessionId: string }>();
+  const sessionId = propSessionId || paramSessionId;
+  const navigate = useNavigate();
+
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [memo, setMemo] = useState('');
   const [timeRemaining, setTimeRemaining] = useState(0);
+  const isMemoLoaded = useRef(false);
 
   // 🚀 [추가] OpenVidu 상태 관리
   const [session, setSession] = useState<OVSession | undefined>(undefined);
@@ -88,6 +95,12 @@ export function VideoCallInterface({ sessionId, onExit }: VideoCallInterfaceProp
 
   // 🚀 [추가] 타이머 및 OpenVidu 연결 Effect
   useEffect(() => {
+    if (!sessionId || sessionId === 'undefined') {
+      alert('세션 정보를 찾을 수 없습니다.');
+      navigate('/lobby');
+      return;
+    }
+
     let ov: OpenVidu;
     let mySession: OVSession;
 
@@ -113,10 +126,7 @@ export function VideoCallInterface({ sessionId, onExit }: VideoCallInterfaceProp
           setSubscriber(undefined);
         });
 
-        // 4. 발급받은 토큰으로 방에 접속
-        await mySession.connect(tokenRes.openViduToken);
-
-        // 5. 내 카메라 켜서(Publisher) 방에 송출하기
+        // 4. 내 카메라 켜서(Publisher) 준비하기 (방 접속 실패해도 내 화면은 나오도록 먼저 켭니다!)
         const pub = await ov.initPublisherAsync(undefined, {
           audioSource: undefined,
           videoSource: undefined,
@@ -127,9 +137,11 @@ export function VideoCallInterface({ sessionId, onExit }: VideoCallInterfaceProp
           insertMode: 'APPEND',
           mirror: true, // 거울 모드
         });
-
-        mySession.publish(pub);
         setPublisher(pub);
+
+        // 5. 발급받은 토큰으로 방에 접속하고 내 화면 송출
+        await mySession.connect(tokenRes.openViduToken);
+        mySession.publish(pub);
 
       } catch (error) {
         console.error("화상 연결 중 에러 발생:", error);
@@ -147,12 +159,38 @@ export function VideoCallInterface({ sessionId, onExit }: VideoCallInterfaceProp
     };
   }, [sessionId]);
 
-  // 타이머 로직 (기존 유지, 받아온 시간에서 1초씩 깎음)
+  // 🚀 [수정] 1초 주기 라운드 정보 폴링
   useEffect(() => {
-    if (timeRemaining <= 0) return;
-    const t = setInterval(() => setTimeRemaining(p => p - 1), 1000);
+    if (!sessionId) return;
+    const t = setInterval(async () => {
+      try {
+        const res = await getCurrentRound(sessionId);
+        setTimeRemaining(res.remainSeconds);
+      } catch (err) {
+        console.error("라운드 폴링 에러:", err);
+      }
+    }, 1000);
     return () => clearInterval(t);
-  }, [timeRemaining]);
+  }, [sessionId]);
+
+  // 🚀 [추가] 메모 불러오기 및 자동 저장 (Debounce 500ms)
+  useEffect(() => {
+    if (!sessionId) return;
+    getSessionMemo(sessionId)
+      .then(res => {
+        setMemo(res.content);
+        setTimeout(() => { isMemoLoaded.current = true; }, 100);
+      })
+      .catch(err => console.error("메모 조회 실패:", err));
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!sessionId || !isMemoLoaded.current) return;
+    const handler = setTimeout(() => {
+      updateSessionMemo(sessionId, memo).catch(err => console.error("메모 저장 실패:", err));
+    }, 500);
+    return () => clearTimeout(handler);
+  }, [memo, sessionId]);
 
   const fmt = (s: number) =>
     `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;

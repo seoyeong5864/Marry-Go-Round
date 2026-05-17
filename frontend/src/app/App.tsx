@@ -184,7 +184,7 @@ export default function App() {
           <VideoWaitingRoom onClose={() => navigate('/lobby')} onEnter={() => navigate('/video-call')} />
         } />
 
-        <Route path="/video-call" element={
+        <Route path="/video-call/:sessionId?" element={
           <VideoCallInterface onExit={() => navigate('/voting')} />
         } />
 
