@@ -13,4 +13,7 @@ public interface SessionRepository extends JpaRepository<Session, UUID> {
     List<Session> findByStatusAndScheduledAtLessThanEqual(SessionStatus status, LocalDateTime scheduledAt);
 
     List<Session> findByStatus(SessionStatus status);
+
+    // 투표 마감이 지났고 아직 채팅방 생성이 안 된 END 세션 조회 (ChatRoomScheduler용)
+    List<Session> findByStatusAndVoteClosedAtLessThanEqualAndChatRoomsCreatedFalse(SessionStatus status, LocalDateTime now);
 }
