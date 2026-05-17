@@ -1,21 +1,24 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { OpenVidu, Publisher } from 'openvidu-browser';
 
-// 🚀 [핵심 1] api 파일에서 getSessionTimer 임포트!
-// (경로는 WaitingRoom.tsx와 session.ts의 실제 폴더 위치에 맞게 '../' 개수를 조절해주세요)
-import { getSessionTimer } from '../../api/session';
+import { getSessionTimer, getOpenViduToken } from '../../api/session';
 
 interface VideoWaitingRoomProps {
-  // 🚀 [핵심 2] 어떤 방의 타이머를 가져올지 알아야 하니 sessionId를 Props로 받습니다.
-  sessionId: string;
+  sessionId?: string;
   onClose?: () => void;
   onEnter?: () => void;
 }
 
-export function VideoWaitingRoom({ sessionId, onClose }: VideoWaitingRoomProps) {
+export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWaitingRoomProps) {
+  const { sessionId: paramSessionId } = useParams<{ sessionId: string }>();
+  const sessionId = propSessionId || paramSessionId;
   const navigate = useNavigate();
   const [memo, setMemo] = useState('');
+
+  // OpenVidu Token State
+  const [openViduToken, setOpenViduToken] = useState<string | null>(null);
+  const [isTokenLoading, setIsTokenLoading] = useState(true);
 
   // 🚀 남은 시간(초)을 관리하는 상태
   const [remainSeconds, setRemainSeconds] = useState<number | null>(null);
@@ -26,9 +29,38 @@ export function VideoWaitingRoom({ sessionId, onClose }: VideoWaitingRoomProps) 
   const [cameraError, setCameraError] = useState<string | null>(null);
 
   // ──────────────────────────────────────────────────────────
+  // 0️⃣ 토큰 발급 로직
+  // ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!sessionId || sessionId === 'undefined') {
+      return;
+    }
+
+    const fetchToken = async () => {
+      try {
+        setIsTokenLoading(true);
+        const data = await getOpenViduToken(sessionId);
+        setOpenViduToken(data.openViduToken);
+      } catch (error: any) {
+        console.error('토큰 발급 실패:', error);
+        alert('아직 대기방 오픈 시간이 아닙니다. 시작 10분 전부터 입장이 가능합니다.');
+        navigate('/lobby');
+      } finally {
+        setIsTokenLoading(false);
+      }
+    };
+
+    fetchToken();
+  }, [sessionId, navigate]);
+
+  // ──────────────────────────────────────────────────────────
   // 1️⃣ 백엔드 타이머 연동 로직
   // ──────────────────────────────────────────────────────────
   useEffect(() => {
+    if (!sessionId || sessionId === 'undefined') {
+      return;
+    }
+    
     const fetchTimer = async () => {
       try {
         // 🚀 방금 session.ts에서 만든 함수 호출!
@@ -123,13 +155,23 @@ export function VideoWaitingRoom({ sessionId, onClose }: VideoWaitingRoomProps) 
     }
   }, [publisher]);
 
-  // 초(숫자)를 '00:00' 포맷으로 예쁘게 바꿔주는 함수
   const formatTime = (secs: number | null) => {
     if (secs === null) return '00:00';
     const m = Math.floor(secs / 60).toString().padStart(2, '0');
     const s = (secs % 60).toString().padStart(2, '0');
     return `${m}:${s}`;
   };
+
+  if (isTokenLoading) {
+    return (
+      <div className="h-[calc(100vh-64px)] w-full flex items-center justify-center font-sans bg-zinc-50">
+        <div className="flex flex-col items-center gap-4 text-zinc-500">
+          <span className="material-symbols-outlined text-[60px] animate-pulse">cloud_sync</span>
+          <p className="text-lg font-medium">화상 서버에 연결 중입니다...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-[calc(100vh-64px)] w-full flex overflow-hidden font-sans" onClick={onClose ? undefined : undefined}>

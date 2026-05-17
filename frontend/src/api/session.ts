@@ -263,8 +263,12 @@ const shouldUseFallback = (error: unknown) => {
 
 export const getFeaturedSession = async (): Promise<FeaturedSession> => {
   try {
-    const session = await apiRequest<FeaturedSession>('/api/sessions/featured');
-    return normalizeSession(session);
+    // [임시 차단] 백엔드에 /api/sessions/featured API가 아직 없으므로 404 에러 및 무한 루프 방지를 위해 실제 요청을 주석 처리합니다.
+    // const session = await apiRequest<FeaturedSession>('/api/sessions/featured');
+    // return normalizeSession(session);
+    
+    // 임시로 바로 fallback 데이터를 리턴하도록 우회합니다.
+    return normalizeSession(fallbackSession);
   } catch (error) {
     if (shouldUseFallback(error)) {
       return fallbackSession;
