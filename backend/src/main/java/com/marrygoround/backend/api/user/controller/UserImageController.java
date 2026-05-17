@@ -3,6 +3,7 @@ package com.marrygoround.backend.api.user.controller;
 
 import com.marrygoround.backend.api.user.dto.response.UserImageResponseDto;
 import com.marrygoround.backend.api.user.entity.User;
+import com.marrygoround.backend.api.user.messaging.ImageTagSource;
 import com.marrygoround.backend.api.user.repository.UserRepository;
 import com.marrygoround.backend.api.user.service.UserImageService;
 import com.marrygoround.backend.global.exception.GlobalException;
@@ -34,7 +35,7 @@ public class UserImageController {
             @RequestParam("images") List<MultipartFile> files) {
         User user = userRepository.findById(userDetails.getUserId())
                 .orElseThrow(() -> new GlobalException(ResultCode.USER_NOT_FOUND));
-        List<UserImageResponseDto> uploaded = userImageService.upload(user, files);
+        List<UserImageResponseDto> uploaded = userImageService.upload(user, files, ImageTagSource.PROFILE_UPDATE);
         return ResponseEntity.ok(CommonResponse.success(Map.of("uploadedImages", uploaded)));
     }
 
