@@ -3,6 +3,7 @@ package com.marrygoround.backend.api.chat.service;
 
 import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
+import com.marrygoround.backend.api.chat.dto.response.ChatReadResponseDto;
 import com.marrygoround.backend.api.chat.entity.ChatMessage;
 import com.marrygoround.backend.api.chat.entity.ChatRoom;
 import com.marrygoround.backend.api.chat.repository.ChatMessageRepository;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -22,6 +24,23 @@ public class ChatServiceImpl implements ChatService {
 
     private final ChatMessageRepository chatMessageRepository;
     private final ChatRoomRepository chatRoomRepository;
+
+    @Override
+    @Transactional
+    public ChatReadResponseDto readMessages(UUID userId, UUID chatRoomId) {
+        chatRoomRepository.findById(chatRoomId)
+                .orElseThrow(() -> new GlobalException(ResultCode.CHAT_ROOM_NOT_FOUND));
+
+        List<ChatMessage> unreadMessages = chatMessageRepository
+                .findByChatRoomIdAndSenderIdNotAndReadAtIsNull(chatRoomId, userId);
+
+        LocalDateTime now = LocalDateTime.now();
+        unreadMessages.forEach(message -> message.markAsRead(now));
+
+        return ChatReadResponseDto.builder()
+                .readCount(unreadMessages.size())
+                .build();
+    }
 
     @Override
     @Transactional

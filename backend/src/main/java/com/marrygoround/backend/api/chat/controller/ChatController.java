@@ -4,6 +4,7 @@ package com.marrygoround.backend.api.chat.controller;
 import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
 import com.marrygoround.backend.api.chat.service.ChatService;
+import com.marrygoround.backend.api.chat.dto.response.ChatReadResponseDto;
 import com.marrygoround.backend.global.response.CommonResponse;
 import com.marrygoround.backend.global.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
@@ -12,10 +13,8 @@ import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.*;
+
 
 import java.security.Principal;
 import java.util.UUID;
@@ -33,6 +32,15 @@ public class ChatController {
         UUID senderId = UUID.fromString(principal.getName());
         ChatMessageResponseDto response = chatService.sendMessage(senderId, request);
         messagingTemplate.convertAndSend("/sub/chat/room/" + request.getChatRoomId(), response);
+    }
+
+    @PatchMapping("/rooms/{roomId}/read")
+    @ResponseBody
+    public ResponseEntity<CommonResponse<ChatReadResponseDto>> readMessages(
+            @PathVariable UUID roomId,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        ChatReadResponseDto response = chatService.readMessages(userDetails.getUserId(), roomId);
+        return ResponseEntity.ok(CommonResponse.success(response));
     }
 
     // TODO: 테스트용 API - 프론트 WebSocket 연동 완료 후 삭제
