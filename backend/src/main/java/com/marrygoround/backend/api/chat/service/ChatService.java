@@ -1,0 +1,11 @@
+// 채팅 메시지 송수신 서비스 인터페이스
+package com.marrygoround.backend.api.chat.service;
+
+import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
+import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
+
+import java.util.UUID;
+
+public interface ChatService {
+    ChatMessageResponseDto sendMessage(UUID senderId, ChatMessageRequestDto request);
+}
