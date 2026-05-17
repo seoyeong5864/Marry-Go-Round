@@ -9,8 +9,11 @@ import com.marrygoround.backend.api.session.repository.SessionRepository;
 import com.marrygoround.backend.api.user.entity.User;
 import com.marrygoround.backend.api.user.repository.UserImageRepository;
 import com.marrygoround.backend.api.user.repository.UserRepository;
+import com.marrygoround.backend.api.vote.dto.request.VoteSubmitRequestDto;
 import com.marrygoround.backend.api.vote.dto.response.VoteDataResponseDto;
 import com.marrygoround.backend.api.vote.dto.response.VoteParticipantDto;
+import com.marrygoround.backend.api.vote.entity.Vote;
+import com.marrygoround.backend.api.vote.repository.VoteRepository;
 import com.marrygoround.backend.global.exception.GlobalException;
 import com.marrygoround.backend.global.response.ResultCode;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +34,7 @@ public class VoteServiceImpl implements VoteService {
     private final UserRepository userRepository;
     private final UserImageRepository userImageRepository;
     private final SessionMemoRedisRepository sessionMemoRedisRepository;
+    private final VoteRepository voteRepository;
 
     @Override
     public VoteDataResponseDto getVoteData(UUID sessionId, UUID userId) {
@@ -75,5 +79,38 @@ public class VoteServiceImpl implements VoteService {
                 .memo(memo)
                 .voteDeadline(session.getVoteDeadlineAt())
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public void submitVote(UUID sessionId, UUID userId, VoteSubmitRequestDto request) {
+        Session session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new GlobalException(ResultCode.SESSION_NOT_FOUND));
+
+        if (!session.isVoteOpenAt(LocalDateTime.now())) {
+            throw new GlobalException(ResultCode.VOTE_NOT_AVAILABLE);
+        }
+
+        participantRepository.findBySessionIdAndUserId(sessionId, userId)
+                .orElseThrow(() -> new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED));
+
+        if (voteRepository.existsBySessionIdAndFromUserId(sessionId, userId)) {
+            throw new GlobalException(ResultCode.VOTE_ALREADY_SUBMITTED);
+        }
+
+        List<UUID> votedUserIds = request.getVotedUserIds();
+        if (votedUserIds == null || votedUserIds.isEmpty()) {
+            return;
+        }
+
+        List<Vote> votes = votedUserIds.stream()
+                .map(toUserId -> (Vote) Vote.builder()
+                        .sessionId(sessionId)
+                        .fromUserId(userId)
+                        .toUserId(toUserId)
+                        .build())
+                .toList();
+
+        voteRepository.saveAll(votes);
     }
 }
