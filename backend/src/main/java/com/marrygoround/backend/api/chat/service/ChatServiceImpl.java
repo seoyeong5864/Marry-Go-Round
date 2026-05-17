@@ -3,6 +3,7 @@ package com.marrygoround.backend.api.chat.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
+import com.marrygoround.backend.api.chat.dto.response.ChatMessageListResponseDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatReadResponseDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatRoomListResponseDto;
@@ -111,20 +112,57 @@ public class ChatServiceImpl implements ChatService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ChatMessageResponseDto> getMessages(UUID userId, UUID chatRoomId) {
+    public ChatMessageListResponseDto getMessages(UUID userId, UUID chatRoomId, String cursor, int size) {
         chatRoomRepository.findById(chatRoomId)
                 .orElseThrow(() -> new GlobalException(ResultCode.CHAT_ROOM_NOT_FOUND));
 
-        return chatMessageRepository.findByChatRoomIdOrderBySentAtAsc(chatRoomId, PageRequest.of(0, Integer.MAX_VALUE))
-                .stream().map(msg -> ChatMessageResponseDto.builder()
-                        .messageId(msg.getId())
-                        .chatRoomId(msg.getChatRoomId())
-                        .senderId(msg.getSenderId())
-                        .content(msg.getContent())
-                        .sentAt(msg.getSentAt())
-                        .readAt(msg.getReadAt())
-                        .build())
-                .toList();
+        List<ChatMessage> messages;
+
+        if (cursor == null || cursor.isBlank()) {
+            messages = chatMessageRepository.findByChatRoomIdOrderBySentAtDesc(chatRoomId, PageRequest.of(0, size + 1));
+        } else {
+            try {
+                String decoded = new String(Base64.getDecoder().decode(cursor));
+                Map<?, ?> cursorMap = objectMapper.readValue(decoded, Map.class);
+                LocalDateTime cursorTime = LocalDateTime.parse((String) cursorMap.get("sentAt"));
+                UUID cursorId = UUID.fromString((String) cursorMap.get("messageId"));
+                messages = chatMessageRepository.findByChatRoomIdWithCursor(chatRoomId, cursorTime, cursorId, PageRequest.of(0, size + 1));
+            } catch (Exception e) {
+                throw new GlobalException(ResultCode.INVALID_INPUT);
+            }
+        }
+
+        boolean hasNext = messages.size() > size;
+        List<ChatMessage> pageMessages = hasNext ? messages.subList(0, size) : messages;
+
+        List<ChatMessageResponseDto> result = pageMessages.stream().map(msg -> ChatMessageResponseDto.builder()
+                .messageId(msg.getId())
+                .chatRoomId(msg.getChatRoomId())
+                .senderId(msg.getSenderId())
+                .content(msg.getContent())
+                .sentAt(msg.getSentAt())
+                .readAt(msg.getReadAt())
+                .build()).toList();
+
+        String nextCursor = null;
+        if (hasNext) {
+            ChatMessageResponseDto last = result.get(result.size() - 1);
+            try {
+                String json = objectMapper.writeValueAsString(Map.of(
+                        "sentAt", last.getSentAt().toString(),
+                        "messageId", last.getMessageId().toString()
+                ));
+                nextCursor = Base64.getEncoder().encodeToString(json.getBytes());
+            } catch (Exception e) {
+                throw new GlobalException(ResultCode.INVALID_INPUT);
+            }
+        }
+
+        return ChatMessageListResponseDto.builder()
+                .messages(result)
+                .nextCursor(nextCursor)
+                .hasNext(hasNext)
+                .build();
     }
 
     @Override

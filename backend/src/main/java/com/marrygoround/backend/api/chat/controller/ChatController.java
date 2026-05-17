@@ -2,14 +2,13 @@
 package com.marrygoround.backend.api.chat.controller;
 
 import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
+import com.marrygoround.backend.api.chat.dto.response.ChatMessageListResponseDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
 import com.marrygoround.backend.api.chat.service.ChatService;
 import com.marrygoround.backend.api.chat.dto.response.ChatReadResponseDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatRoomListResponseDto;
 import com.marrygoround.backend.global.response.CommonResponse;
 import com.marrygoround.backend.global.security.CustomUserDetails;
-
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.handler.annotation.MessageMapping;
@@ -49,10 +48,12 @@ public class ChatController {
 
     @GetMapping("/rooms/{roomId}/messages")
     @ResponseBody
-    public ResponseEntity<CommonResponse<List<ChatMessageResponseDto>>> getMessages(
+    public ResponseEntity<CommonResponse<ChatMessageListResponseDto>> getMessages(
             @PathVariable UUID roomId,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "30") int size,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        List<ChatMessageResponseDto> response = chatService.getMessages(userDetails.getUserId(), roomId);
+        ChatMessageListResponseDto response = chatService.getMessages(userDetails.getUserId(), roomId, cursor, size);
         return ResponseEntity.ok(CommonResponse.success(response));
     }
 
