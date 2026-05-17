@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FeaturedSession, getFeaturedSession, getMySessionStatus, MySessionStatus, applyForSession } from '../../api/session';
+import { FeaturedSession, getFeaturedSession, getMySessionStatus, MySessionStatus, applyForSession, cancelSessionApplication } from '../../api/session';
 
 interface HomePageProps {
   onJoin: (sessionId?: string) => void;
@@ -32,20 +32,23 @@ export function HomePage({ onJoin }: HomePageProps) {
     loadSession();
   }, []);
 
-  const handleAction = async () => {
-    if (!sessionStatus) return;
+  const fetchUserStatus = async () => {
+    try {
+      const statusData = await getMySessionStatus();
+      setSessionStatus(statusData);
+    } catch (error) {
+      console.error('Failed to refetch session status', error);
+    }
+  };
 
-    if (sessionStatus.status === null) {
+  const handleAction = async (action: 'APPLY' | 'CANCEL' | 'JOIN' | 'NONE') => {
+    if (!sessionStatus || action === 'NONE') return;
+
+    if (action === 'APPLY') {
       try {
         setIsApplying(true);
         await applyForSession();
-        setSessionStatus(prev => prev ? { ...prev, status: 'APPLIED' } : {
-          status: 'APPLIED',
-          sessionId: null,
-          scheduledTime: null,
-          scheduledDate: null,
-          canEnterWaiting: false
-        });
+        await fetchUserStatus();
         setShowApplyModal(true);
       } catch (error) {
         console.error('Failed to apply for session', error);
@@ -56,56 +59,66 @@ export function HomePage({ onJoin }: HomePageProps) {
       return;
     }
 
-    if (sessionStatus.status === 'MATCHED' && sessionStatus.canEnterWaiting) {
+    if (action === 'CANCEL') {
+      try {
+        setIsApplying(true);
+        await cancelSessionApplication();
+        await fetchUserStatus();
+      } catch (error) {
+        console.error('Failed to cancel session application', error);
+        alert('소개팅 신청 취소에 실패했습니다. 잠시 후 다시 시도해주세요.');
+      } finally {
+        setIsApplying(false);
+      }
+      return;
+    }
+
+    if (action === 'JOIN') {
       onJoin(sessionStatus.sessionId || undefined);
     }
   };
 
-  const getButtonProps = () => {
-    if (isLoadingSession) return { text: '정보 확인 중...', disabled: true };
-    if (isApplying) return { text: '신청 처리 중...', disabled: true };
+  const getButtonProps = (): { text: string; disabled: boolean; action: 'APPLY' | 'CANCEL' | 'JOIN' | 'NONE' } => {
+    if (isLoadingSession) return { text: '정보 확인 중...', disabled: true, action: 'NONE' };
+    if (isApplying) return { text: '처리 중...', disabled: true, action: 'NONE' };
 
     const status = sessionStatus?.status;
     const canEnter = sessionStatus?.canEnterWaiting;
     const scheduledTime = sessionStatus?.scheduledTime;
-    const scheduledDate = sessionStatus?.scheduledDate;
+    // scheduledDate는 이제 날짜 에러 방지를 위해 안 쓰므로 빼버렸습니다!
 
-    if (status === null) {
-      return { text: '소개팅 참여 신청하기', disabled: false };
+    // 1. 신청 전 OR 취소한 경우 (다시 신청 가능하게 통합!)
+    if (status === null || status === 'CANCELLED') {
+      return { text: '소개팅 참여 신청하기', disabled: false, action: 'APPLY' };
     }
+
+    // 2. 신청 완료 후 AI 배치 전
     if (status === 'APPLIED') {
-      return { text: '매칭 결과 대기 중', disabled: true };
+      return { text: '신청 취소하기', disabled: false, action: 'CANCEL' };
     }
 
+    // 3. 매칭 완료 (MATCHED 상태)
     if (status === 'MATCHED') {
-      let timeStr = '곧';
-
-      if (scheduledDate && scheduledTime) {
-        // 1. 하이픈(-)을 슬래시(/)로 바꾸고, T 대신 띄어쓰기, 마지막에 초(:00) 추가!
-        const safeDateString = `${scheduledDate.replace(/-/g, '/')} ${scheduledTime}:00`;
-        const dateObj = new Date(safeDateString);
-
-        // 2. 만약 또 튕겨낸다면? 그냥 "20:00" 글자 자체라도 화면에 띄우는 최후의 방어막!
-        if (!isNaN(dateObj.getTime())) {
-          timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        } else {
-          timeStr = scheduledTime;
-        }
-      }
-
-      if (!canEnter) {
-        return { text: `${timeStr} 시작 대기 중`, disabled: true };
+      if (canEnter) {
+        return { text: '대기방 입장 가능', disabled: false, action: 'JOIN' };
       } else {
-        return { text: '대기방 입장하기', disabled: false };
+        // 시간이 오면 예쁘게 포맷팅, 안 오면(DB 조작 상태) '곧'으로 처리!
+        let timeStr = '곧';
+        if (scheduledTime) {
+          const [hour, minute] = scheduledTime.split(':');
+          const h = parseInt(hour, 10);
+          const ampm = h >= 12 ? '오후' : '오전';
+          const displayHour = h > 12 ? h - 12 : (h === 0 ? 12 : h);
+          timeStr = `${ampm} ${displayHour}:${minute}`;
+        }
+        return { text: `${timeStr} 시작 대기 중`, disabled: true, action: 'NONE' };
       }
     }
+    // 4. 기타 상태 (CANCELLED는 위로 올라갔으므로 삭제됨)
+    if (status === 'UNMATCHED') return { text: '매칭에 실패했어요', disabled: true, action: 'NONE' };
+    if (status === 'ATTENDED') return { text: '이미 참여한 세션입니다', disabled: true, action: 'NONE' };
 
-    // "UNMATCHED", "ATTENDED", "CANCELLED"
-    if (status === 'UNMATCHED') return { text: '매칭에 실패했어요', disabled: true };
-    if (status === 'ATTENDED') return { text: '이미 참여한 세션입니다', disabled: true };
-    if (status === 'CANCELLED') return { text: '취소된 세션입니다', disabled: true };
-
-    return { text: '입장 불가', disabled: true };
+    return { text: '입장 불가', disabled: true, action: 'NONE' };
   };
 
   const buttonProps = getButtonProps();
@@ -143,16 +156,27 @@ export function HomePage({ onJoin }: HomePageProps) {
               정해진 시간에 접속하여 진심이 오가는 10분간의 화상 대화로 진짜 나와 맞는 상대를 찾아보세요.
             </p>
           </div>
-          <div className="flex flex-col items-start md:items-end gap-3 shrink-0 z-10">
-            <button
-              onClick={handleAction}
-              disabled={buttonProps.disabled}
-              className="bg-gradient-to-r from-primary-500 to-primary-600 text-white px-8 py-4 rounded-xl font-bold text-lg shadow-md hover:shadow-lg hover:from-primary-600 hover:to-primary-700 transition-all active:scale-95 flex items-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:active:scale-100 disabled:hover:shadow-md"
-            >
-              {buttonProps.text}
-              {!buttonProps.disabled && <span className="material-symbols-outlined">arrow_forward</span>}
-            </button>
-            <span className="font-body-md text-sm font-medium text-zinc-500">
+          <div className="flex flex-col items-start md:items-end gap-3 shrink-0 z-10 relative">
+            <div className="relative w-full md:w-auto">
+              <button
+                onClick={() => handleAction(buttonProps.action)}
+                disabled={buttonProps.disabled}
+                className="bg-gradient-to-r from-primary-500 to-primary-600 text-white w-full md:w-auto px-8 py-4 rounded-xl font-bold text-lg shadow-md hover:shadow-lg hover:from-primary-600 hover:to-primary-700 transition-all active:scale-95 flex items-center justify-center md:justify-start gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:active:scale-100 disabled:hover:shadow-md"
+              >
+                {buttonProps.text}
+                {!buttonProps.disabled && <span className="material-symbols-outlined">arrow_forward</span>}
+              </button>
+
+              {/* 디버깅용 특수 요청 (투명 버튼) */}
+              {sessionStatus?.status === 'MATCHED' && sessionStatus?.canEnterWaiting === false && (
+                <button
+                  onClick={() => onJoin(sessionStatus.sessionId || undefined)}
+                  className="absolute inset-0 z-20 opacity-0 cursor-pointer w-full h-full"
+                  aria-label="Force Join Debug Button"
+                />
+              )}
+            </div>
+            <span className="font-body-md text-sm font-medium text-zinc-500 text-center w-full md:text-right">
               {session?.seatsNotice ?? '입장 마감까지 얼마 남지 않았어요'}
             </span>
           </div>
