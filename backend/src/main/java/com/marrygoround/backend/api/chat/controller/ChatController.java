@@ -4,15 +4,24 @@ package com.marrygoround.backend.api.chat.controller;
 import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
 import com.marrygoround.backend.api.chat.service.ChatService;
+import com.marrygoround.backend.global.response.CommonResponse;
+import com.marrygoround.backend.global.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseBody;
 
 import java.security.Principal;
 import java.util.UUID;
 
 @Controller
+@RequestMapping("/api/chat")
 @RequiredArgsConstructor
 public class ChatController {
 
@@ -24,5 +33,16 @@ public class ChatController {
         UUID senderId = UUID.fromString(principal.getName());
         ChatMessageResponseDto response = chatService.sendMessage(senderId, request);
         messagingTemplate.convertAndSend("/sub/chat/room/" + request.getChatRoomId(), response);
+    }
+
+    // TODO: 테스트용 API - 프론트 WebSocket 연동 완료 후 삭제
+    @PostMapping("/messages")
+    @ResponseBody
+    public ResponseEntity<CommonResponse<ChatMessageResponseDto>> sendMessageRest(
+            @RequestBody ChatMessageRequestDto request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        ChatMessageResponseDto response = chatService.sendMessage(userDetails.getUserId(), request);
+        messagingTemplate.convertAndSend("/sub/chat/room/" + request.getChatRoomId(), response);
+        return ResponseEntity.ok(CommonResponse.success(response));
     }
 }
