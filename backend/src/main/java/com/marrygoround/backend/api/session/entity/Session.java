@@ -26,6 +26,7 @@ public class Session extends BaseEntity {
     private static final long WAITING_ROOM_OPEN_MINUTES = 10L;
     private static final long INTER_ROUND_BREAK_MINUTES = 1L;
     private static final long MEMO_EXPIRE_HOURS = 3L;
+    private static final long VOTE_OPEN_HOURS = 1L;
 
     @Column(name = "total_rounds", nullable = false)
     private int totalRounds;
@@ -39,6 +40,9 @@ public class Session extends BaseEntity {
 
     @Column(name = "scheduled_at", nullable = false)
     private LocalDateTime scheduledAt;
+
+    @Column(name = "vote_closed_at")
+    private LocalDateTime voteClosedAt;
 
     // 세션을 일반 시작 시점에 맞춰 진행 상태로 바꾼다.
     public void startSession() {
@@ -57,9 +61,10 @@ public class Session extends BaseEntity {
         this.totalRounds = totalRounds;
     }
 
-    // 모든 라운드가 끝난 세션을 종료 상태로 바꾼다.
+    // 모든 라운드가 끝난 세션을 종료 상태로 바꾸고 투표 마감 시각을 기록한다.
     public void endSession() {
         this.status = SessionStatus.END;
+        this.voteClosedAt = getVoteDeadlineAt();
     }
 
     // 세션 시작 10분 전부터 대기방 입장이 가능하다.
@@ -75,6 +80,16 @@ public class Session extends BaseEntity {
     // 세션 종료 후 메모가 Redis 에 남아있는 만료 시각을 계산한다.
     public LocalDateTime getMemoExpireAt() {
         return getSessionEndAt().plusHours(MEMO_EXPIRE_HOURS);
+    }
+
+    // 투표 마감 시각은 세션 종료 후 1시간이다.
+    public LocalDateTime getVoteDeadlineAt() {
+        return getSessionEndAt().plusHours(VOTE_OPEN_HOURS);
+    }
+
+    // 현재 시각이 투표 가능 구간(세션 종료 ~ 종료 1시간 후)인지 확인한다.
+    public boolean isVoteOpenAt(LocalDateTime now) {
+        return !now.isBefore(getSessionEndAt()) && now.isBefore(getVoteDeadlineAt());
     }
 
     // 현재 시각이 대기방 입장 가능 구간인지 확인한다.
