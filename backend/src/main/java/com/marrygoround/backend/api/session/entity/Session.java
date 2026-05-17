@@ -8,7 +8,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
-import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
@@ -46,9 +45,8 @@ public class Session extends BaseEntity {
     private LocalDateTime voteClosedAt;
 
     // 투표 마감 후 채팅방 생성 완료 여부 (중복 처리 방지용)
-    @Builder.Default
-    @Column(name = "chat_rooms_created", nullable = false)
-    private boolean chatRoomsCreated = false;
+    @Column(name = "chat_rooms_created", nullable = false, columnDefinition = "boolean default false")
+    private boolean chatRoomsCreated;
 
     // 채팅방 생성 완료 처리
     public void markChatRoomsCreated() {
