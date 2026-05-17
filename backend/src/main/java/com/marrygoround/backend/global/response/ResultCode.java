@@ -70,7 +70,9 @@ public enum ResultCode {
     CHAT_ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, 9000, "채팅방을 찾을 수 없습니다."),
 
     // 투표 10000번대
-    VOTE_NOT_AVAILABLE(HttpStatus.FORBIDDEN, 10000, "투표 가능 시간이 아닙니다.");
+    VOTE_SUBMIT_SUCCESS(HttpStatus.OK, 0, "투표가 완료되었습니다."),
+    VOTE_NOT_AVAILABLE(HttpStatus.FORBIDDEN, 10000, "투표 가능 시간이 아닙니다."),
+    VOTE_ALREADY_SUBMITTED(HttpStatus.CONFLICT, 10001, "이미 투표를 제출했습니다.");
     
 
     private final HttpStatus status;
