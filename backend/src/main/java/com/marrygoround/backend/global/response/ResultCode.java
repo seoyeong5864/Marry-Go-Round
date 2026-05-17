@@ -66,8 +66,12 @@ public enum ResultCode {
     MATCHING_BATCH_CONTEXT_NOT_FOUND(HttpStatus.INTERNAL_SERVER_ERROR, 8000, "매칭 배치 컨텍스트를 찾을 수 없습니다."),
     MATCHING_PUBLISH_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, 8001, "AI 매칭 요청 전송에 실패했습니다."),
 
+    // 채팅
+    CHAT_ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, 9000, "채팅방을 찾을 수 없습니다.");
+
     // 투표 10000번대
     VOTE_NOT_AVAILABLE(HttpStatus.FORBIDDEN, 10000, "투표 가능 시간이 아닙니다.");
+    
 
     private final HttpStatus status;
     private final int code;

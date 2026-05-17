@@ -13,6 +13,10 @@ import com.marrygoround.backend.api.email.repository.EmailVerifiedRepository;
 import com.marrygoround.backend.api.identity.repository.IdentityVerifiedRepository;
 import com.marrygoround.backend.api.user.entity.User;
 import com.marrygoround.backend.api.user.repository.UserRepository;
+import com.marrygoround.backend.api.user.service.UserImageService;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
 import com.marrygoround.backend.global.exception.GlobalException;
 import com.marrygoround.backend.global.response.ResultCode;
 import com.marrygoround.backend.global.security.JwtProperties;
@@ -41,13 +45,14 @@ public class AuthServiceImpl implements AuthService {
     private final BlacklistedTokenRepository blacklistedTokenRepository;
     private final EmailVerifiedRepository emailVerifiedRepository;
     private final IdentityVerifiedRepository identityVerifiedRepository;
+    private final UserImageService userImageService;
 
     @Value("${cookie.secure}")
     private boolean cookieSecure;
 
     @Override
     @Transactional
-    public void register(SignupRequestDto request) {
+    public void register(SignupRequestDto request, List<MultipartFile> images) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new GlobalException(ResultCode.EMAIL_ALREADY_EXISTS);
         }
@@ -72,6 +77,7 @@ public class AuthServiceImpl implements AuthService {
                 .build();
 
         userRepository.save(user);
+        userImageService.upload(user, images);
         emailVerifiedRepository.deleteById(request.getEmail());
     }
 
