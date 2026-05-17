@@ -6,6 +6,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, UUID> {
@@ -15,4 +16,6 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, UUID> 
     long countByChatRoomIdAndSenderIdNotAndReadAtIsNull(UUID chatRoomId, UUID senderId);
 
     List<ChatMessage> findByChatRoomIdAndSenderIdNotAndReadAtIsNull(UUID chatRoomId, UUID senderId);
+
+    Optional<ChatMessage> findTopByChatRoomIdOrderBySentAtDesc(UUID chatRoomId);
 }

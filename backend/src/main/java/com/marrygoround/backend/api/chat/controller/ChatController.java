@@ -5,7 +5,10 @@ import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
 import com.marrygoround.backend.api.chat.service.ChatService;
 import com.marrygoround.backend.api.chat.dto.response.ChatReadResponseDto;
+import com.marrygoround.backend.api.chat.dto.response.ChatRoomResponseDto;
 import com.marrygoround.backend.global.response.CommonResponse;
+
+import java.util.List;
 import com.marrygoround.backend.global.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +35,14 @@ public class ChatController {
         UUID senderId = UUID.fromString(principal.getName());
         ChatMessageResponseDto response = chatService.sendMessage(senderId, request);
         messagingTemplate.convertAndSend("/sub/chat/room/" + request.getChatRoomId(), response);
+    }
+
+    @GetMapping("/rooms")
+    @ResponseBody
+    public ResponseEntity<CommonResponse<List<ChatRoomResponseDto>>> getChatRooms(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        List<ChatRoomResponseDto> response = chatService.getChatRooms(userDetails.getUserId());
+        return ResponseEntity.ok(CommonResponse.success(response));
     }
 
     @PatchMapping("/rooms/{roomId}/read")

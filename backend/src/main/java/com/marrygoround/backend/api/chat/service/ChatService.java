@@ -4,10 +4,13 @@ package com.marrygoround.backend.api.chat.service;
 import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatReadResponseDto;
+import com.marrygoround.backend.api.chat.dto.response.ChatRoomResponseDto;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface ChatService {
     ChatMessageResponseDto sendMessage(UUID senderId, ChatMessageRequestDto request);
     ChatReadResponseDto readMessages(UUID userId, UUID chatRoomId);
+    List<ChatRoomResponseDto> getChatRooms(UUID userId);
 }

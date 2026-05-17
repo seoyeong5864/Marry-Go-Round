@@ -4,10 +4,14 @@ package com.marrygoround.backend.api.chat.service;
 import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatReadResponseDto;
+import com.marrygoround.backend.api.chat.dto.response.ChatRoomResponseDto;
 import com.marrygoround.backend.api.chat.entity.ChatMessage;
 import com.marrygoround.backend.api.chat.entity.ChatRoom;
 import com.marrygoround.backend.api.chat.repository.ChatMessageRepository;
 import com.marrygoround.backend.api.chat.repository.ChatRoomRepository;
+import com.marrygoround.backend.api.user.entity.User;
+import com.marrygoround.backend.api.user.repository.UserImageRepository;
+import com.marrygoround.backend.api.user.repository.UserRepository;
 import com.marrygoround.backend.global.exception.GlobalException;
 import com.marrygoround.backend.global.response.ResultCode;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +28,43 @@ public class ChatServiceImpl implements ChatService {
 
     private final ChatMessageRepository chatMessageRepository;
     private final ChatRoomRepository chatRoomRepository;
+    private final UserRepository userRepository;
+    private final UserImageRepository userImageRepository;
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ChatRoomResponseDto> getChatRooms(UUID userId) {
+        List<ChatRoom> chatRooms = chatRoomRepository.findAllByUserId(userId);
+
+        return chatRooms.stream().map(room -> {
+            UUID opponentId = room.getUserAId().equals(userId) ? room.getUserBId() : room.getUserAId();
+
+            User opponent = userRepository.findById(opponentId)
+                    .orElseThrow(() -> new GlobalException(ResultCode.USER_NOT_FOUND));
+
+            String opponentImage = userImageRepository.findByUserIdAndIsRepresentativeTrue(opponentId)
+                    .map(img -> img.getImageUrl())
+                    .orElse(null);
+
+            ChatMessage lastMsg = chatMessageRepository
+                    .findTopByChatRoomIdOrderBySentAtDesc(room.getId())
+                    .orElse(null);
+
+            long unreadCount = chatMessageRepository
+                    .countByChatRoomIdAndSenderIdNotAndReadAtIsNull(room.getId(), userId);
+
+            return ChatRoomResponseDto.builder()
+                    .chatRoomId(room.getId())
+                    .opponentUserId(opponentId)
+                    .opponentName(opponent.getName())
+                    .opponentImage(opponentImage)
+                    .lastMessage(lastMsg != null ? lastMsg.getContent() : null)
+                    .lastMessageAt(lastMsg != null ? lastMsg.getSentAt() : null)
+                    .lastActivityAt(room.getLastActivityAt())
+                    .unreadCount(unreadCount)
+                    .build();
+        }).toList();
+    }
 
     @Override
     @Transactional
