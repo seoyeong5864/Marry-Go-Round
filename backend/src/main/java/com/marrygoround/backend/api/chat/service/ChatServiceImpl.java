@@ -1,9 +1,11 @@
 // 채팅 메시지 송수신 서비스 구현체
 package com.marrygoround.backend.api.chat.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatReadResponseDto;
+import com.marrygoround.backend.api.chat.dto.response.ChatRoomListResponseDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatRoomResponseDto;
 import com.marrygoround.backend.api.chat.entity.ChatMessage;
 import com.marrygoround.backend.api.chat.entity.ChatRoom;
@@ -15,11 +17,14 @@ import com.marrygoround.backend.api.user.repository.UserRepository;
 import com.marrygoround.backend.global.exception.GlobalException;
 import com.marrygoround.backend.global.response.ResultCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -30,13 +35,31 @@ public class ChatServiceImpl implements ChatService {
     private final ChatRoomRepository chatRoomRepository;
     private final UserRepository userRepository;
     private final UserImageRepository userImageRepository;
+    private final ObjectMapper objectMapper;
 
     @Override
     @Transactional(readOnly = true)
-    public List<ChatRoomResponseDto> getChatRooms(UUID userId) {
-        List<ChatRoom> chatRooms = chatRoomRepository.findAllByUserId(userId);
+    public ChatRoomListResponseDto getChatRooms(UUID userId, String cursor, int size) {
+        List<ChatRoom> chatRooms;
 
-        return chatRooms.stream().map(room -> {
+        if (cursor == null || cursor.isBlank()) {
+            chatRooms = chatRoomRepository.findAllByUserId(userId, PageRequest.of(0, size + 1));
+        } else {
+            try {
+                String decoded = new String(Base64.getDecoder().decode(cursor));
+                Map<?, ?> cursorMap = objectMapper.readValue(decoded, Map.class);
+                LocalDateTime cursorTime = LocalDateTime.parse((String) cursorMap.get("lastActivityAt"));
+                UUID cursorId = UUID.fromString((String) cursorMap.get("chatRoomId"));
+                chatRooms = chatRoomRepository.findAllByUserIdWithCursor(userId, cursorTime, cursorId, PageRequest.of(0, size + 1));
+            } catch (Exception e) {
+                throw new GlobalException(ResultCode.INVALID_INPUT);
+            }
+        }
+
+        boolean hasNext = chatRooms.size() > size;
+        List<ChatRoom> pageRooms = hasNext ? chatRooms.subList(0, size) : chatRooms;
+
+        List<ChatRoomResponseDto> result = pageRooms.stream().map(room -> {
             UUID opponentId = room.getUserAId().equals(userId) ? room.getUserBId() : room.getUserAId();
 
             User opponent = userRepository.findById(opponentId)
@@ -64,6 +87,26 @@ public class ChatServiceImpl implements ChatService {
                     .unreadCount(unreadCount)
                     .build();
         }).toList();
+
+        String nextCursor = null;
+        if (hasNext) {
+            ChatRoomResponseDto last = result.get(result.size() - 1);
+            try {
+                String json = objectMapper.writeValueAsString(Map.of(
+                        "lastActivityAt", last.getLastActivityAt().toString(),
+                        "chatRoomId", last.getChatRoomId().toString()
+                ));
+                nextCursor = Base64.getEncoder().encodeToString(json.getBytes());
+            } catch (Exception e) {
+                throw new GlobalException(ResultCode.INVALID_INPUT);
+            }
+        }
+
+        return ChatRoomListResponseDto.builder()
+                .chatRooms(result)
+                .nextCursor(nextCursor)
+                .hasNext(hasNext)
+                .build();
     }
 
     @Override

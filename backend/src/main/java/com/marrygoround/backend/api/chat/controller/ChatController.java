@@ -5,10 +5,9 @@ import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
 import com.marrygoround.backend.api.chat.service.ChatService;
 import com.marrygoround.backend.api.chat.dto.response.ChatReadResponseDto;
-import com.marrygoround.backend.api.chat.dto.response.ChatRoomResponseDto;
+import com.marrygoround.backend.api.chat.dto.response.ChatRoomListResponseDto;
 import com.marrygoround.backend.global.response.CommonResponse;
 
-import java.util.List;
 import com.marrygoround.backend.global.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -39,9 +38,11 @@ public class ChatController {
 
     @GetMapping("/rooms")
     @ResponseBody
-    public ResponseEntity<CommonResponse<List<ChatRoomResponseDto>>> getChatRooms(
+    public ResponseEntity<CommonResponse<ChatRoomListResponseDto>> getChatRooms(
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        List<ChatRoomResponseDto> response = chatService.getChatRooms(userDetails.getUserId());
+        ChatRoomListResponseDto response = chatService.getChatRooms(userDetails.getUserId(), cursor, size);
         return ResponseEntity.ok(CommonResponse.success(response));
     }
 
