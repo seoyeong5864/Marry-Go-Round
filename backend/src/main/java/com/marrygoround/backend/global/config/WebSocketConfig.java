@@ -26,6 +26,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                         "https://www.marrygoround.co.kr"
                 )
                 .withSockJS();
+
+        // 순수 WebSocket 엔드포인트 (Postman 테스트용)
+        registry.addEndpoint("/ws-native")
+                .setAllowedOriginPatterns("*");
     }
 
     @Override

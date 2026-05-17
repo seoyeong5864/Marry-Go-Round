@@ -66,7 +66,8 @@ public class SecurityConfig {
                                 "/ov-test.html",
                                 "/openvidu-browser.js",
                                 "/openvidu-browser-global.js",
-                                "/ws/**"
+                                "/ws/**",
+                                "/ws-native/**"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
