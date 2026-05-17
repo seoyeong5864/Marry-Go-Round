@@ -110,6 +110,24 @@ public class ChatServiceImpl implements ChatService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<ChatMessageResponseDto> getMessages(UUID userId, UUID chatRoomId) {
+        chatRoomRepository.findById(chatRoomId)
+                .orElseThrow(() -> new GlobalException(ResultCode.CHAT_ROOM_NOT_FOUND));
+
+        return chatMessageRepository.findByChatRoomIdOrderBySentAtAsc(chatRoomId, PageRequest.of(0, Integer.MAX_VALUE))
+                .stream().map(msg -> ChatMessageResponseDto.builder()
+                        .messageId(msg.getId())
+                        .chatRoomId(msg.getChatRoomId())
+                        .senderId(msg.getSenderId())
+                        .content(msg.getContent())
+                        .sentAt(msg.getSentAt())
+                        .readAt(msg.getReadAt())
+                        .build())
+                .toList();
+    }
+
+    @Override
     @Transactional
     public ChatReadResponseDto readMessages(UUID userId, UUID chatRoomId) {
         chatRoomRepository.findById(chatRoomId)
