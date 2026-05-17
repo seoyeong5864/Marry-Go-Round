@@ -5,6 +5,7 @@ import com.marrygoround.backend.api.user.entity.UserImage;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface UserImageRepository extends JpaRepository<UserImage, UUID> {
@@ -13,5 +14,5 @@ public interface UserImageRepository extends JpaRepository<UserImage, UUID> {
 
     int countByUserId(UUID userId);
 
-    java.util.Optional<UserImage> findByUserIdAndIsRepresentativeTrue(UUID userId);
+    Optional<UserImage> findByUserIdAndIsRepresentativeTrue(UUID userId);
 }
