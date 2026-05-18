@@ -5,4 +5,7 @@ import java.util.UUID;
 
 public interface ChatRoomCreationService {
     void createMatchedRooms(UUID sessionId);
+
+    // 테스트용 - 직접 채팅방 생성
+    UUID createRoom(UUID sessionId, UUID userAId, UUID userBId);
 }

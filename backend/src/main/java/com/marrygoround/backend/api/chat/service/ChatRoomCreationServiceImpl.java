@@ -57,4 +57,18 @@ public class ChatRoomCreationServiceImpl implements ChatRoomCreationService {
         // 매칭 쌍이 없어도 처리 완료로 표시해야 스케줄러가 계속 재조회하지 않음
         session.markChatRoomsCreated();
     }
+
+    // 테스트용 - sessionId, userAId, userBId를 직접 지정해서 채팅방 생성
+    @Override
+    @Transactional
+    public UUID createRoom(UUID sessionId, UUID userAId, UUID userBId) {
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
+        ChatRoom chatRoom = chatRoomRepository.save(ChatRoom.builder()
+                .sessionId(sessionId)
+                .userAId(userAId)
+                .userBId(userBId)
+                .lastActivityAt(now)
+                .build());
+        return chatRoom.getId();
+    }
 }

@@ -2,6 +2,8 @@
 package com.marrygoround.backend.api.chat.controller;
 
 import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
+import com.marrygoround.backend.api.chat.dto.request.ChatRoomCreateRequestDto;
+import com.marrygoround.backend.api.chat.service.ChatRoomCreationService;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageListResponseDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
 import com.marrygoround.backend.api.chat.service.ChatService;
@@ -18,6 +20,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
+import java.util.Map;
 import java.util.UUID;
 
 @Controller
@@ -26,6 +29,7 @@ import java.util.UUID;
 public class ChatController {
 
     private final ChatService chatService;
+    private final ChatRoomCreationService chatRoomCreationService;
     private final SimpMessagingTemplate messagingTemplate;
 
     // WebSocket 메시지 핸들러
@@ -65,6 +69,14 @@ public class ChatController {
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         ChatReadResponseDto response = chatService.readMessages(userDetails.getUserId(), chatRoomId);
         return ResponseEntity.ok(CommonResponse.success(response));
+    }
+
+    // TODO: 테스트용 API - 채팅방 직접 생성 (삭제 예정)
+    @PostMapping("/chat-rooms")
+    @ResponseBody
+    public ResponseEntity<CommonResponse<Map<String, UUID>>> createChatRoom(@RequestBody ChatRoomCreateRequestDto request) {
+        UUID chatRoomId = chatRoomCreationService.createRoom(request.getSessionId(), request.getUserAId(), request.getUserBId());
+        return ResponseEntity.ok(CommonResponse.success(Map.of("chatRoomId", chatRoomId)));
     }
 
     // TODO: 테스트용 API - 프론트 WebSocket 연동 완료 후 삭제
