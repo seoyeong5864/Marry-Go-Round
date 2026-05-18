@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { mapSignupPayload, registerUser, sendVerificationCode, verifyCode, verifyIdCard, checkDuplicate, uploadImages } from '../../api/auth';
+import { OcrResultModal } from './OcrResultModal';
 
 interface SignupPageProps {
   onComplete: (nickname?: string) => void;
@@ -29,18 +30,51 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [idFile, setIdFile] = useState<File | null>(null);
   const [isAnalyzingId, setIsAnalyzingId] = useState(false);
-  const [idAnalysisMessage, setIdAnalysisMessage] = useState('');
   const [idAnalysisStatus, setIdAnalysisStatus] = useState<'SUCCESS' | 'INFO_MISMATCH' | 'OCR_FAILED' | null>(null);
+  const [ocrModalOpen, setOcrModalOpen] = useState(false);
   const [isDraggingId, setIsDraggingId] = useState(false);
   const [profilePhotos, setProfilePhotos] = useState<File[]>([]);
   const [isDraggingPhotos, setIsDraggingPhotos] = useState(false);
   const [showPhotoWarning, setShowPhotoWarning] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
   const [nicknameCheckStatus, setNicknameCheckStatus] = useState<'none' | 'checking' | 'available' | 'duplicate'>('none');
+  const [birthYear, setBirthYear] = useState('');
+  const [birthMonth, setBirthMonth] = useState('');
+  const [birthDay, setBirthDay] = useState('');
+  const birthMonthRef = useRef<HTMLInputElement>(null);
+  const birthDayRef = useRef<HTMLInputElement>(null);
 
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: '' }));
+  };
+
+  const handleBirthInput = (
+    part: 'year' | 'month' | 'day',
+    value: string,
+  ) => {
+    const digits = value.replace(/\D/g, '');
+    if (part === 'year') {
+      const v = digits.slice(0, 4);
+      setBirthYear(v);
+      if (v.length === 4) birthMonthRef.current?.focus();
+      const y = v, m = birthMonth, d = birthDay;
+      if (y.length === 4 && m.length === 2 && d.length === 2)
+        handleChange('dateOfBirth', `${y}-${m}-${d}`);
+    } else if (part === 'month') {
+      const v = digits.slice(0, 2);
+      setBirthMonth(v);
+      if (v.length === 2) birthDayRef.current?.focus();
+      const y = birthYear, m = v, d = birthDay;
+      if (y.length === 4 && m.length === 2 && d.length === 2)
+        handleChange('dateOfBirth', `${y}-${m}-${d}`);
+    } else {
+      const v = digits.slice(0, 2);
+      setBirthDay(v);
+      const y = birthYear, m = birthMonth, d = v;
+      if (y.length === 4 && m.length === 2 && d.length === 2)
+        handleChange('dateOfBirth', `${y}-${m}-${d}`);
+    }
   };
 
   useEffect(() => {
@@ -208,8 +242,6 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
   const processIdFile = async (file: File) => {
     setIdFile(file);
     setIsAnalyzingId(true);
-    setIdAnalysisMessage("신분증 정보를 분석하고 있습니다...");
-    
     try {
       // [수정] 백엔드 최신 스펙: 이미지와 함께 이메일, 이름, 생일, 성별 정보를 전송합니다.
       const res = await verifyIdCard({
@@ -219,13 +251,13 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
         gender: formData.gender,
         idCardImage: file
       });
-      
-      setIdAnalysisMessage(res.message);
+
       setIdAnalysisStatus(res.status);
+      setOcrModalOpen(true);
     } catch (err) {
       console.error('OCR API 호출 에러:', err);
-      setIdAnalysisMessage("신분증 분석에 실패했습니다. 다시 시도해주세요.");
       setIdAnalysisStatus('OCR_FAILED');
+      setOcrModalOpen(true);
       setIdFile(null);
     } finally {
       setIsAnalyzingId(false);
@@ -302,6 +334,11 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
 
   return (
     <div className="bg-transparent text-on-background font-body-md min-h-screen flex flex-col">
+      <OcrResultModal
+        open={ocrModalOpen}
+        onOpenChange={setOcrModalOpen}
+        status={idAnalysisStatus}
+      />
       <header className="bg-white/70 backdrop-blur-md fixed top-0 w-full z-50 border-b border-white/50 shadow-sm flex justify-between items-center px-6 h-16 mx-auto transition-all">
         <div className="flex items-center gap-2 cursor-pointer" onClick={onBack}>
           <img src="/logo.png" alt="Marry Go Round 로고" className="h-8 w-auto object-contain" />
@@ -324,7 +361,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
             <div className="w-full max-w-5xl mx-auto p-8 sm:p-12 lg:p-16">
             {currentStep === 1 && (
               <div className="mb-10">
-                <h2 className="font-headline-lg text-headline-lg text-on-surface">계정 만들기</h2>
+                <h2 className="font-headline-md text-headline-md text-on-surface">계정 만들기</h2>
                 <p className="mt-2 font-body-lg text-body-lg text-on-surface-variant">1 / 3단계</p>
               </div>
             )}
@@ -482,14 +519,41 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                     </div>
 
                     <div>
-                      <label className="block font-label-md text-label-md text-on-surface mb-1" htmlFor="dob">생년월일 <span className="text-red-500">*</span></label>
-                      <input
-                        type="date"
-                        id="dob"
-                        value={formData.dateOfBirth}
-                        onChange={(event) => handleChange('dateOfBirth', event.target.value)}
-                        className="block w-full rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2"
-                      />
+                      <label className="block font-label-md text-label-md text-on-surface mb-1">생년월일 <span className="text-red-500">*</span></label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="YYYY"
+                          maxLength={4}
+                          value={birthYear}
+                          onChange={(e) => handleBirthInput('year', e.target.value)}
+                          className="w-24 rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2 text-center"
+                        />
+                        <span className="font-body-md text-body-md text-on-surface">년</span>
+                        <input
+                          ref={birthMonthRef}
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="MM"
+                          maxLength={2}
+                          value={birthMonth}
+                          onChange={(e) => handleBirthInput('month', e.target.value)}
+                          className="w-16 rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2 text-center"
+                        />
+                        <span className="font-body-md text-body-md text-on-surface">월</span>
+                        <input
+                          ref={birthDayRef}
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="DD"
+                          maxLength={2}
+                          value={birthDay}
+                          onChange={(e) => handleBirthInput('day', e.target.value)}
+                          className="w-16 rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2 text-center"
+                        />
+                        <span className="font-body-md text-body-md text-on-surface">일</span>
+                      </div>
                       {errors.dateOfBirth && <p className="mt-1 text-sm text-red-500">{errors.dateOfBirth}</p>}
                     </div>
 
@@ -557,23 +621,13 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                   </div>
 
                   <div className="mb-10">
-                    <h2 className="font-headline-lg text-headline-lg text-on-surface mb-4">본인 인증</h2>
+                    <h2 className="font-headline-md text-headline-md text-on-surface mb-4">본인 인증</h2>
                     <p className="font-body-md text-body-md text-on-surface-variant break-keep max-w-[760px]">
                       <span className="block">안전한 커뮤니티 운영을 위해 주민등록증을 업로드해주세요.</span>
                       <span className="block">공개 프로필에는 표시되지 않습니다.</span>
                     </p>
                   </div>
 
-                  <div className="mb-8">
-                    <label className="font-label-md text-label-md text-on-surface block mb-4">필수 제출 서류</label>
-                    <label className="cursor-pointer relative block">
-                      <input type="radio" name="id_type" className="peer sr-only" defaultChecked />
-                      <div className="p-6 border border-primary-600 rounded-lg bg-primary-50 transition-colors flex flex-col items-center gap-2 text-center">
-                        <span className="material-symbols-outlined text-primary-600 text-3xl">badge</span>
-                        <span className="font-label-md text-label-md text-on-surface">주민등록증</span>
-                      </div>
-                    </label>
-                  </div>
 
                   <div className="mb-8">
                     <label 
@@ -595,7 +649,6 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                             </svg>
                             <h3 className="font-label-md text-label-md text-on-surface mb-2">{idFile.name}</h3>
-                            <p className="font-body-md text-body-md text-primary-600 font-medium text-sm">{idAnalysisMessage}</p>
                           </div>
                         ) : (
                           <div className="flex flex-col items-center">
@@ -610,7 +663,6 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                               </div>
                             </div>
                             <h3 className="font-label-md text-label-md text-on-surface mb-2">{idFile.name}</h3>
-                            <p className={`font-body-md text-body-md ${idAnalysisStatus === 'SUCCESS' ? 'text-green-600' : 'text-red-500'} font-medium text-sm mb-2`}>{idAnalysisMessage}</p>
                             <p className="font-body-md text-body-md text-zinc-500 text-sm hover:underline">클릭해서 다른 파일로 변경</p>
                           </div>
                         )
@@ -666,7 +718,15 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                     </div>
                   </div>
 
-                  <label 
+                  <div className="mb-8">
+                    <h2 className="font-headline-md text-headline-md text-on-surface mb-4">관심사 이미지 등록</h2>
+                    <p className="font-body-md text-body-md text-on-surface-variant text-sm">
+                      나의 관심사를 나타낼 수 있는 사진을 업로드 해주세요. (최소 3장, 최대 10장)<br />
+                      AI가 이미지를 분석하여 관심사가 유사한 상대와 매칭해드립니다.
+                    </p>
+                  </div>
+
+                  <label
                     className={`block border-dashed rounded-xl p-10 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-300 mb-8 group shadow-sm ${
                       isDraggingPhotos 
                         ? 'border-primary-400 bg-primary-50 border-[3px]' 
