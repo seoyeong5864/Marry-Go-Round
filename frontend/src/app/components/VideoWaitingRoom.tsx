@@ -43,6 +43,13 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
         setIsTokenLoading(true);
         const data = await getOpenViduToken(sessionId);
         setOpenViduToken(data.openViduToken);
+        
+        // 🚀 [수정] 백엔드가 내려준 진짜 남은 시간(대기방 10분 or 라운드간 1분)으로 세팅
+        if (data.remainSeconds > 0) {
+          setRemainSeconds(data.remainSeconds);
+        } else {
+          setRemainSeconds(0);
+        }
       } catch (error: any) {
         console.error('토큰 발급 실패:', error);
         alert('아직 대기방에 입장할 수 없거나 접근 권한이 없습니다.');
@@ -53,42 +60,6 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
     };
 
     fetchToken();
-  }, [sessionId, navigate]);
-
-  // ──────────────────────────────────────────────────────────
-  // 1️⃣ 백엔드 타이머 연동 로직
-  // ──────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!sessionId) return;
-    
-    const fetchTimer = async () => {
-      try {
-        // 🚀 방금 session.ts에서 만든 함수 호출!
-        const data = await getSessionTimer(sessionId);
-
-        // 백엔드에서 이미 시작된 방이라고 하면 바로 본 게임(화상방)으로 튕겨냄
-        if (data.status === 'PROGRESS') {
-          navigate(`/video-call/${sessionId}`);
-          return;
-        }
-
-        // 🚀 서버 시계 기준으로 남은 시간 계산 (소개팅 시작 시간 - 현재 서버 시간)
-        const scheduled = new Date(data.scheduledAt).getTime();
-        const server = new Date(data.serverTime).getTime();
-        const diffSeconds = Math.floor((scheduled - server) / 1000);
-
-        if (diffSeconds > 0) {
-          setRemainSeconds(diffSeconds);
-        } else {
-          setRemainSeconds(0);
-          // 0초 처리는 useEffect에서 담당
-        }
-      } catch (error) {
-        console.error("타이머 정보 불러오기 실패:", error);
-      }
-    };
-
-    fetchTimer();
   }, [sessionId, navigate]);
 
   // 🚀 계산된 남은 시간부터 1초씩 깎아내려가는 클라이언트 타이머

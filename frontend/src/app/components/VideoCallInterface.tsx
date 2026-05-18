@@ -159,19 +159,28 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
     };
   }, [sessionId]);
 
-  // 🚀 [수정] 1초 주기 라운드 정보 폴링
+  // 🚀 [수정] 1초 주기 라운드 정보 폴링 및 자동 라우팅
   useEffect(() => {
     if (!sessionId) return;
     const t = setInterval(async () => {
       try {
         const res = await getCurrentRound(sessionId);
         setTimeRemaining(res.remainSeconds);
+
+        // 🚀 [추가] 라운드 간 대기 시간일 경우 대기방으로 리다이렉트
+        if (res.roomType === 'WAITING') {
+          navigate(`/waiting-room/${sessionId}`);
+        }
+        // 🚀 [추가] 모든 라운드가 종료된 경우 투표 화면으로 이동
+        else if (res.roundStatus === 'END') {
+          onExit();
+        }
       } catch (err) {
         console.error("라운드 폴링 에러:", err);
       }
     }, 1000);
     return () => clearInterval(t);
-  }, [sessionId]);
+  }, [sessionId, navigate, onExit]);
 
   // 🚀 [추가] 메모 불러오기 및 자동 저장 (Debounce 500ms)
   useEffect(() => {
