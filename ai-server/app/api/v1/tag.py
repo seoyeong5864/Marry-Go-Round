@@ -36,7 +36,7 @@ async def tag_image(
     if pool is not None:
         try:
             async with pool.acquire() as conn:
-                tags, elapsed_ms = await run_tag_pipeline_with_db(
+                tags, tags_detail, elapsed_ms = await run_tag_pipeline_with_db(
                     conn,
                     settings,
                     image_id=req.image_id,
@@ -60,12 +60,13 @@ async def tag_image(
             image_id=req.image_id,
             user_id=req.user_id,
             tags=tags,
+            tags_detail=tags_detail,
             elapsed_ms=elapsed_ms,
         )
 
     service = TagService(settings)
     try:
-        tags, elapsed_ms = await service.analyze(image_url)
+        tags, tags_detail, elapsed_ms = await service.analyze(image_url)
     except ImageLoadError as e:
         logger.warning("Image load failed: %s", e)
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
@@ -77,5 +78,6 @@ async def tag_image(
         image_id=req.image_id,
         user_id=req.user_id,
         tags=tags,
+        tags_detail=tags_detail,
         elapsed_ms=elapsed_ms,
     )
