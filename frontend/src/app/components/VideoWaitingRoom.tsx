@@ -3,6 +3,10 @@ import { useNavigate, useParams } from 'react-router';
 import { OpenVidu, Publisher } from 'openvidu-browser';
 
 import { getOpenViduToken, getSessionMemo, updateSessionMemo } from '../../api/session';
+import {
+  fastForwardDurationSeconds,
+  isFastForwardMockMode,
+} from './video-fast-forward-mode';
 
 interface VideoWaitingRoomProps {
   sessionId?: string;
@@ -41,13 +45,22 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
     }
 
     const fetchToken = async () => {
+      if (isFastForwardMockMode) {
+        setIsTokenLoading(false);
+        setOpenViduToken(null);
+        setRemainSeconds(fastForwardDurationSeconds);
+        return;
+      }
+
       try {
         setIsTokenLoading(true);
         const data = await getOpenViduToken(sessionId);
         setOpenViduToken(data.openViduToken);
         
         // 🚀 [수정] 백엔드가 내려준 진짜 남은 시간(대기방 10분 or 라운드간 1분)으로 세팅
-        if (data.remainSeconds > 0) {
+        if (isFastForwardMockMode) {
+          setRemainSeconds(fastForwardDurationSeconds);
+        } else if (data.remainSeconds > 0) {
           setRemainSeconds(data.remainSeconds);
         } else {
           setRemainSeconds(0);

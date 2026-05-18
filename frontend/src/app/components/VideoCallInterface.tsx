@@ -3,6 +3,14 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { OpenVidu, Session as OVSession, Publisher, Subscriber } from 'openvidu-browser';
 // 🚀 [추가] api.ts 파일 경로에 맞게 수정해주세요!
 import { getOpenViduToken, getCurrentRound, getSessionMemo, updateSessionMemo } from '../../api/session';
+import {
+  fastForwardDurationSeconds,
+  fastForwardMaxRounds,
+  getFastForwardRound,
+  isFastForwardMockMode,
+  resetFastForwardRound,
+  setFastForwardRound,
+} from './video-fast-forward-mode';
 
 import { useParams, useNavigate } from 'react-router';
 
@@ -124,6 +132,7 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
 
     isNavigatingToVoteRef.current = true;
     disconnectOpenVidu();
+    resetFastForwardRound(sessionId);
     navigate(`/voting/${sessionId}`, { replace: true });
   }, [disconnectOpenVidu, navigate, sessionId]);
 
@@ -140,9 +149,14 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
 
     const joinSession = async () => {
       try {
+        if (isFastForwardMockMode) {
+          setTimeRemaining(fastForwardDurationSeconds);
+          return;
+        }
+
         // 1. API 찔러서 토큰 받아오기!
         const tokenRes = await getOpenViduToken(sessionId);
-        setTimeRemaining(tokenRes.remainSeconds); // 서버가 준 시간으로 세팅
+        setTimeRemaining(tokenRes.remainSeconds);
 
         // 2. OpenVidu 세션 초기화
         ov = new OpenVidu();
@@ -195,6 +209,8 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
   // 🚀 [수정] 1초 주기 라운드 정보 폴링 및 자동 라우팅
   useEffect(() => {
     if (!sessionId) return;
+    if (isFastForwardMockMode) return;
+
     const t = setInterval(async () => {
       try {
         const res = await getCurrentRound(sessionId);
@@ -215,6 +231,34 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
     }, 1000);
     return () => clearInterval(t);
   }, [moveToVotingScreen, sessionId, navigate]);
+
+  useEffect(() => {
+    if (!sessionId || !isFastForwardMockMode || isNavigatingToVoteRef.current) return;
+
+    setTimeRemaining(fastForwardDurationSeconds);
+
+    const timer = window.setInterval(() => {
+      setTimeRemaining((prev) => {
+        if (prev > 1) return prev - 1;
+
+        window.clearInterval(timer);
+
+        const currentRound = getFastForwardRound(sessionId);
+        disconnectOpenVidu();
+
+        if (currentRound >= fastForwardMaxRounds) {
+          moveToVotingScreen();
+        } else {
+          setFastForwardRound(sessionId, currentRound + 1);
+          navigate(`/waiting-room/${sessionId}`, { replace: true });
+        }
+
+        return 0;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [disconnectOpenVidu, moveToVotingScreen, navigate, sessionId]);
 
   // 🚀 [추가] 메모 불러오기 및 자동 저장 (Debounce 500ms)
   useEffect(() => {
