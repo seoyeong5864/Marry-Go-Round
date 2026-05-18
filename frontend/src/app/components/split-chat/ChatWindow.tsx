@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Send, X, Info, ChevronDown, ChevronUp, Flag, Ban, Check, CheckCheck, Clock, AlertCircle } from 'lucide-react';
+import { X, Flag, Check, CheckCheck, Clock, AlertCircle } from 'lucide-react';
 import { UserProfilePanel } from './UserProfilePanel';
 import { ReportBlockModal } from './ReportBlockModal';
 import {
@@ -153,8 +153,8 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
       <section className="hidden md:flex flex-col w-2/3 bg-surface-container-lowest h-full relative border-l border-zinc-200 overflow-hidden">
         {/* Chat Header */}
         <div className="h-[84px] px-6 border-b border-zinc-200 flex justify-between items-center bg-white w-full z-20 shrink-0">
-          <button 
-            onClick={() => setShowProfile(!showProfile)}
+          <button
+            onClick={() => setShowProfile(true)}
             className="flex items-center gap-4 hover:opacity-80 transition-opacity"
           >
             <img
@@ -163,14 +163,8 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
               className="w-10 h-10 rounded-full object-cover object-top border-2 border-white flex-shrink-0 shadow-sm"
             />
             <div className="text-left">
-              <h2 className="font-label-md text-label-md text-on-surface flex items-center gap-1">
-                {selectedUser.name}
-                {showProfile ? (
-                  <ChevronUp className="w-4 h-4 text-zinc-400" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-zinc-400" />
-                )}
-              </h2>
+              <h2 className="font-label-md text-label-md text-on-surface">{selectedUser.name}</h2>
+              <p className="text-xs text-primary-600">프로필 보기</p>
             </div>
           </button>
           
@@ -190,15 +184,12 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
           </div>
         </div>
 
-        {/* Expandable Profile Panel */}
-        {showProfile && (
-          <div className="absolute top-[72px] w-full z-10 bg-white border-b border-zinc-200 shadow-sm">
-            <UserProfilePanel
-              user={selectedUser}
-              onReport={() => setShowReportModal(true)}
-            />
-          </div>
-        )}
+        <UserProfilePanel
+          user={selectedUser}
+          open={showProfile}
+          onOpenChange={setShowProfile}
+          onReport={() => setShowReportModal(true)}
+        />
 
         {/* Chat Messages Area */}
         <div ref={messagesContainerRef} className="flex-grow overflow-y-auto p-6 bg-zinc-50/50 flex flex-col gap-6 z-10">
