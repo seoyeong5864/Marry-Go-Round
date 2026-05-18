@@ -28,8 +28,6 @@ export interface RegisterUserPayload {
   birth: string;
   gender: Gender;
   availableTime: AvailableTime;
-  emailVerifyToken: string;
-  imageUrls: string[];
 }
 
 export interface IdCardVerificationResponse {
@@ -56,8 +54,6 @@ export const mapSignupPayload = (payload: {
   dateOfBirth: string;
   gender: string;
   availableTime: string;
-  emailVerifyToken: string;
-  imageUrls: string[];
 }): RegisterUserPayload => ({
   email: payload.email,
   password: payload.password,
@@ -66,8 +62,6 @@ export const mapSignupPayload = (payload: {
   birth: payload.dateOfBirth,
   gender: toApiGender(payload.gender),
   availableTime: toApiAvailableTime(payload.availableTime),
-  emailVerifyToken: payload.emailVerifyToken,
-  imageUrls: payload.imageUrls,
 });
 
 export const login = async (email: string, password: string): Promise<LoginResponse> => {
@@ -161,27 +155,18 @@ export const verifyIdCard = async (params: {
   }
 };
 
-export const uploadImages = async (files: File[]): Promise<string[]> => {
-  const formData = new FormData();
-  files.forEach((file) => {
-    formData.append('images', file);
-  });
-
-  const response = await apiRequest<{ imageUrl: string }[]>('/api/users/image/upload', {
-    method: 'POST',
-    body: formData,
-  });
-
-  return response.map((img) => img.imageUrl);
-};
-
 export const registerUser = async (
   payload: RegisterUserPayload,
+  images: File[],
   passwordForAutoLogin?: string,
 ): Promise<LoginResponse | null> => {
+  const formData = new FormData();
+  formData.append('request', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+  images.forEach((file) => formData.append('images', file));
+
   await apiRequest<void>('/api/auth/register', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: formData,
   });
 
   if (!passwordForAutoLogin) return null;

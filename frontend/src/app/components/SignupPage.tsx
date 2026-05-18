@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { mapSignupPayload, registerUser, sendVerificationCode, verifyCode, verifyIdCard, checkDuplicate, uploadImages } from '../../api/auth';
+import { mapSignupPayload, registerUser, sendVerificationCode, verifyCode, verifyIdCard, checkDuplicate } from '../../api/auth';
 import { OcrResultModal } from './OcrResultModal';
 
 interface SignupPageProps {
@@ -207,10 +207,6 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
     setIsRegistering(true);
 
     try {
-      // 1. 프로필 이미지 업로드
-      const imageUrls = await uploadImages(profilePhotos);
-
-      // 2. 가입 페이로드 생성 (이미지 URL 포함)
       const payload = mapSignupPayload({
         email: formData.email,
         password: formData.password,
@@ -219,12 +215,9 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
         dateOfBirth: formData.dateOfBirth,
         gender: formData.gender,
         availableTime: formData.availableTime,
-        emailVerifyToken: formData.emailVerifyToken,
-        imageUrls: imageUrls,
       });
 
-      // 3. 회원가입 API 호출
-      await registerUser(payload, formData.password);
+      await registerUser(payload, profilePhotos, formData.password);
       onComplete(formData.nickname);
     } catch (e) {
       console.error('Registration failed:', e);
@@ -722,7 +715,8 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                     <h2 className="font-headline-md text-headline-md text-on-surface mb-4">관심사 이미지 등록</h2>
                     <p className="font-body-md text-body-md text-on-surface-variant text-sm">
                       나의 관심사를 나타낼 수 있는 사진을 업로드 해주세요. (최소 3장, 최대 10장)<br />
-                      AI가 이미지를 분석하여 관심사가 유사한 상대와 매칭해드립니다.
+                      AI가 이미지를 분석하여 관심사가 유사한 상대와 매칭해드립니다.<br />
+                      첫 번째로 업로드한 사진은 대표이미지로 등록됩니다.
                     </p>
                   </div>
 
