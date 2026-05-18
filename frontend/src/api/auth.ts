@@ -73,8 +73,12 @@ export const mapSignupPayload = (payload: {
   imageUrls: payload.imageUrls,
 });
 
-// auth.ts의 login 함수 수정
 export const login = async (email: string, password: string): Promise<LoginResponse> => {
+  // 로그인 전 기존 토큰 제거 (만료/잔여 토큰이 헤더에 붙는 것을 방지)
+  localStorage.removeItem('accessToken');
+  localStorage.removeItem('tokenType');
+  localStorage.removeItem('userId');
+
   const response = await apiRequest<LoginResponse>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
