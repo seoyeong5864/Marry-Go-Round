@@ -1,6 +1,29 @@
 import { useState, useEffect } from 'react';
 import { Header } from './Header';
 import { getMyProfile, updateMyProfile, UpdateProfilePayload, UserProfile } from '../../api/profile';
+import {
+  DRINKING_UI_OPTIONS,
+  drinkingFromApi,
+  drinkingToApi,
+  PREFERRED_REGION_MAX_COUNT,
+  preferredRegionFromApi,
+  preferredRegionsFromApi,
+  religionFromApi,
+  religionToApi,
+} from '../../api/profileMappers';
+import { ApiError } from '../../api/http';
+import {
+  buildProfilePatchDiff,
+  ProfileFormSnapshot,
+  snapshotFromProfile,
+} from '../../api/profileFormDiff';
+
+const UNSET_LABEL = '미입력';
+
+const profileFieldInputClass =
+  'font-body-md text-on-background bg-zinc-50 px-2 py-0.5 rounded-md text-sm border border-zinc-300 focus:outline-none focus:border-primary-600';
+
+const profileCompactInputClass = `${profileFieldInputClass} w-16 text-center`;
 
 interface ProfilePageProps {
   onHomeClick: () => void;
@@ -75,74 +98,80 @@ export function ProfilePage({
   onNotificationNavigate
 }: ProfilePageProps) {
   const [activeTab, setActiveTab] = useState<'profile' | 'photos'>('profile');
-  const [profilePic, setProfilePic] = useState('https://lh3.googleusercontent.com/aida-public/AB6AXuAzibU0b9Gd_S0SwZ91c4whslhgzkjM4p2pPmUq-nXyWvz0cszPM3sSUup0KM4VkVBHldZ2tLcDCBs4765xkF7nW41MAlFD7nAsImyU-dfp2RJ1HX9PHwQnP676KdrHNSXAVafQXUFW6Rwi9vdPWhzSUzC8UKse-hgpWbjij3MGF85RyX6q9M5GbuHHMQC3bLZ8UevoxMT_iWl3VQm0FPjvUcamMiWmJndWr2GSPtJ3vVERhSTOZDPp29lRyuTNxYKBCWCvEAGYJ2s7');
+  const [profilePic, setProfilePic] = useState('');
 
-  const [isEditingAbout, setIsEditingAbout] = useState(false);
-  const [aboutText, setAboutText] = useState("안녕하세요. 새로운 장소를 발견하고 깊이 있는 대화를 나누는 것을 좋아합니다. 일상의 작은 즐거움을 함께 나눌 수 있는 사람을 만나고 싶어요.");
-
-  const [isEditingBasicInfo, setIsEditingBasicInfo] = useState(false);
-  const [mbtiValue, setMbtiValue] = useState("ENFP");
-
-  const [physicalValue, setPhysicalValue] = useState("182 cm • 75 kg");
-
-  const [isEditingCareerEducation, setIsEditingCareerEducation] = useState(false);
-  const [companyValue, setCompanyValue] = useState("Google");
-  const [jobTitleValue, setJobTitleValue] = useState("Senior Product Designer");
-  const [schoolValue, setSchoolValue] = useState("Seoul National University");
-  const [majorValue, setMajorValue] = useState("B.A. Visual Communication Design");
-
-  const [isEditingLifestyle, setIsEditingLifestyle] = useState(false);
-  const [drinkingValue, setDrinkingValue] = useState("가끔 마셔요");
-  const [smokingValue, setSmokingValue] = useState("비흡연");
-  const [religionValue, setReligionValue] = useState("무교");
-  const [preferredSpots, setPreferredSpots] = useState(["서울 강남구 전체", "서울 마포구 전체", "서울 용산구 전체"]);
-  const [spotCity, setSpotCity] = useState("서울");
-  const [spotDistrict, setSpotDistrict] = useState("강남구");
-  const [spotNeighborhood, setSpotNeighborhood] = useState("전체");
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [editBaseline, setEditBaseline] = useState<ProfileFormSnapshot | null>(null);
+  const [aboutText, setAboutText] = useState('');
+  const [mbtiValue, setMbtiValue] = useState('');
+  const [heightValue, setHeightValue] = useState('');
+  const [weightValue, setWeightValue] = useState('');
+  const [companyValue, setCompanyValue] = useState('');
+  const [jobTitleValue, setJobTitleValue] = useState('');
+  const [schoolValue, setSchoolValue] = useState('');
+  const [drinkingValue, setDrinkingValue] = useState('');
+  const [smokingValue, setSmokingValue] = useState('');
+  const [religionValue, setReligionValue] = useState('');
+  const [preferredSpots, setPreferredSpots] = useState<string[]>([]);
+  const [spotCity, setSpotCity] = useState('서울');
+  const [spotDistrict, setSpotDistrict] = useState('강남구');
 
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+
+  const applyProfileToForm = (data: UserProfile) => {
+    setProfile(data);
+    if (data.images.length > 0) {
+      const repImage = data.images.find((img) => img.isRepresentative) || data.images[0];
+      setProfilePic(repImage.imageUrl);
+      setPhotos(
+        data.images.map((img, i) => ({
+          id: img.id,
+          src: img.imageUrl,
+          title: `Photo ${i + 1}`,
+        })),
+      );
+    } else {
+      setProfilePic('');
+      setPhotos([]);
+    }
+    setAboutText(data.bio ?? '');
+    setMbtiValue(data.mbti ?? '');
+    setHeightValue(data.height > 0 ? String(data.height) : '');
+    setWeightValue(data.weight != null && data.weight > 0 ? String(data.weight) : '');
+    setJobTitleValue(data.jobCategory ?? '');
+    setCompanyValue(data.company || UNSET_LABEL);
+    setSchoolValue(data.university ?? '');
+    setDrinkingValue(drinkingFromApi(data.drinking));
+    setSmokingValue(
+      data.smoking === true ? '흡연' : data.smoking === false ? '비흡연' : '',
+    );
+    setReligionValue(religionFromApi(data.religion));
+    setPreferredSpots(preferredRegionsFromApi(data.preferredRegions));
+  };
 
   useEffect(() => {
     const fetchProfile = async () => {
       try {
         setIsLoading(true);
+        setLoadError(null);
         const data = await getMyProfile();
-        setProfile(data);
-
-        // Map API data to UI state
-        if (data.images.length > 0) {
-          const repImage = data.images.find(img => img.isRepresentative) || data.images[0];
-          setProfilePic(repImage.imageUrl);
-          setPhotos(data.images.map((img, i) => ({
-            id: img.id,
-            src: img.imageUrl,
-            title: `Photo ${i + 1}`,
-          })));
+        applyProfileToForm(data);
+      } catch (error: unknown) {
+        console.error('Failed to load profile', error);
+        if (error instanceof ApiError && error.status === 401) {
+          alert('로그인이 만료되었습니다. 다시 로그인해주세요.');
+          localStorage.removeItem('accessToken');
+          onHomeClick();
+          return;
         }
-        setAboutText(data.bio);
-        setMbtiValue(data.mbti);
-        setPhysicalValue(`${data.height} cm${data.weight ? ` • ${data.weight} kg` : ''}`);
-        setJobTitleValue(data.jobCategory);
-        setCompanyValue(data.company || "미입력");
-        setSchoolValue(data.university);
-        setMajorValue(data.major || "미입력");
-
-        const drinkingMap: Record<string, string> = { "SOMETIMES": "가끔 마셔요", "OFTEN": "자주 마셔요", "NONE": "마시지 않아요" };
-        setDrinkingValue(drinkingMap[data.drinking] || data.drinking);
-        setSmokingValue(data.smoking ? "흡연" : "비흡연");
-        setReligionValue(data.religion === "NONE" ? "무교" : data.religion);
-        setPreferredSpots(data.preferredRegions);
-
-      } catch (error: any) {
-        //if (error.status === 401 || error.message.includes('401')) {
-        //   alert('로그인이 만료되었습니다. 다시 로그인해주세요.');
-        //   localStorage.removeItem('accessToken');
-        //   onHomeClick(); // Redirect to home/login
-        // } else {
-        //   console.error("Failed to load profile", error);
-        // }
+        const message =
+          error instanceof ApiError
+            ? error.message
+            : '프로필을 불러오지 못했습니다. 백엔드 연결과 로그인 상태를 확인해주세요.';
+        setLoadError(message);
       } finally {
         setIsLoading(false);
       }
@@ -151,7 +180,7 @@ export function ProfilePage({
     fetchProfile();
   }, [onHomeClick]);
 
-  const drinkingOptions = ["마시지 않아요", "가끔 마셔요", "분위기에 맞춰요", "자주 마셔요"];
+  const drinkingOptions = DRINKING_UI_OPTIONS;
   const smokingOptions = ["비흡연", "가끔", "흡연"];
   const religionOptions = ["무교", "기독교", "천주교", "불교", "기타"];
   const spotAddressOptions: Record<string, Record<string, string[]>> = {
@@ -208,33 +237,7 @@ export function ProfilePage({
     },
   };
 
-  const [photos, setPhotos] = useState([
-    {
-      id: 1,
-      src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCjlP5s8SaKLqy58G24ayI_S7Wb9QePGV4TimuJoO5XNe8Ut5vzlBqw5Vz-Zd6Qeql6-oYNLRAZJtbpQm_QJnN4rQoEKYXqRvlCnrfOvgkTI9cn4-yLQAfNpjw0Ijaa5TidFTxiHo4wA_bV2O7SKNx4T4gt0c7cHmGZU76kZMlRGWVyWRo_MPPMlD2u6_xyjBOIR1ktQ-HsViwye41fCIZ5-zwS2G111jowCrFl7nV12kMgC02YzCYcDuZOt5zCiMUlsuRzQOmMvLia',
-      title: 'Hiking in the Dolomites',
-    },
-    {
-      id: 2,
-      src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuD4Lbv0VS2uNAzn8UBANOKoqfWZ_VX_GmfBHgl5HmKF6yGwwfPU4369_08omyejNiEn4t2EHKOhBxb6Nz3GfGl8_0T2cWul-F4ers1xf5QdKGBEmPYnWKV2aSa6TrUmuKGSVwgb4q3rY4PyhO7tsq6FS8w_YMy-R_xgZUixKKXuRjYJ0yHwUv5rHMYxlDAJg5zkVEkcqDoNA0oAz1fERBO8qVXQwc_s47skcaVATn2xt6_MhoD83CsI7jf9Wqy4qo-vFkUiFj9m4mep',
-      title: 'Coffee Time',
-    },
-    {
-      id: 3,
-      src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDT9pheMdLVw-Z8N4i96TbAl32ogkOGmEtZgudiR-XBesQJr3zUXep1zw4r7WJz0RI9d888d_MqUysm4x0F9XGpkrlRSFjfxv3dxLXjGVLDVVNVGhjnc0wX1hBAwQIhxSGpM7DAFB1bRnaMudNPJEjp7V0ppDUXs5O7e4vlPFwyStXcEvicyuTxbkF30Cq0v3YzkuUldMboa3aGs-Nt4za3FWBK0Y5zm67-l11-tCnGH4B8_7RawXdpf06kGHQW6yycInXqCQBc2rWi',
-      title: 'Art Activity',
-    },
-    {
-      id: 4,
-      src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBc1ngccxred0x1Z_wcxXkdE1EgLxNNpuFTgc2h7avZfrj4bJEYPjXD-JYl9tJ2CbzaJKIhRU7XoIOowD7LZTVPI-eZ8AzZ7fMjeY64fSGwxt3If8K2yIxLjvn4N4eudUb0jBeVAiQ8bkIZNLU1Tj2rDhc0eRRAy5mUMP-5StQrh85NX2zzPNEKX6NGRnD9Vzls27xmMZCEEzvE7UJVpyaJ_8-8QGNEUcgQ_ihw3o2F40GvkK8rigI4PIs_6lG4WO0fFD2FeqXB6Nht',
-      title: 'Pet Companion',
-    },
-    {
-      id: 5,
-      src: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBQ5w3Z1QW87V2d9xpXYgi9mBljhrV_g8tmfBRUCMYjdmPxVGKFYpvuteC4USIFZ059oPVhfIkyj5i9Z5vHa7-AHpnc-ctsQLd8X43u69OadL5cCNVcw2098OEJoOBx-_XGwHu5vAYWdJux9CbbOFDG-Cz0HT3TMxKieMWVLQ3h2-2xPmw4ruhwNsxsqOMdnrqhf3DdOw4CyD7NxoYEVUiNrZW3dNQD5pB64df7lGoadNEGUTXVEAvxdd32K7Dcyz-VjZYiL_zzuRPP',
-      title: 'Atmospheric Evening',
-    }
-  ]);
+  const [photos, setPhotos] = useState<{ id: string; src: string; title: string }[]>([]);
 
   const handleAddPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -243,7 +246,7 @@ export function ProfilePage({
       reader.onload = (event) => {
         if (event.target?.result) {
           const newPhoto = {
-            id: Date.now(),
+            id: `local-${Date.now()}`,
             src: event.target.result as string,
             title: 'Uploaded Photo',
           };
@@ -254,107 +257,101 @@ export function ProfilePage({
     }
   };
 
-  const handleDeletePhoto = (id: number) => {
-    setPhotos(prev => prev.filter(p => p.id !== id));
-  };
-
-  const handleProfilePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          setProfilePic(event.target.result as string);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
+  const handleDeletePhoto = (id: string) => {
+    setPhotos((prev) => prev.filter((p) => p.id !== id));
   };
 
   const addPreferredSpot = () => {
-    const spot = `${spotCity} ${spotDistrict} ${spotNeighborhood}`;
-
-    setPreferredSpots((prev) => (
-      prev.includes(spot) ? prev : [...prev, spot]
-    ));
+    const spot = preferredRegionFromApi(`${spotCity} ${spotDistrict}`);
+    if (!spot) return;
+    setPreferredSpots((prev) => {
+      if (prev.length >= PREFERRED_REGION_MAX_COUNT) return prev;
+      if (prev.some((item) => preferredRegionFromApi(item) === spot)) return prev;
+      return [...prev, spot];
+    });
   };
 
-  const removePreferredSpot = (spot: string) => {
-    setPreferredSpots((prev) => prev.filter((item) => item !== spot));
+  const removePreferredSpotAt = (index: number) => {
+    setPreferredSpots((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const saveProfile = async (payload: UpdateProfilePayload) => {
-    try {
-      setIsSavingProfile(true);
-      const updatedProfile = await updateMyProfile(payload);
-      setProfile(updatedProfile);
-    } catch (error) {
-      console.error('Failed to update profile', error);
-      alert('프로필 저장에 실패했습니다. 잠시 후 다시 시도해주세요.');
-    } finally {
-      setIsSavingProfile(false);
-    }
+  const handleSetRepresentativePhoto = (src: string) => {
+    setProfilePic(src);
   };
 
-  const parsePhysicalValue = () => {
-    const [heightMatch, weightMatch] = physicalValue.match(/\d+/g) ?? [];
+  const parseHeight = () => {
+    const n = Number(heightValue);
+    return heightValue.trim() && Number.isFinite(n) && n > 0 ? n : null;
+  };
 
+  const parseWeight = () => {
+    const n = Number(weightValue);
+    return weightValue.trim() && Number.isFinite(n) && n > 0 ? n : null;
+  };
+
+  const captureFormSnapshot = (): ProfileFormSnapshot => {
     return {
-      height: Number(heightMatch) || profile?.height || 0,
-      weight: weightMatch ? Number(weightMatch) : null,
+      bio: aboutText,
+      mbti: mbtiValue.trim(),
+      height: parseHeight(),
+      weight: parseWeight(),
+      company: companyValue === UNSET_LABEL ? null : companyValue.trim() || null,
+      jobCategory: jobTitleValue.trim(),
+      university: schoolValue.trim(),
+      drinking: drinkingValue ? drinkingToApi(drinkingValue) : null,
+      smoking:
+        smokingValue === '흡연' ? true : smokingValue === '비흡연' ? false : null,
+      religion: religionValue ? religionToApi(religionValue) : null,
+      preferredRegions: [...preferredSpots],
     };
   };
 
-  const handleAboutEditToggle = async () => {
-    if (isEditingAbout) {
-      await saveProfile({ bio: aboutText });
-    }
+  const displayLabel = (value: string) => value.trim() || UNSET_LABEL;
 
-    setIsEditingAbout((prev) => !prev);
+  const formatHeightDisplay = () =>
+    heightValue.trim() ? `${heightValue.trim()} cm` : '';
+
+  const formatWeightDisplay = () =>
+    weightValue.trim() ? `${weightValue.trim()} kg` : '';
+
+  const handleStartProfileEdit = () => {
+    if (!profile) return;
+    setEditBaseline(snapshotFromProfile(profile, preferredSpots));
+    setIsEditingProfile(true);
   };
 
-  const handleBasicInfoEditToggle = async () => {
-    if (isEditingBasicInfo) {
-      await saveProfile({
-        mbti: mbtiValue,
-        ...parsePhysicalValue(),
-      });
+  const handleCancelProfileEdit = () => {
+    if (profile) {
+      applyProfileToForm(profile);
     }
-
-    setIsEditingBasicInfo((prev) => !prev);
+    setIsEditingProfile(false);
+    setEditBaseline(null);
   };
 
-  const handleCareerEducationEditToggle = async () => {
-    if (isEditingCareerEducation) {
-      await saveProfile({
-        company: companyValue === '미입력' ? null : companyValue,
-        jobCategory: jobTitleValue,
-        university: schoolValue,
-        major: majorValue === '미입력' ? null : majorValue,
-      });
+  const handleSaveProfileEdit = async () => {
+    if (!editBaseline) return;
+
+    const diff = buildProfilePatchDiff(editBaseline, captureFormSnapshot());
+    if (Object.keys(diff).length === 0) {
+      setIsEditingProfile(false);
+      setEditBaseline(null);
+      return;
     }
 
-    setIsEditingCareerEducation((prev) => !prev);
-  };
-
-  const handleLifestyleEditToggle = async () => {
-    if (isEditingLifestyle) {
-      const drinkingMap: Record<string, string> = {
-        '마시지 않아요': 'NONE',
-        '가끔 마셔요': 'SOMETIMES',
-        '분위기에 맞춰요': 'SOMETIMES',
-        '자주 마셔요': 'OFTEN',
-      };
-
-      await saveProfile({
-        drinking: drinkingMap[drinkingValue] || drinkingValue,
-        smoking: smokingValue !== '비흡연',
-        religion: religionValue === '무교' ? 'NONE' : religionValue,
-        preferredRegions: preferredSpots,
-      });
+    try {
+      setIsSavingProfile(true);
+      const updatedProfile = await updateMyProfile(diff);
+      applyProfileToForm(updatedProfile);
+      setIsEditingProfile(false);
+      setEditBaseline(null);
+    } catch (error) {
+      console.error('Failed to update profile', error);
+      const message =
+        error instanceof ApiError ? error.message : '프로필 저장에 실패했습니다. 잠시 후 다시 시도해주세요.';
+      alert(message);
+    } finally {
+      setIsSavingProfile(false);
     }
-
-    setIsEditingLifestyle((prev) => !prev);
   };
 
   const isCareerVerified = careerVerified || profile?.employmentVerified;
@@ -386,25 +383,76 @@ export function ProfilePage({
               <p className="text-zinc-500 font-body-md text-sm">프로필을 불러오는 중입니다...</p>
             </div>
           </div>
+        ) : loadError ? (
+          <div className="w-full flex flex-col items-center justify-center gap-4 h-64 text-center px-4">
+            <p className="text-red-600 font-body-md text-sm">{loadError}</p>
+            <p className="text-zinc-500 text-xs">
+              로그인 후 VITE_API_BASE_URL이 백엔드(예: http://localhost:8080)를 가리키는지 확인해주세요.
+            </p>
+          </div>
         ) : (
           <>
             {/* Left Column: Personal Info */}
             <section className="w-full lg:w-1/3 flex flex-col gap-6">
-              <h1 className="font-headline-md text-headline-md text-on-background text-3xl">내 프로필</h1>
+              <div className="flex items-center justify-between gap-3">
+                <h1 className="font-headline-md text-headline-md text-on-background text-3xl">내 프로필</h1>
+                <div className="flex items-center gap-2 shrink-0">
+                  {!isEditingProfile ? (
+                    <button
+                      type="button"
+                      onClick={handleStartProfileEdit}
+                      disabled={!profile || isSavingProfile}
+                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-label-md text-zinc-700 hover:border-primary-300 hover:text-primary-700 disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">edit</span>
+                      편집
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleCancelProfileEdit}
+                        disabled={isSavingProfile}
+                        className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-label-md text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
+                      >
+                        취소
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveProfileEdit}
+                        disabled={isSavingProfile}
+                        className="inline-flex items-center gap-1 rounded-lg bg-primary-600 px-3 py-2 text-xs font-label-md text-white hover:bg-primary-700 disabled:opacity-50"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">check</span>
+                        {isSavingProfile ? '저장 중…' : '저장'}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
 
-              <div className="bg-surface-container-lowest rounded-xl shadow-sm p-6 flex flex-col gap-6 border border-surface-container-low">
+              <div
+                className={`bg-surface-container-lowest rounded-xl shadow-sm p-6 flex flex-col gap-6 border ${
+                  isEditingProfile ? 'border-primary-300 ring-2 ring-primary-100' : 'border-surface-container-low'
+                }`}
+              >
                 {/* Avatar & Header */}
                 <div className="flex flex-col items-center text-center gap-4">
                   <div className="relative">
-                    <img
-                      src={profilePic}
-                      alt="Profile"
-                      className="w-32 h-32 rounded-full object-cover border-4 border-white shadow-sm"
-                    />
-                    <label aria-label="Edit Profile Photo" className="absolute bottom-0 right-0 bg-primary-600 text-white w-8 h-8 flex items-center justify-center rounded-full hover:bg-primary-700 transition-colors shadow-sm cursor-pointer">
-                      <input type="file" accept="image/*" className="hidden" onChange={handleProfilePhotoChange} />
-                      <span className="material-symbols-outlined text-sm">edit</span>
-                    </label>
+                    {profilePic ? (
+                      <img
+                        src={profilePic}
+                        alt="Profile"
+                        className="w-32 h-32 rounded-full object-cover border-4 border-white shadow-sm"
+                      />
+                    ) : (
+                      <div
+                        className="w-32 h-32 rounded-full border-4 border-white shadow-sm bg-zinc-100 flex items-center justify-center text-zinc-400"
+                        aria-hidden
+                      >
+                        <span className="material-symbols-outlined text-4xl">person</span>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <h2 className="font-headline-md text-on-background text-2xl">{profile?.nickname || profile?.name || "사용자"}</h2>
@@ -415,19 +463,9 @@ export function ProfilePage({
 
                 {/* About Me Section */}
                 <div className="flex flex-col gap-2">
-                  <div className="flex justify-between items-center">
-                    <h3 className="font-label-md text-zinc-500">자기소개</h3>
-                    <button
-                      onClick={handleAboutEditToggle}
-                      disabled={isSavingProfile}
-                      className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
-                      aria-label={isEditingAbout ? "자기소개 저장" : "자기소개 수정"}
-                    >
-                      <span className="material-symbols-outlined text-[18px]">{isEditingAbout ? 'check' : 'edit'}</span>
-                    </button>
-                  </div>
+                  <h3 className="font-label-md text-zinc-500">자기소개</h3>
 
-                  {isEditingAbout ? (
+                  {isEditingProfile ? (
                     <textarea
                       value={aboutText}
                       onChange={(e) => setAboutText(e.target.value)}
@@ -444,19 +482,7 @@ export function ProfilePage({
 
                 {/* Basic Info Section */}
                 <div className="flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-3 mb-1">
-                    <h3 className="font-label-md text-zinc-500">기본 정보</h3>
-                    <button
-                      onClick={handleBasicInfoEditToggle}
-                      disabled={isSavingProfile}
-                      className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
-                      aria-label={isEditingBasicInfo ? "기본 정보 저장" : "기본 정보 수정"}
-                    >
-                      <span className="material-symbols-outlined text-[18px]">
-                        {isEditingBasicInfo ? 'check' : 'edit'}
-                      </span>
-                    </button>
-                  </div>
+                  <h3 className="font-label-md text-zinc-500 mb-1">기본 정보</h3>
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
                       <span className="font-body-md text-zinc-500 text-sm">닉네임</span>
@@ -468,29 +494,53 @@ export function ProfilePage({
                     </div>
                     <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
                       <span className="font-body-md text-zinc-500 text-sm">MBTI</span>
-                      {isEditingBasicInfo ? (
+                      {isEditingProfile ? (
                         <input
                           type="text"
                           value={mbtiValue}
                           onChange={(e) => setMbtiValue(e.target.value.toUpperCase())}
                           maxLength={4}
-                          className="font-body-md text-primary-600 bg-primary-50 px-2 py-0.5 rounded-md text-sm border border-primary-300 focus:outline-none focus:border-primary-600 w-16 text-center"
+                          className={`${profileCompactInputClass} uppercase`}
+                          aria-label="MBTI"
                         />
                       ) : (
-                        <span className="font-body-md text-primary-600 font-medium bg-primary-50 px-2 py-0.5 rounded-md text-sm">{mbtiValue}</span>
+                        <span className="font-body-md text-on-background font-medium text-sm">{displayLabel(mbtiValue)}</span>
                       )}
                     </div>
                     <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
-                      <span className="font-body-md text-zinc-500 text-sm">신체 정보</span>
-                      {isEditingBasicInfo ? (
+                      <span className="font-body-md text-zinc-500 text-sm">키</span>
+                      {isEditingProfile ? (
                         <input
-                          type="text"
-                          value={physicalValue}
-                          onChange={(e) => setPhysicalValue(e.target.value)}
-                          className="font-body-md text-on-background bg-zinc-50 px-2 py-0.5 rounded-md text-sm border border-zinc-300 focus:outline-none focus:border-primary-600 w-32 text-right"
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          value={heightValue}
+                          onChange={(e) => setHeightValue(e.target.value)}
+                          className={profileCompactInputClass}
+                          aria-label="키(cm)"
                         />
                       ) : (
-                        <span className="font-body-md text-on-background font-medium text-sm">{physicalValue}</span>
+                        <span className="font-body-md text-on-background font-medium text-sm">
+                          {displayLabel(formatHeightDisplay())}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b border-zinc-100 last:border-0">
+                      <span className="font-body-md text-zinc-500 text-sm">몸무게</span>
+                      {isEditingProfile ? (
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={1}
+                          value={weightValue}
+                          onChange={(e) => setWeightValue(e.target.value)}
+                          className={profileCompactInputClass}
+                          aria-label="몸무게(kg)"
+                        />
+                      ) : (
+                        <span className="font-body-md text-on-background font-medium text-sm">
+                          {displayLabel(formatWeightDisplay())}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -518,24 +568,13 @@ export function ProfilePage({
                           미인증
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={handleCareerEducationEditToggle}
-                        disabled={isSavingProfile}
-                        className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
-                        aria-label={isEditingCareerEducation ? "커리어 및 학력 저장" : "커리어 및 학력 수정"}
-                      >
-                        <span className="material-symbols-outlined text-[18px]">
-                          {isEditingCareerEducation ? 'check' : 'edit'}
-                        </span>
-                      </button>
                     </div>
                   </div>
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-3 py-2">
                       <span className="material-symbols-outlined text-zinc-400 text-xl">work</span>
                       <div className="flex flex-col flex-1">
-                        {isEditingCareerEducation ? (
+                        {isEditingProfile ? (
                           <div className="flex flex-col gap-2">
                             <input
                               type="text"
@@ -563,28 +602,16 @@ export function ProfilePage({
                     <div className="flex items-center gap-3 py-2">
                       <span className="material-symbols-outlined text-zinc-400 text-xl">school</span>
                       <div className="flex flex-col flex-1">
-                        {isEditingCareerEducation ? (
-                          <div className="flex flex-col gap-2">
-                            <input
-                              type="text"
-                              value={schoolValue}
-                              onChange={(e) => setSchoolValue(e.target.value)}
-                              className="font-body-md text-on-background bg-zinc-50 px-2 py-1 rounded-md text-sm border border-zinc-300 focus:outline-none focus:border-primary-600 w-full"
-                              aria-label="School"
-                            />
-                            <input
-                              type="text"
-                              value={majorValue}
-                              onChange={(e) => setMajorValue(e.target.value)}
-                              className="font-label-md text-xs text-zinc-600 bg-zinc-50 px-2 py-1 rounded-md border border-zinc-300 focus:outline-none focus:border-primary-600 w-full"
-                              aria-label="Major"
-                            />
-                          </div>
+                        {isEditingProfile ? (
+                          <input
+                            type="text"
+                            value={schoolValue}
+                            onChange={(e) => setSchoolValue(e.target.value)}
+                            className="font-body-md text-on-background bg-zinc-50 px-2 py-1 rounded-md text-sm border border-zinc-300 focus:outline-none focus:border-primary-600 w-full"
+                            aria-label="School"
+                          />
                         ) : (
-                          <>
-                            <span className="font-body-md text-on-background font-medium text-sm">{schoolValue}</span>
-                            <span className="font-label-md text-xs text-zinc-500">{majorValue}</span>
-                          </>
+                          <span className="font-body-md text-on-background font-medium text-sm">{schoolValue || '미입력'}</span>
                         )}
                       </div>
                     </div>
@@ -595,27 +622,14 @@ export function ProfilePage({
 
                 {/* Lifestyle & Personal Section */}
                 <div className="flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-3 mb-1">
-                    <h3 className="font-label-md text-zinc-500">라이프스타일</h3>
-                    <button
-                      type="button"
-                      onClick={handleLifestyleEditToggle}
-                      disabled={isSavingProfile}
-                      className="text-zinc-400 hover:text-primary-600 transition-colors flex items-center justify-center disabled:opacity-50"
-                      aria-label={isEditingLifestyle ? "라이프스타일 저장" : "라이프스타일 수정"}
-                    >
-                      <span className="material-symbols-outlined text-[18px]">
-                        {isEditingLifestyle ? 'check' : 'edit'}
-                      </span>
-                    </button>
-                  </div>
+                  <h3 className="font-label-md text-zinc-500 mb-1">라이프스타일</h3>
                   <div className="flex flex-col gap-2">
                     <div className="flex flex-col gap-2 py-1">
                       <div className="flex items-center justify-between gap-3">
                         <span className="font-body-md text-zinc-500 text-sm flex items-center gap-2"><span className="material-symbols-outlined text-lg">local_bar</span> 음주</span>
-                        {!isEditingLifestyle && <span className="font-body-md text-on-background font-medium text-sm">{drinkingValue}</span>}
+                        {!isEditingProfile && <span className="font-body-md text-on-background font-medium text-sm">{displayLabel(drinkingValue)}</span>}
                       </div>
-                      {isEditingLifestyle && (
+                      {isEditingProfile && (
                         <div className="flex flex-wrap gap-2 pl-7">
                           {drinkingOptions.map((option) => (
                             <button
@@ -636,9 +650,9 @@ export function ProfilePage({
                     <div className="flex flex-col gap-2 py-1">
                       <div className="flex items-center justify-between gap-3">
                         <span className="font-body-md text-zinc-500 text-sm flex items-center gap-2"><span className="material-symbols-outlined text-lg">smoking_rooms</span> 흡연</span>
-                        {!isEditingLifestyle && <span className="font-body-md text-on-background font-medium text-sm">{smokingValue}</span>}
+                        {!isEditingProfile && <span className="font-body-md text-on-background font-medium text-sm">{displayLabel(smokingValue)}</span>}
                       </div>
-                      {isEditingLifestyle && (
+                      {isEditingProfile && (
                         <div className="flex flex-wrap gap-2 pl-7">
                           {smokingOptions.map((option) => (
                             <button
@@ -659,9 +673,9 @@ export function ProfilePage({
                     <div className="flex flex-col gap-2 py-1">
                       <div className="flex items-center justify-between gap-3">
                         <span className="font-body-md text-zinc-500 text-sm flex items-center gap-2"><span className="material-symbols-outlined text-lg">church</span> 종교</span>
-                        {!isEditingLifestyle && <span className="font-body-md text-on-background font-medium text-sm">{religionValue}</span>}
+                        {!isEditingProfile && <span className="font-body-md text-on-background font-medium text-sm">{displayLabel(religionValue)}</span>}
                       </div>
-                      {isEditingLifestyle && (
+                      {isEditingProfile && (
                         <div className="flex flex-wrap gap-2 pl-7">
                           {religionOptions.map((option) => (
                             <button
@@ -681,64 +695,75 @@ export function ProfilePage({
                     </div>
                   </div>
                   <h4 className="font-label-md text-xs text-zinc-400 mt-3">선호 지역</h4>
-                  {isEditingLifestyle && (
+                  {isEditingProfile && (
                     <div className="grid grid-cols-1 gap-2 mt-1">
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 gap-2">
                         <DropdownSelect
                           value={spotCity}
                           onChange={(nextCity) => {
                             const nextDistrict = Object.keys(spotAddressOptions[nextCity])[0];
                             setSpotCity(nextCity);
                             setSpotDistrict(nextDistrict);
-                            setSpotNeighborhood(spotAddressOptions[nextCity][nextDistrict][0]);
                           }}
                           options={Object.keys(spotAddressOptions)}
                           aria-label="선호 지역 시도"
                         />
                         <DropdownSelect
                           value={spotDistrict}
-                          onChange={(nextDistrict) => {
-                            setSpotDistrict(nextDistrict);
-                            setSpotNeighborhood(spotAddressOptions[spotCity][nextDistrict][0]);
-                          }}
+                          onChange={setSpotDistrict}
                           options={Object.keys(spotAddressOptions[spotCity])}
                           aria-label="선호 지역 시군구"
-                        />
-                        <DropdownSelect
-                          value={spotNeighborhood}
-                          onChange={setSpotNeighborhood}
-                          options={spotAddressOptions[spotCity][spotDistrict]}
-                          aria-label="선호 지역 상세"
                         />
                       </div>
                       <button
                         type="button"
                         onClick={addPreferredSpot}
-                        className="w-full rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-label-md text-primary-700 hover:bg-primary-100 transition-colors flex items-center justify-center gap-1"
+                        disabled={preferredSpots.length >= PREFERRED_REGION_MAX_COUNT}
+                        className="w-full rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-label-md text-primary-700 hover:bg-primary-100 transition-colors flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <span className="material-symbols-outlined text-[16px]">add_location_alt</span>
-                        지역 추가
+                        {preferredSpots.length >= PREFERRED_REGION_MAX_COUNT
+                          ? `최대 ${PREFERRED_REGION_MAX_COUNT}개까지 선택 가능`
+                          : '지역 추가'}
                       </button>
                     </div>
                   )}
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {preferredSpots.map((spot) => (
-                      isEditingLifestyle ? (
+                  <div
+                    className={
+                      isEditingProfile
+                        ? 'grid grid-cols-3 gap-1.5 mt-2'
+                        : 'flex flex-wrap gap-2 mt-2'
+                    }
+                  >
+                    {!isEditingProfile && preferredSpots.length === 0 && (
+                      <span className="font-body-md text-zinc-500 text-sm">{UNSET_LABEL}</span>
+                    )}
+                    {preferredSpots.map((spot, index) => {
+                      const label = preferredRegionFromApi(spot);
+                      const chipClass = isEditingProfile
+                        ? 'min-w-0 bg-primary-50 border border-primary-200 text-primary-700 px-2 py-1.5 rounded-full font-body-md text-xs hover:bg-primary-100 transition-colors flex items-center justify-center gap-0.5'
+                        : 'bg-zinc-50 border border-zinc-200 text-on-surface px-2 py-1.5 rounded-full font-body-md text-xs';
+                      return isEditingProfile ? (
                         <button
-                          key={spot}
+                          key={`region-${index}`}
                           type="button"
-                          onClick={() => removePreferredSpot(spot)}
-                          className="bg-primary-50 border border-primary-200 text-primary-700 px-3 py-1.5 rounded-full font-body-md text-xs hover:bg-primary-100 transition-colors flex items-center gap-1"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            removePreferredSpotAt(index);
+                          }}
+                          className={chipClass}
+                          title={`${label} 삭제`}
                         >
-                          {spot}
-                          <span className="material-symbols-outlined text-[14px]">close</span>
+                          <span className="truncate">{label}</span>
+                          <span className="material-symbols-outlined text-[14px] shrink-0">close</span>
                         </button>
                       ) : (
-                        <span key={spot} className="bg-zinc-50 border border-zinc-200 text-on-surface px-3 py-1.5 rounded-full font-body-md text-xs">
-                          {spot}
+                        <span key={`region-${index}`} className={chipClass}>
+                          <span className="truncate">{label}</span>
                         </span>
-                      )
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -768,7 +793,11 @@ export function ProfilePage({
                           <p className="text-white font-body-lg font-medium drop-shadow-md px-2">{photo.title}</p>
                         )}
                         <div className={index === 0 ? "flex gap-2" : "flex flex-col gap-2"}>
-                          <button className={`${index === 0 ? 'flex-1' : 'w-full'} flex items-center justify-center gap-2 bg-primary-600 text-white font-label-md py-2${index === 0 ? '.5' : ''} rounded-lg hover:bg-primary-700 transition-colors text-sm`}>
+                          <button
+                            type="button"
+                            onClick={() => handleSetRepresentativePhoto(photo.src)}
+                            className={`${index === 0 ? 'flex-1' : 'w-full'} flex items-center justify-center gap-2 bg-primary-600 text-white font-label-md py-2${index === 0 ? '.5' : ''} rounded-lg hover:bg-primary-700 transition-colors text-sm`}
+                          >
                             <span className="material-symbols-outlined text-sm">account_circle</span> 대표 사진으로 설정
                           </button>
                           <button

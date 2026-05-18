@@ -47,18 +47,20 @@ public class UserServiceImpl implements UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new GlobalException(ResultCode.USER_NOT_FOUND));
 
-        List<String> regions = request.getPreferredRegions();
-        String region1 = (regions != null && regions.size() > 0) ? regions.get(0) : null;
-        String region2 = (regions != null && regions.size() > 1) ? regions.get(1) : null;
-        String region3 = (regions != null && regions.size() > 2) ? regions.get(2) : null;
-
         user.updateProfile(
                 request.getNickname(), request.getAvailableTime(), request.getMbti(),
-                region1, region2, region3,
                 request.getBio(), request.getHeight(), request.getWeight(),
                 request.getDrinking(), request.getSmoking(), request.getReligion(),
                 request.getCompany(), request.getJobCategory(), request.getUniversity()
         );
+
+        List<String> regions = request.getPreferredRegions();
+        if (regions != null) {
+            String region1 = regions.size() > 0 ? regions.get(0) : null;
+            String region2 = regions.size() > 1 ? regions.get(1) : null;
+            String region3 = regions.size() > 2 ? regions.get(2) : null;
+            user.replacePreferredRegions(region1, region2, region3);
+        }
     }
 
     @Override
