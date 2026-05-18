@@ -41,6 +41,40 @@ export interface ChatMessage {
   status?: 'sending' | 'sent' | 'read' | 'failed';
 }
 
+export interface MessagesPage {
+  messages: ChatMessage[];
+  nextCursor: string | null;
+  hasNext: boolean;
+}
+
+// 메시지 목록 API 응답 타입
+interface MessageApiItem {
+  messageId: number;
+  senderId: number;
+  content: string;
+  sentAt: string;
+  readAt: string | null;
+}
+
+interface MessagesApiResponse {
+  messages: MessageApiItem[];
+  nextCursor: string | null;
+  hasNext: boolean;
+}
+
+const mapMessageApiItem = (item: MessageApiItem): ChatMessage => {
+  const myUserId = Number(localStorage.getItem('userId'));
+  const date = new Date(item.sentAt);
+  return {
+    id: item.messageId,
+    text: item.content,
+    sender: item.senderId === myUserId ? 'me' : 'other',
+    timestamp: date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }),
+    date: item.sentAt.slice(0, 10),
+    status: item.readAt ? 'read' : 'sent',
+  };
+};
+
 
 const fallbackMessages: ChatMessage[] = [
   {
@@ -115,13 +149,20 @@ export const getChatRooms = async (): Promise<MatchedUser[]> => {
   }
 };
 
-export const getChatMessages = async (roomId: string): Promise<ChatMessage[]> => {
+export const getChatMessages = async (roomId: string, cursor?: string): Promise<MessagesPage> => {
   try {
-    const messages = await apiRequest<ChatMessage[]>(`/api/chats/rooms/${roomId}/messages`);
-    return messages.length ? messages : fallbackMessages;
+    const url = cursor
+      ? `/api/chat-rooms/${roomId}/messages?cursor=${encodeURIComponent(cursor)}`
+      : `/api/chat-rooms/${roomId}/messages`;
+    const response = await apiRequest<MessagesApiResponse>(url);
+    return {
+      messages: response.messages.map(mapMessageApiItem),
+      nextCursor: response.nextCursor,
+      hasNext: response.hasNext,
+    };
   } catch (error) {
     if (shouldUseFallback(error)) {
-      return fallbackMessages;
+      return { messages: fallbackMessages, nextCursor: null, hasNext: false };
     }
 
     throw error;

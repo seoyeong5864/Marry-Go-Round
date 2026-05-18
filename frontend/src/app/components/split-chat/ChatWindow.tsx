@@ -8,6 +8,7 @@ import {
   markChatRoomAsRead,
   MatchedUser,
   sendChatMessage,
+  MessagesPage,
 } from '../../../api/chat';
 
 interface ChatWindowProps {
@@ -20,21 +21,32 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasNext, setHasNext] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
+  const applyPage = (page: MessagesPage) => {
+    setNextCursor(page.nextCursor);
+    setHasNext(page.hasNext);
+    return page.messages;
+  };
+
   useEffect(() => {
     if (!selectedUser) {
       setMessages([]);
+      setNextCursor(null);
+      setHasNext(false);
       return;
     }
 
     const loadMessages = async () => {
       try {
         setIsLoadingMessages(true);
-        const data = await getChatMessages(selectedUser.roomId);
-        setMessages(data);
+        const page = await getChatMessages(selectedUser.roomId);
+        setMessages(applyPage(page));
         await markChatRoomAsRead(selectedUser.roomId);
       } catch (error) {
         console.error('Failed to load chat messages', error);
@@ -45,6 +57,36 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
 
     loadMessages();
   }, [selectedUser]);
+
+  // 위로 스크롤 시 이전 메시지 로드
+  useEffect(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+
+    const handleScroll = async () => {
+      if (el.scrollTop > 100 || isLoadingMore || !hasNext || !nextCursor || !selectedUser) return;
+
+      try {
+        setIsLoadingMore(true);
+        const prevScrollHeight = el.scrollHeight;
+        const page = await getChatMessages(selectedUser.roomId, nextCursor);
+        setMessages((prev) => [...page.messages, ...prev]);
+        setNextCursor(page.nextCursor);
+        setHasNext(page.hasNext);
+        // 스크롤 위치 유지
+        requestAnimationFrame(() => {
+          el.scrollTop = el.scrollHeight - prevScrollHeight;
+        });
+      } catch (error) {
+        console.error('Failed to load more messages', error);
+      } finally {
+        setIsLoadingMore(false);
+      }
+    };
+
+    el.addEventListener('scroll', handleScroll);
+    return () => el.removeEventListener('scroll', handleScroll);
+  }, [isLoadingMore, hasNext, nextCursor, selectedUser]);
 
   // 메시지 로드 완료 시 최하단 스크롤
   useEffect(() => {
@@ -197,7 +239,14 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
             <div className="flex h-full items-center justify-center text-sm text-zinc-500">
               메시지를 불러오는 중입니다...
             </div>
-          ) : messages.map((message, index) => (
+          ) : (
+          <>
+            {isLoadingMore && (
+              <div className="flex justify-center py-2">
+                <span className="text-xs text-zinc-400">이전 메시지를 불러오는 중...</span>
+              </div>
+            )}
+            {messages.map((message, index) => (
             <div key={message.id}>
               {/* Date Separator */}
               {shouldShowDateSeparator(index) && (
@@ -240,7 +289,9 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
                 </div>
               </div>
             </div>
-          ))}
+            ))}
+          </>
+          )}
 
           {/* Typing Indicator */}
           {isTyping && (
