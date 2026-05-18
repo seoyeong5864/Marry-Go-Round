@@ -2,7 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { OpenVidu, Publisher } from 'openvidu-browser';
 
-import { getSessionTimer, getOpenViduToken } from '../../api/session';
+import { getOpenViduToken, getSessionMemo, updateSessionMemo } from '../../api/session';
+import {
+  fastForwardDurationSeconds,
+  isFastForwardMockMode,
+} from './video-fast-forward-mode';
 
 interface VideoWaitingRoomProps {
   sessionId?: string;
@@ -15,6 +19,8 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
   const sessionId = propSessionId || paramSessionId;
   const navigate = useNavigate();
   const [memo, setMemo] = useState('');
+  const isMemoLoaded = useRef(false);
+  const isEnteringVideoCall = useRef(false);
 
   // OpenVidu Token State
   const [openViduToken, setOpenViduToken] = useState<string | null>(null);
@@ -39,13 +45,22 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
     }
 
     const fetchToken = async () => {
+      if (isFastForwardMockMode) {
+        setIsTokenLoading(false);
+        setOpenViduToken(null);
+        setRemainSeconds(fastForwardDurationSeconds);
+        return;
+      }
+
       try {
         setIsTokenLoading(true);
         const data = await getOpenViduToken(sessionId);
         setOpenViduToken(data.openViduToken);
         
         // 🚀 [수정] 백엔드가 내려준 진짜 남은 시간(대기방 10분 or 라운드간 1분)으로 세팅
-        if (data.remainSeconds > 0) {
+        if (isFastForwardMockMode) {
+          setRemainSeconds(fastForwardDurationSeconds);
+        } else if (data.remainSeconds > 0) {
           setRemainSeconds(data.remainSeconds);
         } else {
           setRemainSeconds(0);
@@ -83,9 +98,43 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
   // 🚀 0초가 되면 안전하게 라우팅 (렌더링 도중 호출 방지)
   useEffect(() => {
     if (remainSeconds === 0 && sessionId) {
-      navigate(`/video-call/${sessionId}`);
+      if (isEnteringVideoCall.current) return;
+      isEnteringVideoCall.current = true;
+
+      updateSessionMemo(sessionId, memo)
+        .catch((error) => console.error('대기방 메모 최종 저장 실패:', error))
+        .finally(() => navigate(`/video-call/${sessionId}`));
     }
-  }, [remainSeconds, sessionId, navigate]);
+  }, [memo, remainSeconds, sessionId, navigate]);
+
+  useEffect(() => {
+    if (!sessionId) return;
+
+    isMemoLoaded.current = false;
+    getSessionMemo(sessionId)
+      .then((response) => {
+        setMemo(response.content ?? '');
+        window.setTimeout(() => {
+          isMemoLoaded.current = true;
+        }, 100);
+      })
+      .catch((error) => {
+        console.error('대기방 메모 조회 실패:', error);
+        isMemoLoaded.current = true;
+      });
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!sessionId || !isMemoLoaded.current) return;
+
+    const saveTimer = window.setTimeout(() => {
+      updateSessionMemo(sessionId, memo).catch((error) => {
+        console.error('대기방 메모 저장 실패:', error);
+      });
+    }, 500);
+
+    return () => window.clearTimeout(saveTimer);
+  }, [memo, sessionId]);
 
   // ──────────────────────────────────────────────────────────
   // 2️⃣ OpenVidu 로컬 카메라 켜기 (대기실 거울)
