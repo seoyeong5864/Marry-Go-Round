@@ -20,7 +20,6 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
     gender: '',
     availableTime: '',
     emailVerifyToken: '',
-    ocrToken: '',
   });
   const [emailVerified, setEmailVerified] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
@@ -31,7 +30,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
   const [idFile, setIdFile] = useState<File | null>(null);
   const [isAnalyzingId, setIsAnalyzingId] = useState(false);
   const [idAnalysisMessage, setIdAnalysisMessage] = useState('');
-  const [idAnalysisStatus, setIdAnalysisStatus] = useState<'SUCCESS' | 'FAIL' | null>(null); // [추가] OCR 결과 상태 저장
+  const [idAnalysisStatus, setIdAnalysisStatus] = useState<'SUCCESS' | 'INFO_MISMATCH' | 'OCR_FAILED' | null>(null);
   const [isDraggingId, setIsDraggingId] = useState(false);
   const [profilePhotos, setProfilePhotos] = useState<File[]>([]);
   const [isDraggingPhotos, setIsDraggingPhotos] = useState(false);
@@ -187,7 +186,6 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
         gender: formData.gender,
         availableTime: formData.availableTime,
         emailVerifyToken: formData.emailVerifyToken,
-        ocrToken: formData.ocrToken,
         imageUrls: imageUrls,
       });
 
@@ -222,13 +220,12 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
         idCardImage: file
       });
       
-      setFormData(prev => ({ ...prev, ocrToken: res.ocrToken }));
       setIdAnalysisMessage(res.message);
-      setIdAnalysisStatus(res.status || 'SUCCESS'); // [추가] 서버에서 온 상태 저장
+      setIdAnalysisStatus(res.status);
     } catch (err) {
       console.error('OCR API 호출 에러:', err);
       setIdAnalysisMessage("신분증 분석에 실패했습니다. 다시 시도해주세요.");
-      setIdAnalysisStatus('FAIL'); // [추가] 에러 시 실패 상태로 설정
+      setIdAnalysisStatus('OCR_FAILED');
       setIdFile(null);
     } finally {
       setIsAnalyzingId(false);
@@ -604,16 +601,16 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                           <div className="flex flex-col items-center">
                             <div className="relative w-full max-w-xs aspect-[1.6] rounded-lg overflow-hidden mb-4 shadow-sm border border-zinc-200">
                               <img src={URL.createObjectURL(idFile)} alt="신분증 미리보기" className="w-full h-full object-cover" />
-                              <div className={`absolute inset-0 ${idAnalysisStatus === 'FAIL' ? 'bg-red-500/20' : 'bg-green-500/20'} flex items-center justify-center backdrop-blur-[1px]`}>
+                              <div className={`absolute inset-0 ${idAnalysisStatus === 'SUCCESS' ? 'bg-green-500/20' : 'bg-red-500/20'} flex items-center justify-center backdrop-blur-[1px]`}>
                                 <div className="bg-white rounded-full p-1 shadow-md">
-                                  <span className={`material-symbols-outlined ${idAnalysisStatus === 'FAIL' ? 'text-red-500' : 'text-green-600'} text-4xl block`}>
-                                    {idAnalysisStatus === 'FAIL' ? 'cancel' : 'check_circle'}
+                                  <span className={`material-symbols-outlined ${idAnalysisStatus === 'SUCCESS' ? 'text-green-600' : 'text-red-500'} text-4xl block`}>
+                                    {idAnalysisStatus === 'SUCCESS' ? 'check_circle' : 'cancel'}
                                   </span>
                                 </div>
                               </div>
                             </div>
                             <h3 className="font-label-md text-label-md text-on-surface mb-2">{idFile.name}</h3>
-                            <p className={`font-body-md text-body-md ${idAnalysisStatus === 'FAIL' ? 'text-red-500' : 'text-green-600'} font-medium text-sm mb-2`}>{idAnalysisMessage}</p>
+                            <p className={`font-body-md text-body-md ${idAnalysisStatus === 'SUCCESS' ? 'text-green-600' : 'text-red-500'} font-medium text-sm mb-2`}>{idAnalysisMessage}</p>
                             <p className="font-body-md text-body-md text-zinc-500 text-sm hover:underline">클릭해서 다른 파일로 변경</p>
                           </div>
                         )
@@ -727,7 +724,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                 <div className="flex gap-4 w-full sm:w-auto order-1 sm:order-2">
                     <button
                       type="submit"
-                    disabled={(currentStep === 1 && !isStep1Valid) || (currentStep === 2 && !formData.ocrToken) || (currentStep === 3 && isRegistering)}
+                    disabled={(currentStep === 1 && !isStep1Valid) || (currentStep === 2 && idAnalysisStatus !== 'SUCCESS') || (currentStep === 3 && isRegistering)}
                     className={`w-full sm:w-auto px-8 py-3 text-white font-label-md text-label-md rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-all active:scale-95 flex items-center justify-center gap-2 ${
                       currentStep === 3 && profilePhotos.length < 3
                         ? 'bg-zinc-300 hover:bg-zinc-400 cursor-pointer shadow-none'
