@@ -64,7 +64,7 @@ function AuthLayout({
 }
 
 export default function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => !!localStorage.getItem('accessToken'));
   const [selectedChatId, setSelectedChatId] = useState<number | null>(null);
   const [careerVerified, setCareerVerified] = useState(false);
   const [signupNickname, setSignupNickname] = useState<string>('');
