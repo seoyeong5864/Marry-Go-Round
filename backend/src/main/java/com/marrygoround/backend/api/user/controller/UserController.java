@@ -1,6 +1,7 @@
 package com.marrygoround.backend.api.user.controller;
 
 import com.marrygoround.backend.api.user.dto.request.UpdateProfileRequestDto;
+import com.marrygoround.backend.api.user.dto.response.PartnerProfileResponseDto;
 import com.marrygoround.backend.api.user.dto.response.UserProfileResponseDto;
 import com.marrygoround.backend.api.user.service.UserService;
 import com.marrygoround.backend.global.response.CommonResponse;
@@ -11,8 +12,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/users")
@@ -43,5 +44,12 @@ public class UserController {
             @RequestBody UpdateProfileRequestDto request) {
         userService.updateProfile(userDetails.getUserId(), request);
         return ResponseEntity.ok(CommonResponse.success(Map.of("message", "프로필이 수정되었습니다.")));
+    }
+
+    @Operation(summary = "상대방 프로필 조회", description = "상대방의 프로필 정보를 조회합니다.")
+    @GetMapping("/{userId}/profile")
+    public ResponseEntity<CommonResponse<PartnerProfileResponseDto>> getPartnerProfile(
+            @PathVariable UUID userId) {
+        return ResponseEntity.ok(CommonResponse.success(userService.getPartnerProfile(userId)));
     }
 }

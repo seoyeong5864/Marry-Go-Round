@@ -1,6 +1,7 @@
 package com.marrygoround.backend.api.user.service;
 
 import com.marrygoround.backend.api.user.dto.request.UpdateProfileRequestDto;
+import com.marrygoround.backend.api.user.dto.response.PartnerProfileResponseDto;
 import com.marrygoround.backend.api.user.dto.response.UserProfileResponseDto;
 import com.marrygoround.backend.api.user.entity.User;
 import com.marrygoround.backend.api.user.entity.UserImage;
@@ -66,6 +67,14 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new GlobalException(ResultCode.USER_NOT_FOUND));
         List<UserImage> images = userImageRepository.findByUserIdOrderByDisplayOrderAsc(userId);
         return UserProfileResponseDto.of(user, images);
+    }
+
+    @Override
+    public PartnerProfileResponseDto getPartnerProfile(UUID targetUserId) {
+        User user = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new GlobalException(ResultCode.USER_NOT_FOUND));
+        List<UserImage> images = userImageRepository.findByUserIdOrderByDisplayOrderAsc(targetUserId);
+        return PartnerProfileResponseDto.of(user, images);
     }
 
     private boolean isAvailableEmail(String email) {

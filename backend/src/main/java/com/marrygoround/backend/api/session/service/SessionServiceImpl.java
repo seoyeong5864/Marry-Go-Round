@@ -1,5 +1,6 @@
 package com.marrygoround.backend.api.session.service;
 
+import com.marrygoround.backend.api.report.repository.ReportKickRedisRepository;
 import com.marrygoround.backend.api.session.dto.SessionMemoInfo;
 import com.marrygoround.backend.api.round.dto.RoundPairingInfo;
 import com.marrygoround.backend.api.round.repository.RoundPairingRedisRepository;
@@ -29,6 +30,7 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
@@ -45,6 +47,7 @@ public class SessionServiceImpl implements SessionService {
     private final SessionMemoRedisRepository sessionMemoRedisRepository;
     private final UserRepository userRepository;
     private final RoundPairingRedisRepository roundPairingRedisRepository;
+    private final ReportKickRedisRepository reportKickRedisRepository;
 
     @Override
     public SessionTimerResponseDto getSessionTimer(UUID sessionId) {
@@ -78,21 +81,29 @@ public class SessionServiceImpl implements SessionService {
 
         int currentRound = roundInProgress ? session.calculateCurrentRound(now) : 0;
         String opponentUserId = null;
+        long remainSeconds = session.calculateRemainSeconds(now);
 
         if (roundInProgress) {
-            Optional<RoundPairingInfo> pairing = roundPairingRedisRepository.findPairing(
-                    sessionId.toString(),
-                    currentRound,
-                    userId.toString()
-            );
-            opponentUserId = pairing.map(RoundPairingInfo::getPartnerId).orElse(null);
+            // 신고로 강제 퇴장된 사용자는 대기방으로 전환
+            if (reportKickRedisRepository.isKicked(sessionId, currentRound, userId)) {
+                roundInProgress = false;
+                waitingRoom = true;
+                remainSeconds = Math.max(0, ChronoUnit.SECONDS.between(now, session.getKickedWaitUntil(currentRound)));
+            } else {
+                Optional<RoundPairingInfo> pairing = roundPairingRedisRepository.findPairing(
+                        sessionId.toString(),
+                        currentRound,
+                        userId.toString()
+                );
+                opponentUserId = pairing.map(RoundPairingInfo::getPartnerId).orElse(null);
+            }
         }
 
         return CurrentRoundResponseDto.builder()
                 .currentRound(currentRound)
                 .totalRounds(session.getTotalRounds())
                 .roundStatus(mapToRoundStatus(runtimeStatus, waitingRoom))
-                .remainSeconds(session.calculateRemainSeconds(now))
+                .remainSeconds(remainSeconds)
                 .opponentUserId(opponentUserId)
                 .entryAllowed(waitingRoom || roundInProgress)
                 .roomType(waitingRoom ? "WAITING" : roundInProgress ? "ROUND" : "NONE")

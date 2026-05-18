@@ -181,6 +181,11 @@ public class Session extends BaseEntity {
         return getRoundStartAt(roundNumber).plusMinutes(roundDurationMin);
     }
 
+    // 신고로 강제 퇴장된 사용자가 대기해야 하는 종료 시각 (라운드 종료 + 라운드 간 대기 1분)
+    public LocalDateTime getKickedWaitUntil(int roundNumber) {
+        return getRoundEndAt(roundNumber).plusMinutes(INTER_ROUND_BREAK_MINUTES);
+    }
+
     private int calculateNextRound(LocalDateTime now) {
         if (now.isBefore(scheduledAt)) {
             return totalRounds > 0 ? 1 : 0;

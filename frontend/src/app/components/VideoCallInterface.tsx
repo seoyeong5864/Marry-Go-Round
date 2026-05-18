@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 // 🚀 [추가] 오픈비두 라이브러리 임포트 (npm install openvidu-browser 하셨죠?)
 import { OpenVidu, Session as OVSession, Publisher, Subscriber } from 'openvidu-browser';
 // 🚀 [추가] api.ts 파일 경로에 맞게 수정해주세요!
@@ -89,9 +89,43 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
   const [session, setSession] = useState<OVSession | undefined>(undefined);
   const [publisher, setPublisher] = useState<Publisher | undefined>(undefined);
   const [subscriber, setSubscriber] = useState<Subscriber | undefined>(undefined);
+  const sessionRef = useRef<OVSession | undefined>(undefined);
+  const publisherRef = useRef<Publisher | undefined>(undefined);
+  const isNavigatingToVoteRef = useRef(false);
 
   // 🚀 [추가] 백엔드에서 받아올 실제 파트너 정보 (우선 더미 데이터 연결)
   const [partner, setPartner] = useState(mockPartner);
+
+  const disconnectOpenVidu = useCallback(() => {
+    try {
+      const currentPublisher = publisherRef.current;
+      if (currentPublisher?.stream?.getMediaStream()) {
+        currentPublisher.stream.getMediaStream().getTracks().forEach((track) => track.stop());
+      }
+    } catch (error) {
+      console.warn('OpenVidu publisher stream cleanup failed:', error);
+    }
+
+    try {
+      sessionRef.current?.disconnect();
+    } catch (error) {
+      console.warn('OpenVidu session disconnect failed:', error);
+    }
+
+    sessionRef.current = undefined;
+    publisherRef.current = undefined;
+    setSession(undefined);
+    setPublisher(undefined);
+    setSubscriber(undefined);
+  }, []);
+
+  const moveToVotingScreen = useCallback(() => {
+    if (!sessionId || sessionId === 'undefined' || isNavigatingToVoteRef.current) return;
+
+    isNavigatingToVoteRef.current = true;
+    disconnectOpenVidu();
+    navigate(`/voting/${sessionId}`, { replace: true });
+  }, [disconnectOpenVidu, navigate, sessionId]);
 
   // 🚀 [추가] 타이머 및 OpenVidu 연결 Effect
   useEffect(() => {
@@ -113,6 +147,7 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
         // 2. OpenVidu 세션 초기화
         ov = new OpenVidu();
         mySession = ov.initSession();
+        sessionRef.current = mySession;
         setSession(mySession);
 
         // 3. 누군가(상대방) 방에 들어오면 화면(Subscriber) 연결
@@ -138,6 +173,7 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
           mirror: true, // 거울 모드
         });
         setPublisher(pub);
+        publisherRef.current = pub;
 
         // 5. 발급받은 토큰으로 방에 접속하고 내 화면 송출
         await mySession.connect(tokenRes.openViduToken);
@@ -152,12 +188,9 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
 
     // 6. 컴포넌트 꺼지면(방 나가면) 카메라 끄고 세션 종료
     return () => {
-      if (mySession) mySession.disconnect();
-      setSession(undefined);
-      setPublisher(undefined);
-      setSubscriber(undefined);
+      disconnectOpenVidu();
     };
-  }, [sessionId]);
+  }, [disconnectOpenVidu, navigate, sessionId]);
 
   // 🚀 [수정] 1초 주기 라운드 정보 폴링 및 자동 라우팅
   useEffect(() => {
@@ -173,14 +206,15 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
         }
         // 🚀 [추가] 모든 라운드가 종료된 경우 투표 화면으로 이동
         else if (res.roundStatus === 'END') {
-          onExit();
+          clearInterval(t);
+          moveToVotingScreen();
         }
       } catch (err) {
         console.error("라운드 폴링 에러:", err);
       }
     }, 1000);
     return () => clearInterval(t);
-  }, [sessionId, navigate, onExit]);
+  }, [moveToVotingScreen, sessionId, navigate]);
 
   // 🚀 [추가] 메모 불러오기 및 자동 저장 (Debounce 500ms)
   useEffect(() => {
@@ -332,7 +366,7 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
 
       {onExit && (
         <button
-          onClick={onExit}
+          onClick={moveToVotingScreen}
           className="fixed bottom-3 left-3 z-[999] text-[10px] text-zinc-400 border border-dashed border-zinc-300 px-2 py-1 rounded-lg opacity-30 hover:opacity-100 transition-opacity"
         >
           🛠️ 종료

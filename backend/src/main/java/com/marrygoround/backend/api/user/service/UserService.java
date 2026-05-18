@@ -1,6 +1,7 @@
 package com.marrygoround.backend.api.user.service;
 
 import com.marrygoround.backend.api.user.dto.request.UpdateProfileRequestDto;
+import com.marrygoround.backend.api.user.dto.response.PartnerProfileResponseDto;
 import com.marrygoround.backend.api.user.dto.response.UserProfileResponseDto;
 
 import java.util.Map;
@@ -13,4 +14,6 @@ public interface UserService {
     UserProfileResponseDto getMyProfile(UUID userId);
 
     void updateProfile(UUID userId, UpdateProfileRequestDto request);
+
+    PartnerProfileResponseDto getPartnerProfile(UUID targetUserId);
 }
