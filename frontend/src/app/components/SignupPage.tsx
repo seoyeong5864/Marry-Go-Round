@@ -38,6 +38,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
   const [showPhotoWarning, setShowPhotoWarning] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
   const [nicknameCheckStatus, setNicknameCheckStatus] = useState<'none' | 'checking' | 'available' | 'duplicate'>('none');
+  const [emailCheckStatus, setEmailCheckStatus] = useState<'none' | 'checking' | 'available' | 'duplicate'>('none');
   const [birthYear, setBirthYear] = useState('');
   const [birthMonth, setBirthMonth] = useState('');
   const [birthDay, setBirthDay] = useState('');
@@ -94,7 +95,6 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
       setNicknameCheckStatus('none');
       return;
     }
-    setNicknameCheckStatus('checking');
     const timer = setTimeout(async () => {
       try {
         const isDuplicate = await checkDuplicate({ nickname: formData.nickname });
@@ -102,9 +102,25 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
       } catch (e) {
         setNicknameCheckStatus('none');
       }
-    }, 500);
+    }, 300);
     return () => clearTimeout(timer);
   }, [formData.nickname]);
+
+  useEffect(() => {
+    if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email) || emailVerified) {
+      setEmailCheckStatus('none');
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const isDuplicate = await checkDuplicate({ email: formData.email });
+        setEmailCheckStatus(isDuplicate ? 'duplicate' : 'available');
+      } catch (e) {
+        setEmailCheckStatus('none');
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [formData.email, emailVerified]);
 
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -368,28 +384,28 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                     <div className="space-y-4">
                       <div>
                         <label className="block font-label-md text-label-md text-on-surface mb-1" htmlFor="email-address">이메일 <span className="text-red-500">*</span></label>
-                        <div className="flex flex-col sm:flex-row rounded-md shadow-sm gap-2 sm:gap-0">
-                          <div className="relative flex-grow focus-within:z-10 min-w-0">
-                            <input
-                              type="email"
-                              id="email-address"
-                              value={formData.email}
-                              onChange={(event) => handleChange('email', event.target.value)}
-                              disabled={emailVerified}
-                              className="block w-full h-full rounded-lg sm:rounded-none sm:rounded-l-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2 disabled:bg-gray-100"
-                              placeholder="you@example.com"
-                            />
-                          </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="email"
+                            id="email-address"
+                            value={formData.email}
+                            onChange={(event) => handleChange('email', event.target.value)}
+                            disabled={emailVerified}
+                            className={`block flex-1 rounded-lg border bg-surface-bright text-on-surface focus:ring-primary-500 font-body-md text-body-md px-4 py-2 disabled:bg-gray-100 ${emailCheckStatus === 'duplicate' ? 'border-red-500 focus:border-red-500' : 'border-zinc-300 focus:border-primary-500'}`}
+                            placeholder="you@example.com"
+                          />
                           <button
                             type="button"
                             onClick={handleSendVerification}
-                            disabled={emailVerified || isSending}
-                            className="relative sm:-ml-px inline-flex items-center justify-center space-x-2 rounded-lg sm:rounded-none sm:rounded-r-lg border border-surface-variant bg-surface-container px-4 py-2 font-label-md text-label-md text-on-surface hover:bg-surface-container-high focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:opacity-50 whitespace-nowrap transition-colors"
+                            disabled={emailVerified || isSending || emailCheckStatus !== 'available'}
+                            className="inline-flex items-center justify-center rounded-lg border border-surface-variant bg-surface-container px-4 py-2 font-label-md text-label-md text-on-surface hover:bg-surface-container-high focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:opacity-50 whitespace-nowrap transition-colors"
                           >
                             <span>{emailVerified ? '인증 완료' : isSending ? '발송 중...' : verificationSent ? '재발송' : '인증하기'}</span>
                           </button>
                         </div>
-                        {errors.email && <p className="mt-1 text-sm text-red-500">{errors.email}</p>}
+                        {emailCheckStatus === 'available' && <p className="mt-1 text-sm text-green-600 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">check_circle</span>사용 가능한 이메일입니다</p>}
+                        {emailCheckStatus === 'duplicate' && <p className="mt-1 text-sm text-red-500 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">error</span>이미 사용 중인 이메일입니다</p>}
+                        {emailCheckStatus === 'none' && errors.email && <p className="mt-1 text-sm text-red-500">{errors.email}</p>}
                       </div>
 
                       {verificationSent && !emailVerified && (
@@ -504,8 +520,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                           }`}
                           placeholder="어떻게 불러드릴까요?"
                         />
-                        {nicknameCheckStatus === 'checking' && <p className="mt-1 text-sm text-zinc-500">중복 확인 중...</p>}
-                        {nicknameCheckStatus === 'available' && <p className="mt-1 text-sm text-green-600 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">check_circle</span>사용 가능한 닉네임입니다</p>}
+                        {nicknameCheckStatus === 'available' &&<p className="mt-1 text-sm text-green-600 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">check_circle</span>사용 가능한 닉네임입니다</p>}
                         {nicknameCheckStatus === 'duplicate' && <p className="mt-1 text-sm text-red-500 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">error</span>이미 사용 중인 닉네임입니다</p>}
                         {errors.nickname && <p className="mt-1 text-sm text-red-500">{errors.nickname}</p>}
                       </div>
