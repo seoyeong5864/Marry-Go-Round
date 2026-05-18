@@ -62,6 +62,9 @@ public class ChatRoomCreationServiceImpl implements ChatRoomCreationService {
     @Override
     @Transactional
     public UUID createRoom(UUID sessionId, UUID userAId, UUID userBId) {
+        if (chatRoomRepository.existsBySessionIdAndUserAIdAndUserBId(sessionId, userAId, userBId)) {
+            throw new GlobalException(ResultCode.CHAT_ROOM_ALREADY_EXISTS);
+        }
         LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
         ChatRoom chatRoom = chatRoomRepository.save(ChatRoom.builder()
                 .sessionId(sessionId)

@@ -68,6 +68,7 @@ public enum ResultCode {
 
     // 채팅 9000번대
     CHAT_ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, 9000, "채팅방을 찾을 수 없습니다."),
+    CHAT_ROOM_ALREADY_EXISTS(HttpStatus.CONFLICT, 9001, "이미 존재하는 채팅방입니다."),
 
     // 투표 10000번대
     VOTE_SUBMIT_SUCCESS(HttpStatus.OK, 0, "투표가 완료되었습니다."),
