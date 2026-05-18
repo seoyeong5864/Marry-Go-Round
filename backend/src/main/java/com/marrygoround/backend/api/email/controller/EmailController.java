@@ -5,6 +5,7 @@ import com.marrygoround.backend.api.email.dto.request.VerifyCodeRequestDto;
 import com.marrygoround.backend.api.email.service.EmailService;
 import com.marrygoround.backend.global.response.CommonResponse;
 import com.marrygoround.backend.global.response.ResultCode;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,7 @@ public class EmailController {
 
     private final EmailService emailService;
 
+    @Operation(summary = "이메일 인증 코드 발송", description = "입력한 이메일로 인증 코드를 발송합니다. 유효 시간은 5분입니다.")
     @PostMapping("/send-code")
     public ResponseEntity<CommonResponse<Map<String, Object>>> sendVerificationCode(
             @Valid @RequestBody SendVerificationCodeRequestDto request) {
@@ -34,6 +36,7 @@ public class EmailController {
         )));
     }
 
+    @Operation(summary = "이메일 인증 코드 검증", description = "발송된 인증 코드의 유효성을 검증합니다.")
     @PostMapping("/verify-code")
     public ResponseEntity<CommonResponse<Map<String, Object>>> verifyCode(
             @Valid @RequestBody VerifyCodeRequestDto request) {

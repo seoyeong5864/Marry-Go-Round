@@ -1,21 +1,24 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { OpenVidu, Publisher } from 'openvidu-browser';
 
-// 🚀 [핵심 1] api 파일에서 getSessionTimer 임포트!
-// (경로는 WaitingRoom.tsx와 session.ts의 실제 폴더 위치에 맞게 '../' 개수를 조절해주세요)
-import { getSessionTimer } from '../../api/session';
+import { getSessionTimer, getOpenViduToken } from '../../api/session';
 
 interface VideoWaitingRoomProps {
-  // 🚀 [핵심 2] 어떤 방의 타이머를 가져올지 알아야 하니 sessionId를 Props로 받습니다.
-  sessionId: string;
+  sessionId?: string;
   onClose?: () => void;
   onEnter?: () => void;
 }
 
-export function VideoWaitingRoom({ sessionId, onClose }: VideoWaitingRoomProps) {
+export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWaitingRoomProps) {
+  const { sessionId: paramSessionId } = useParams<{ sessionId: string }>();
+  const sessionId = propSessionId || paramSessionId;
   const navigate = useNavigate();
   const [memo, setMemo] = useState('');
+
+  // OpenVidu Token State
+  const [openViduToken, setOpenViduToken] = useState<string | null>(null);
+  const [isTokenLoading, setIsTokenLoading] = useState(true);
 
   // 🚀 남은 시간(초)을 관리하는 상태
   const [remainSeconds, setRemainSeconds] = useState<number | null>(null);
@@ -26,37 +29,37 @@ export function VideoWaitingRoom({ sessionId, onClose }: VideoWaitingRoomProps) 
   const [cameraError, setCameraError] = useState<string | null>(null);
 
   // ──────────────────────────────────────────────────────────
-  // 1️⃣ 백엔드 타이머 연동 로직
+  // 0️⃣ 토큰 발급 로직
   // ──────────────────────────────────────────────────────────
   useEffect(() => {
-    const fetchTimer = async () => {
+    if (!sessionId) {
+      alert('세션 정보를 찾을 수 없습니다.');
+      navigate('/lobby');
+      return;
+    }
+
+    const fetchToken = async () => {
       try {
-        // 🚀 방금 session.ts에서 만든 함수 호출!
-        const data = await getSessionTimer(sessionId);
-
-        // 백엔드에서 이미 시작된 방이라고 하면 바로 본 게임(화상방)으로 튕겨냄
-        if (data.status === 'PROGRESS') {
-          navigate('/video-call');
-          return;
-        }
-
-        // 🚀 서버 시계 기준으로 남은 시간 계산 (소개팅 시작 시간 - 현재 서버 시간)
-        const scheduled = new Date(data.scheduledAt).getTime();
-        const server = new Date(data.serverTime).getTime();
-        const diffSeconds = Math.floor((scheduled - server) / 1000);
-
-        if (diffSeconds > 0) {
-          setRemainSeconds(diffSeconds);
+        setIsTokenLoading(true);
+        const data = await getOpenViduToken(sessionId);
+        setOpenViduToken(data.openViduToken);
+        
+        // 🚀 [수정] 백엔드가 내려준 진짜 남은 시간(대기방 10분 or 라운드간 1분)으로 세팅
+        if (data.remainSeconds > 0) {
+          setRemainSeconds(data.remainSeconds);
         } else {
           setRemainSeconds(0);
-          navigate('/video-call'); // 이미 대기 시간이 끝났으면 바로 입장
         }
-      } catch (error) {
-        console.error("타이머 정보 불러오기 실패:", error);
+      } catch (error: any) {
+        console.error('토큰 발급 실패:', error);
+        alert('아직 대기방에 입장할 수 없거나 접근 권한이 없습니다.');
+        navigate('/lobby');
+      } finally {
+        setIsTokenLoading(false);
       }
     };
 
-    fetchTimer();
+    fetchToken();
   }, [sessionId, navigate]);
 
   // 🚀 계산된 남은 시간부터 1초씩 깎아내려가는 클라이언트 타이머
@@ -68,7 +71,6 @@ export function VideoWaitingRoom({ sessionId, onClose }: VideoWaitingRoomProps) 
         if (prev === null) return null;
         if (prev <= 1) {
           clearInterval(interval);
-          navigate('/video-call'); // 0초 되면 화상방으로 이동!
           return 0;
         }
         return prev - 1;
@@ -76,7 +78,14 @@ export function VideoWaitingRoom({ sessionId, onClose }: VideoWaitingRoomProps) 
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [remainSeconds, navigate]);
+  }, [remainSeconds]);
+
+  // 🚀 0초가 되면 안전하게 라우팅 (렌더링 도중 호출 방지)
+  useEffect(() => {
+    if (remainSeconds === 0 && sessionId) {
+      navigate(`/video-call/${sessionId}`);
+    }
+  }, [remainSeconds, sessionId, navigate]);
 
   // ──────────────────────────────────────────────────────────
   // 2️⃣ OpenVidu 로컬 카메라 켜기 (대기실 거울)
@@ -123,13 +132,23 @@ export function VideoWaitingRoom({ sessionId, onClose }: VideoWaitingRoomProps) 
     }
   }, [publisher]);
 
-  // 초(숫자)를 '00:00' 포맷으로 예쁘게 바꿔주는 함수
   const formatTime = (secs: number | null) => {
     if (secs === null) return '00:00';
     const m = Math.floor(secs / 60).toString().padStart(2, '0');
     const s = (secs % 60).toString().padStart(2, '0');
     return `${m}:${s}`;
   };
+
+  if (isTokenLoading) {
+    return (
+      <div className="h-[calc(100vh-64px)] w-full flex items-center justify-center font-sans bg-zinc-50">
+        <div className="flex flex-col items-center gap-4 text-zinc-500">
+          <span className="material-symbols-outlined text-[60px] animate-pulse">cloud_sync</span>
+          <p className="text-lg font-medium">화상 서버에 연결 중입니다...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-[calc(100vh-64px)] w-full flex overflow-hidden font-sans" onClick={onClose ? undefined : undefined}>

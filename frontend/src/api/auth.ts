@@ -28,15 +28,12 @@ export interface RegisterUserPayload {
   birth: string;
   gender: Gender;
   availableTime: AvailableTime;
-  emailVerifyToken: string;
-  ocrToken: string;
-  imageUrls: string[];
 }
 
 export interface IdCardVerificationResponse {
-  ocrToken: string;
+  status: 'SUCCESS' | 'INFO_MISMATCH' | 'OCR_FAILED';
   message: string;
-  status?: 'SUCCESS' | 'FAIL';
+  ocr: { name?: string; birthday?: string; sex?: string };
 }
 
 const toApiGender = (gender: string): Gender => {
@@ -57,9 +54,6 @@ export const mapSignupPayload = (payload: {
   dateOfBirth: string;
   gender: string;
   availableTime: string;
-  emailVerifyToken: string;
-  ocrToken: string;
-  imageUrls: string[];
 }): RegisterUserPayload => ({
   email: payload.email,
   password: payload.password,
@@ -68,13 +62,14 @@ export const mapSignupPayload = (payload: {
   birth: payload.dateOfBirth,
   gender: toApiGender(payload.gender),
   availableTime: toApiAvailableTime(payload.availableTime),
-  emailVerifyToken: payload.emailVerifyToken,
-  ocrToken: payload.ocrToken,
-  imageUrls: payload.imageUrls,
 });
 
-// auth.ts의 login 함수 수정
 export const login = async (email: string, password: string): Promise<LoginResponse> => {
+  // 로그인 전 기존 토큰 제거 (만료/잔여 토큰이 헤더에 붙는 것을 방지)
+  localStorage.removeItem('accessToken');
+  localStorage.removeItem('tokenType');
+  localStorage.removeItem('userId');
+
   const response = await apiRequest<LoginResponse>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
@@ -151,36 +146,27 @@ export const verifyIdCard = async (params: {
     if (error instanceof ApiError && [400, 401, 403, 404, 405].includes(error.status)) {
       console.warn('OCR API 오류 발생(임시 우회):', error);
       return {
-        ocrToken: 'mock-ocr-token-' + Date.now(),
-        message: '인식 실패! 다시 촬영해주세요.', // UI 테스트를 위해 실패 메시지 유지
-        status: 'FAIL', // [수정] 실패 상태를 명시적으로 전달
+        status: 'OCR_FAILED',
+        message: '신분증 이미지 인식에 실패했습니다. 이미지를 다시 촬영하여 업로드해 주세요.',
+        ocr: {},
       };
     }
     throw error;
   }
 };
 
-export const uploadImages = async (files: File[]): Promise<string[]> => {
-  const formData = new FormData();
-  files.forEach((file) => {
-    formData.append('images', file);
-  });
-
-  const response = await apiRequest<{ imageUrl: string }[]>('/api/users/image/upload', {
-    method: 'POST',
-    body: formData,
-  });
-
-  return response.map((img) => img.imageUrl);
-};
-
 export const registerUser = async (
   payload: RegisterUserPayload,
+  images: File[],
   passwordForAutoLogin?: string,
 ): Promise<LoginResponse | null> => {
+  const formData = new FormData();
+  formData.append('request', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+  images.forEach((file) => formData.append('images', file));
+
   await apiRequest<void>('/api/auth/register', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: formData,
   });
 
   if (!passwordForAutoLogin) return null;

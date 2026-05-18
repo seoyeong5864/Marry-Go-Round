@@ -4,6 +4,7 @@ package com.marrygoround.backend.api.identity.controller;
 import com.marrygoround.backend.api.identity.dto.IdentityVerifyResultDto;
 import com.marrygoround.backend.api.identity.service.IdentityVerificationService;
 import com.marrygoround.backend.global.response.CommonResponse;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +23,7 @@ public class IdentityVerificationController {
 
     private final IdentityVerificationService identityVerificationService;
 
+    @Operation(summary = "신분증 OCR 인증", description = "신분증 이미지를 업로드하여 OCR로 신원을 인증합니다.")
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<CommonResponse<Map<String, Object>>> verify(
             @RequestParam String email,

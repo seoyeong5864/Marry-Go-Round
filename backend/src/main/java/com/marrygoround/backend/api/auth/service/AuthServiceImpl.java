@@ -12,6 +12,7 @@ import com.marrygoround.backend.api.auth.refresh.RefreshTokenRepository;
 import com.marrygoround.backend.api.email.repository.EmailVerifiedRepository;
 import com.marrygoround.backend.api.identity.repository.IdentityVerifiedRepository;
 import com.marrygoround.backend.api.user.entity.User;
+import com.marrygoround.backend.api.user.messaging.ImageTagSource;
 import com.marrygoround.backend.api.user.repository.UserRepository;
 import com.marrygoround.backend.api.user.service.UserImageService;
 import org.springframework.web.multipart.MultipartFile;
@@ -77,7 +78,7 @@ public class AuthServiceImpl implements AuthService {
                 .build();
 
         userRepository.save(user);
-        userImageService.upload(user, images);
+        userImageService.upload(user, images, ImageTagSource.SIGNUP);
         emailVerifiedRepository.deleteById(request.getEmail());
     }
 

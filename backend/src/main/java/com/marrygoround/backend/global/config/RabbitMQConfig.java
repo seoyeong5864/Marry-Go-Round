@@ -22,6 +22,8 @@ public class RabbitMQConfig {
     public static final String ROUTING_KEY_REQUESTED = "matching.round.requested";
     public static final String ROUTING_KEY_COMPLETED = "matching.round.completed";
     public static final String ROUTING_KEY_FAILED = "matching.round.failed";
+    public static final String ROUTING_KEY_IMAGE_TAG_REQUESTED = "image.tag.requested";
+    public static final String ROUTING_KEY_IMAGE_TAG_DELETED = "image.tag.deleted";
     public static final String DLX = "ai.dlx";
     public static final String DLQ = "ai.matching.dlq";
 
