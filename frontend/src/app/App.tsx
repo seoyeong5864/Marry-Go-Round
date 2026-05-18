@@ -7,7 +7,7 @@ import { ProfilePage } from './components/ProfilePage';
 import { SignupPage } from './components/SignupPage';
 import { VideoWaitingRoom } from './components/VideoWaitingRoom';
 import { VideoCallInterface } from './components/VideoCallInterface';
-import { VotingInterface } from './components/VotingInterface';
+import { VoteScreen } from './components/VoteScreen';
 import { PasswordResetFlow } from './components/PasswordResetFlow';
 import { SplitChatInterface } from './components/SplitChatInterface';
 import { LandingPage } from './components/LandingPage';
@@ -184,12 +184,7 @@ export default function App() {
           <VideoCallInterface onExit={() => navigate('/voting')} />
         } />
 
-        <Route path="/voting" element={
-          <VotingInterface 
-            onSubmit={(ids) => { console.log('Voted for:', ids); navigate('/lobby'); }} 
-            onCancel={() => navigate('/lobby')} 
-          />
-        } />
+        <Route path="/voting/:sessionId?" element={<VoteScreen />} />
       </Route>
 
       {/* 404 Catch-All Route */}
