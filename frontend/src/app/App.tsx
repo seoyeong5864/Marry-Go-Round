@@ -150,17 +150,7 @@ export default function App() {
         <Route path="/chats/:id" element={<ChatInterface onBack={() => navigate('/chats')} />} />
 
         <Route path="/split-chat" element={
-          <SplitChatInterface 
-            onExit={() => navigate('/lobby')}
-            onHomeClick={() => navigate('/lobby')}
-            onProfileClick={() => navigate('/profile')}
-            onSignupClick={() => navigate('/register')}
-            onPasswordResetClick={() => navigate('/password-reset')}
-            isLoggedIn={isLoggedIn}
-            onLoginToggle={handleLoginToggle}
-            notificationCount={3}
-            onNotificationNavigate={(route) => navigate('/' + route)}
-          />
+          <SplitChatInterface />
         } />
 
         <Route path="/profile" element={
