@@ -6,12 +6,14 @@ from uuid import UUID
 
 import asyncpg
 
+from app.domain.tag_taxonomy import normalize_parent_tag
+
 
 def _parse_tags_json(raw: object) -> set[str]:
     if raw is None:
         return set()
     if isinstance(raw, list):
-        return {str(x).strip() for x in raw if isinstance(x, str) and str(x).strip()}
+        return _normalize_tag_set(raw)
     if isinstance(raw, (bytes, bytearray)):
         raw = raw.decode("utf-8")
     if isinstance(raw, str):
@@ -20,9 +22,20 @@ def _parse_tags_json(raw: object) -> set[str]:
         except json.JSONDecodeError:
             return set()
         if isinstance(parsed, list):
-            return {str(x).strip() for x in parsed if isinstance(x, str) and str(x).strip()}
+            return _normalize_tag_set(parsed)
         return set()
     return set()
+
+
+def _normalize_tag_set(items: list[object]) -> set[str]:
+    out: set[str] = set()
+    for x in items:
+        if not isinstance(x, str):
+            continue
+        parent = normalize_parent_tag(x.strip())
+        if parent:
+            out.add(parent)
+    return out
 
 
 async def fetch_completed_tag_sets(
