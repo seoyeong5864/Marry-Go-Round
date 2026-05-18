@@ -26,7 +26,9 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     headers.set('Content-Type', 'application/json');
   }
 
-  if (token && token !== 'undefined' && token !== 'null' && !headers.has('Authorization')) {
+  // 로그인/회원가입 엔드포인트는 토큰 없이 요청해야 하므로 제외
+  const isAuthEndpoint = path === '/api/auth/login' || path === '/api/auth/signup';
+  if (!isAuthEndpoint && token && token !== 'undefined' && token !== 'null' && !headers.has('Authorization')) {
     const authHeader = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
     headers.set('Authorization', authHeader);
   }

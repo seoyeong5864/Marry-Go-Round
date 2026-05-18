@@ -72,6 +72,12 @@ export default function App() {
   const navigate = useNavigate();
 
   const handleLoginToggle = () => {
+    if (isLoggedIn) {
+      // 로그아웃 시 localStorage 토큰 삭제
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('tokenType');
+      localStorage.removeItem('userId');
+    }
     setIsLoggedIn(!isLoggedIn);
   };
 
