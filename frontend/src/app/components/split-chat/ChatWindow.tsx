@@ -218,7 +218,7 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
               )}
 
               {/* Message Bubble */}
-              <div className={`flex items-end gap-3 max-w-[80%] ${message.sender === 'me' ? 'self-end flex-row-reverse ml-auto' : ''}`}>
+              <div className={`flex items-end gap-3 max-w-[70%] ${message.sender === 'me' ? 'self-end flex-row-reverse ml-auto' : ''}`}>
                 {message.sender === 'other' && (
                   <img
                     src={selectedUser.image}
@@ -227,25 +227,24 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
                   />
                 )}
                 
-                <div 
-                  className={`${
-                    message.sender === 'me' 
-                      ? 'bg-primary-600 rounded-2xl rounded-br-sm text-white shadow-sm shadow-primary-600/20' 
+                <div
+                  className={`min-w-0 ${
+                    message.sender === 'me'
+                      ? 'bg-primary-600 rounded-2xl rounded-br-sm text-white shadow-sm shadow-primary-600/20'
                       : 'bg-white rounded-2xl rounded-bl-sm text-on-surface border border-zinc-200 shadow-sm'
-                  } p-4`}
+                  } px-4 py-3`}
                 >
                   <p className="font-body-md text-body-md leading-relaxed break-words">{message.text}</p>
-                  
-                  <div className={`flex items-center gap-1 mt-1 text-[10px] ${message.sender === 'me' ? 'text-primary-100 justify-end' : 'text-on-surface-variant justify-end'}`}>
-                    <span>{message.timestamp}</span>
-                    {message.sender === 'me' && (
-                      <>
-                        {message.status === 'read' && (
-                          <span className="text-white ml-1">읽음</span>
-                        )}
-                        {getMessageStatus(message.status)}
-                      </>
-                    )}
+                </div>
+
+                {/* 말풍선 밖 타임스탬프 */}
+                <div className="flex flex-col items-end justify-end gap-0.5 flex-shrink-0 self-end pb-1">
+                  {message.sender === 'me' && message.status === 'read' && (
+                    <span className="text-[10px] text-on-surface-variant">읽음</span>
+                  )}
+                  <div className="flex items-center gap-0.5">
+                    {message.sender === 'me' && message.status !== 'read' && getMessageStatus(message.status)}
+                    <span className="text-[10px] text-on-surface-variant">{message.timestamp}</span>
                   </div>
                 </div>
               </div>
@@ -254,7 +253,7 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
 
           {/* Typing Indicator */}
           {isTyping && (
-            <div className="flex items-end gap-3 max-w-[80%]">
+            <div className="flex items-end gap-3 max-w-[70%]">
               <img
                 src={selectedUser.image}
                 alt={`${selectedUser.name} 프로필`}
