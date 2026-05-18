@@ -73,7 +73,12 @@ public enum ResultCode {
     // 투표 10000번대
     VOTE_SUBMIT_SUCCESS(HttpStatus.OK, 0, "투표가 완료되었습니다."),
     VOTE_NOT_AVAILABLE(HttpStatus.FORBIDDEN, 10000, "투표 가능 시간이 아닙니다."),
-    VOTE_ALREADY_SUBMITTED(HttpStatus.CONFLICT, 10001, "이미 투표를 제출했습니다.");
+    VOTE_ALREADY_SUBMITTED(HttpStatus.CONFLICT, 10001, "이미 투표를 제출했습니다."),
+
+    // 신고 11000번대
+    REPORT_SUBMIT_SUCCESS(HttpStatus.OK, 0, "신고가 접수되었습니다."),
+    REPORT_NOT_IN_ROUND(HttpStatus.FORBIDDEN, 11000, "1:1 라운드 진행 중에만 신고할 수 있습니다."),
+    REPORT_ALREADY_SUBMITTED(HttpStatus.CONFLICT, 11001, "이미 이번 라운드에서 신고를 접수했습니다.");
     
 
     private final HttpStatus status;
