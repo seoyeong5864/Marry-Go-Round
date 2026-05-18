@@ -14,7 +14,7 @@ export function SplitChatInterface() {
         setIsLoadingRooms(true);
         const rooms = await getChatRooms();
         setMatchedUsers(rooms);
-        setSelectedUserId((currentId) => currentId ?? rooms[0]?.id ?? null);
+        setSelectedUserId((currentId) => currentId ?? null);
       } catch (error) {
         console.error('Failed to load chat rooms', error);
       } finally {

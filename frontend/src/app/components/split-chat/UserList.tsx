@@ -1,5 +1,22 @@
-import { Search } from 'lucide-react';
 import { MatchedUser } from '../../../api/chat';
+
+const formatTimestamp = (timestamp: string): string => {
+  const date = new Date(timestamp);
+  if (isNaN(date.getTime())) return timestamp;
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
+  const msgDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+  if (msgDate.getTime() === today.getTime()) {
+    return date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  if (msgDate.getTime() === yesterday.getTime()) {
+    return '어제';
+  }
+  return `${date.getMonth() + 1}/${date.getDate()}`;
+};
 
 interface UserListProps {
   users: MatchedUser[];
@@ -14,18 +31,6 @@ export function UserList({ users, selectedUserId, isLoading = false, onSelectUse
       {/* Header */}
       <div className="h-[84px] px-6 border-b border-zinc-200 flex items-center bg-surface-container-lowest z-10 shrink-0">
         <h1 className="font-headline-md text-headline-md text-on-surface">Conversations</h1>
-      </div>
-
-      {/* Search */}
-      <div className="p-4 border-b border-zinc-200 bg-surface-container-lowest shrink-0">
-        <div className="relative">
-          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/50 text-xl">search</span>
-          <input
-            type="text"
-            placeholder="Search messages..."
-            className="w-full pl-10 pr-4 py-2 bg-surface border border-zinc-200 rounded-full font-body-md text-body-md focus:outline-none focus:border-primary-600 focus:ring-1 focus:ring-primary-600 transition-all text-on-surface"
-          />
-        </div>
       </div>
 
       {/* User List */}
@@ -61,26 +66,18 @@ export function UserList({ users, selectedUserId, isLoading = false, onSelectUse
                     alt={`${user.name} 프로필`}
                     className="w-14 h-14 rounded-full object-cover object-top border-2 border-white shadow-sm"
                   />
-                  {user.unreadCount > 0 ? (
-                    <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full"></div>
-                  ) : (
-                    <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-zinc-300 border-2 border-white rounded-full"></div>
-                  )}
                 </div>
 
-                <div className="flex-grow min-w-0">
-                  <div className="flex justify-between items-baseline mb-1">
-                    <h3 className="font-label-md text-label-md text-on-surface truncate">{user.name}</h3>
-                    <span className="text-xs text-on-surface-variant flex-shrink-0">{user.timestamp}</span>
+                <div className="flex-grow min-w-0 flex items-center gap-2">
+                  <div className="flex-grow min-w-0">
+                    <h3 className="font-label-md text-label-md text-on-surface truncate mb-1">{user.name}</h3>
+                    <p className={`font-body-md text-sm truncate ${user.unreadCount > 0 ? 'text-on-surface font-medium' : 'text-on-surface-variant'}`}>
+                      {user.lastMessage}
+                    </p>
                   </div>
-                  <p className={`font-body-md text-sm truncate ${user.unreadCount > 0 ? 'text-on-surface font-medium' : 'text-on-surface-variant'}`}>
-                    {user.lastMessage}
-                  </p>
+                  <span className="text-xs text-on-surface-variant flex-shrink-0">{formatTimestamp(user.timestamp)}</span>
                 </div>
                 
-                {user.unreadCount > 0 && selectedUserId !== user.id && (
-                  <div className="w-2.5 h-2.5 bg-primary-600 rounded-full flex-shrink-0"></div>
-                )}
               </div>
             ))}
           </div>

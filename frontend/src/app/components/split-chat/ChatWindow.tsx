@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Send, X, Info, ChevronDown, ChevronUp, Flag, Ban, Check, CheckCheck, Clock, AlertCircle } from 'lucide-react';
 import { UserProfilePanel } from './UserProfilePanel';
 import { ReportBlockModal } from './ReportBlockModal';
@@ -22,6 +22,7 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!selectedUser) {
@@ -44,6 +45,25 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
 
     loadMessages();
   }, [selectedUser]);
+
+  // 메시지 로드 완료 시 최하단 스크롤
+  useEffect(() => {
+    if (isLoadingMessages || messages.length === 0) return;
+    const frame = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const el = messagesContainerRef.current;
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isLoadingMessages]);
+
+  // 새 메시지 전송/수신 시 최하단 스크롤
+  useEffect(() => {
+    if (isLoadingMessages || messages.length === 0) return;
+    const el = messagesContainerRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages]);
 
   const handleSend = async () => {
     if (inputValue.trim() && selectedUser) {
@@ -151,7 +171,6 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
                   <ChevronDown className="w-4 h-4 text-zinc-400" />
                 )}
               </h2>
-              <span className="font-body-md text-xs text-on-surface-variant">Active now</span>
             </div>
           </button>
           
@@ -182,7 +201,7 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
         )}
 
         {/* Chat Messages Area */}
-        <div className="flex-grow overflow-y-auto p-6 bg-zinc-50/50 flex flex-col gap-6 z-10">
+        <div ref={messagesContainerRef} className="flex-grow overflow-y-auto p-6 bg-zinc-50/50 flex flex-col gap-6 z-10">
           {isLoadingMessages ? (
             <div className="flex h-full items-center justify-center text-sm text-zinc-500">
               메시지를 불러오는 중입니다...
@@ -255,23 +274,15 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
         {/* Chat Input Area */}
         <div className="p-4 px-6 border-t border-zinc-200 bg-surface-container-lowest w-full z-20 shrink-0 sticky bottom-0">
           <div className="flex items-center gap-3">
-            <button className="p-2 text-on-surface-variant hover:text-primary-600 transition-colors">
-              <span className="material-symbols-outlined">add_circle</span>
-            </button>
-            <div className="flex-grow relative">
-              <input 
-                type="text"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyPress={handleKeyPress}
-                placeholder="메시지를 입력하세요..."
-                className="w-full pl-4 pr-12 py-3 bg-surface border border-zinc-200 rounded-full font-body-md text-body-md focus:outline-none focus:border-primary-600 focus:ring-1 focus:ring-primary-600 transition-all"
-              />
-              <button className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-on-surface-variant hover:text-primary-600 transition-colors">
-                <span className="material-symbols-outlined text-xl">sentiment_satisfied</span>
-              </button>
-            </div>
-            <button 
+            <input
+              type="text"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              onKeyPress={handleKeyPress}
+              placeholder="메시지를 입력하세요..."
+              className="flex-grow pl-4 pr-4 py-3 bg-surface border border-zinc-200 rounded-full font-body-md text-body-md focus:outline-none focus:border-primary-600 focus:ring-1 focus:ring-primary-600 transition-all"
+            />
+            <button
               onClick={handleSend}
               disabled={!inputValue.trim()}
               className={`p-3 rounded-full transition-colors shadow-sm flex items-center justify-center ${
