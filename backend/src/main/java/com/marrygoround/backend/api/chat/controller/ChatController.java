@@ -2,9 +2,11 @@
 package com.marrygoround.backend.api.chat.controller;
 
 import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
+import com.marrygoround.backend.api.chat.dto.response.ChatMessageListResponseDto;
 import com.marrygoround.backend.api.chat.dto.response.ChatMessageResponseDto;
 import com.marrygoround.backend.api.chat.service.ChatService;
 import com.marrygoround.backend.api.chat.dto.response.ChatReadResponseDto;
+import com.marrygoround.backend.api.chat.dto.response.ChatRoomListResponseDto;
 import com.marrygoround.backend.global.response.CommonResponse;
 import com.marrygoround.backend.global.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
@@ -15,18 +17,18 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
-
 import java.security.Principal;
 import java.util.UUID;
 
 @Controller
-@RequestMapping("/api/chat")
+@RequestMapping("/api")
 @RequiredArgsConstructor
 public class ChatController {
 
     private final ChatService chatService;
     private final SimpMessagingTemplate messagingTemplate;
 
+    // WebSocket 메시지 핸들러
     @MessageMapping("/chat/message")
     public void sendMessage(ChatMessageRequestDto request, Principal principal) {
         UUID senderId = UUID.fromString(principal.getName());
@@ -34,17 +36,39 @@ public class ChatController {
         messagingTemplate.convertAndSend("/sub/chat/room/" + request.getChatRoomId(), response);
     }
 
-    @PatchMapping("/rooms/{roomId}/read")
+    @GetMapping("/chat-rooms")
+    @ResponseBody
+    public ResponseEntity<CommonResponse<ChatRoomListResponseDto>> getChatRooms(
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        ChatRoomListResponseDto response = chatService.getChatRooms(userDetails.getUserId(), cursor, size);
+        return ResponseEntity.ok(CommonResponse.success(response));
+    }
+
+    @GetMapping("/chat-rooms/{chatRoomId}/messages")
+    @ResponseBody
+    public ResponseEntity<CommonResponse<ChatMessageListResponseDto>> getMessages(
+            @PathVariable UUID chatRoomId,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "30") int size,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        ChatMessageListResponseDto response = chatService.getMessages(userDetails.getUserId(), chatRoomId, cursor,
+                size);
+        return ResponseEntity.ok(CommonResponse.success(response));
+    }
+
+    @PatchMapping("/chat-rooms/{chatRoomId}/read")
     @ResponseBody
     public ResponseEntity<CommonResponse<ChatReadResponseDto>> readMessages(
-            @PathVariable UUID roomId,
+            @PathVariable UUID chatRoomId,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        ChatReadResponseDto response = chatService.readMessages(userDetails.getUserId(), roomId);
+        ChatReadResponseDto response = chatService.readMessages(userDetails.getUserId(), chatRoomId);
         return ResponseEntity.ok(CommonResponse.success(response));
     }
 
     // TODO: 테스트용 API - 프론트 WebSocket 연동 완료 후 삭제
-    @PostMapping("/messages")
+    @PostMapping("/chat-rooms/{chatRoomId}/messages")
     @ResponseBody
     public ResponseEntity<CommonResponse<ChatMessageResponseDto>> sendMessageRest(
             @RequestBody ChatMessageRequestDto request,
