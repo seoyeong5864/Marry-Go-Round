@@ -76,7 +76,7 @@ export interface VotingSession {
 }
 
 const fallbackSession: FeaturedSession = {
-  id: 'featured-session',
+  id: '00000000-0000-0000-0000-000000000000',
   title: '새로운 인연을 만나보세요.',
   description:
     '끝없는 스와이프 대신, 정해진 시간에 시작되는 온라인 소개팅에 참여해보세요. 몇 가지 질문을 바탕으로 어울리는 상대와 짧지만 의미 있는 대화를 나눌 수 있습니다.',
@@ -255,16 +255,20 @@ const normalizeVotingSession = (session: Partial<VotingSession>): VotingSession 
 
 const shouldUseFallback = (error: unknown) => {
   if (error instanceof ApiError) {
-    return error.status === 404 || error.status === 405;
+    // 🚀 [추가] 400(Invalid Input) 에러도 catch하여 더미 데이터로 폴백되도록 수정 (UUID 포맷팅 또는 DB 세팅 미달 대응)
+    return error.status === 400 || error.status === 404 || error.status === 405;
   }
-
   return error instanceof TypeError;
 };
 
 export const getFeaturedSession = async (): Promise<FeaturedSession> => {
   try {
-    const session = await apiRequest<FeaturedSession>('/api/sessions/featured');
-    return normalizeSession(session);
+    // [임시 차단] 백엔드에 /api/sessions/featured API가 아직 없으므로 404 에러 및 무한 루프 방지를 위해 실제 요청을 주석 처리합니다.
+    // const session = await apiRequest<FeaturedSession>('/api/sessions/featured');
+    // return normalizeSession(session);
+    
+    // 임시로 바로 fallback 데이터를 리턴하도록 우회합니다.
+    return normalizeSession(fallbackSession);
   } catch (error) {
     if (shouldUseFallback(error)) {
       return fallbackSession;
@@ -514,7 +518,11 @@ export interface OpenViduTokenResponse {
 export const getOpenViduToken = async (sessionId: string): Promise<OpenViduTokenResponse> => {
   try {
     // 🚀 실제 백엔드 연동 (주석 해제!)
-    const response = await apiRequest<OpenViduTokenResponse>(`/api/sessions/${sessionId}/entry-token`);
+    const response = await apiRequest<OpenViduTokenResponse>(`/api/sessions/${sessionId}/entry-token`, {
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem('accessToken')}`
+      }
+    });
     return response;
   } catch (error) {
     if (shouldUseFallback(error)) {
@@ -588,4 +596,49 @@ export const cancelSessionApplication = async (): Promise<void> => {
     }
     throw error;
   }
+};
+
+// 7. 현재 라운드 정보 조회
+export interface CurrentRoundResponse {
+  currentRound: number;
+  totalRounds: number;
+  roundStatus: string;
+  remainSeconds: number;
+  opponentUserId: string | null;
+  entryAllowed: boolean;
+  roomType: string;
+}
+
+export const getCurrentRound = async (sessionId: string): Promise<CurrentRoundResponse> => {
+  return await apiRequest<CurrentRoundResponse>(`/api/sessions/${sessionId}/rounds/current`, {
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem('accessToken')}`
+    }
+  });
+};
+
+// 8. 메모 조회 및 작성
+export interface SessionMemoResponse {
+  sessionId: string;
+  content: string;
+  updatedAt: string | null;
+  expiresAt: string;
+}
+
+export const getSessionMemo = async (sessionId: string): Promise<SessionMemoResponse> => {
+  return await apiRequest<SessionMemoResponse>(`/api/sessions/${sessionId}/memo`, {
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem('accessToken')}`
+    }
+  });
+};
+
+export const updateSessionMemo = async (sessionId: string, content: string): Promise<SessionMemoResponse> => {
+  return await apiRequest<SessionMemoResponse>(`/api/sessions/${sessionId}/memo`, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem('accessToken')}`
+    },
+    body: JSON.stringify({ content })
+  });
 };

@@ -130,7 +130,7 @@ export default function App() {
 
       {/* Authenticated Routes with Header Layout */}
       <Route element={<AuthLayout isLoggedIn={isLoggedIn} handleLoginToggle={handleLoginToggle} notificationCount={3} />}>
-        <Route path="/lobby" element={<HomePage onJoin={() => navigate('/waiting-room')} />} />
+        <Route path="/lobby" element={<HomePage onJoin={(id) => id ? navigate('/waiting-room/' + id) : navigate('/waiting-room')} />} />
         
         <Route path="/chats" element={
           <ChatListPage 
@@ -186,11 +186,11 @@ export default function App() {
           />
         } />
 
-        <Route path="/waiting-room" element={
+        <Route path="/waiting-room/:sessionId?" element={
           <VideoWaitingRoom onClose={() => navigate('/lobby')} onEnter={() => navigate('/video-call')} />
         } />
 
-        <Route path="/video-call" element={
+        <Route path="/video-call/:sessionId?" element={
           <VideoCallInterface onExit={() => navigate('/voting')} />
         } />
 
