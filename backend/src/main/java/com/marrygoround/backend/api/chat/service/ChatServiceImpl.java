@@ -15,6 +15,8 @@ import com.marrygoround.backend.api.chat.repository.ChatRoomRepository;
 import com.marrygoround.backend.api.user.entity.User;
 import com.marrygoround.backend.api.user.repository.UserImageRepository;
 import com.marrygoround.backend.api.user.repository.UserRepository;
+import com.marrygoround.backend.api.session.entity.Session;
+import com.marrygoround.backend.api.session.repository.SessionRepository;
 import com.marrygoround.backend.api.vote.entity.Vote;
 import com.marrygoround.backend.api.vote.repository.VoteRepository;
 import com.marrygoround.backend.global.exception.GlobalException;
@@ -36,6 +38,7 @@ public class ChatServiceImpl implements ChatService {
 
     private final ChatMessageRepository chatMessageRepository;
     private final ChatRoomRepository chatRoomRepository;
+    private final SessionRepository sessionRepository;
     private final UserRepository userRepository;
     private final UserImageRepository userImageRepository;
     private final VoteRepository voteRepository;
@@ -212,12 +215,11 @@ public class ChatServiceImpl implements ChatService {
     @Override
     @Transactional
     public void createMatchedRooms(UUID sessionId) {
+        Session session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new GlobalException(ResultCode.SESSION_NOT_FOUND));
+
         // 상호 투표한 쌍 조회 (fromUserId < toUserId 조건으로 중복 쌍 제거)
         List<Vote> mutualVotes = voteRepository.findMutualVotesBySessionId(sessionId);
-
-        if (mutualVotes.isEmpty()) {
-            return;
-        }
 
         LocalDateTime now = LocalDateTime.now();
 
@@ -237,5 +239,8 @@ public class ChatServiceImpl implements ChatService {
                     .lastActivityAt(now)
                     .build());
         }
+
+        // 매칭 쌍이 없어도 처리 완료로 표시해야 스케줄러가 계속 재조회하지 않음
+        session.markChatRoomsCreated();
     }
 }
