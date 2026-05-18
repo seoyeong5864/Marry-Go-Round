@@ -4,7 +4,7 @@ import { useParams } from 'react-router';
 import { apiRequest } from '../../api/http';
 
 interface VoteParticipant {
-  userId: number;
+  userId: string;
   nickname: string;
   representativeImage: string;
 }
@@ -29,10 +29,10 @@ const getVoteData = (sessionId: string) => {
   return apiRequest<VoteScreenData>(`/api/sessions/${sessionId}/vote`);
 };
 
-const submitVote = (sessionId: string, selectedUserIds: number[]) => {
+const submitVote = (sessionId: string, votedUserIds: string[]) => {
   return apiRequest<VoteSubmitResponse>(`/api/sessions/${sessionId}/vote`, {
     method: 'POST',
-    body: JSON.stringify({ selectedUserIds }),
+    body: JSON.stringify({ votedUserIds }),
   });
 };
 
@@ -59,7 +59,7 @@ export function VoteScreen({ sessionId: sessionIdProp }: VoteScreenProps) {
   const [participants, setParticipants] = useState<VoteParticipant[]>([]);
   const [memo, setMemo] = useState('');
   const [voteDeadline, setVoteDeadline] = useState('');
-  const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -120,7 +120,7 @@ export function VoteScreen({ sessionId: sessionIdProp }: VoteScreenProps) {
     return () => window.clearInterval(timerId);
   }, [voteDeadline, isSubmitted]);
 
-  const handleParticipantToggle = (userId: number) => {
+  const handleParticipantToggle = (userId: string) => {
     setSelectedUserIds((prevSelectedIds) => {
       if (prevSelectedIds.includes(userId)) {
         return prevSelectedIds.filter((selectedId) => selectedId !== userId);
@@ -288,4 +288,3 @@ export function VoteScreen({ sessionId: sessionIdProp }: VoteScreenProps) {
     </div>
   );
 }
-
