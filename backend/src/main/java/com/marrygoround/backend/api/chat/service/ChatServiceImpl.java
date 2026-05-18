@@ -15,8 +15,6 @@ import com.marrygoround.backend.api.chat.repository.ChatRoomRepository;
 import com.marrygoround.backend.api.user.entity.User;
 import com.marrygoround.backend.api.user.repository.UserImageRepository;
 import com.marrygoround.backend.api.user.repository.UserRepository;
-import com.marrygoround.backend.api.vote.entity.Vote;
-import com.marrygoround.backend.api.vote.repository.VoteRepository;
 import com.marrygoround.backend.global.exception.GlobalException;
 import com.marrygoround.backend.global.response.ResultCode;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +37,6 @@ public class ChatServiceImpl implements ChatService {
     private final ChatRoomRepository chatRoomRepository;
     private final UserRepository userRepository;
     private final UserImageRepository userImageRepository;
-    private final VoteRepository voteRepository;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -177,7 +175,7 @@ public class ChatServiceImpl implements ChatService {
         List<ChatMessage> unreadMessages = chatMessageRepository
                 .findByChatRoomIdAndSenderIdNotAndReadAtIsNull(chatRoomId, userId);
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
         unreadMessages.forEach(message -> message.markAsRead(now));
 
         return ChatReadResponseDto.builder()
@@ -198,7 +196,7 @@ public class ChatServiceImpl implements ChatService {
                 .build();
 
         ChatMessage saved = chatMessageRepository.save(message);
-        chatRoom.updateLastActivityAt(LocalDateTime.now());
+        chatRoom.updateLastActivityAt(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
 
         return ChatMessageResponseDto.builder()
                 .messageId(saved.getId())
@@ -209,33 +207,4 @@ public class ChatServiceImpl implements ChatService {
                 .build();
     }
 
-    @Override
-    @Transactional
-    public void createMatchedRooms(UUID sessionId) {
-        // 상호 투표한 쌍 조회 (fromUserId < toUserId 조건으로 중복 쌍 제거)
-        List<Vote> mutualVotes = voteRepository.findMutualVotesBySessionId(sessionId);
-
-        if (mutualVotes.isEmpty()) {
-            return;
-        }
-
-        LocalDateTime now = LocalDateTime.now();
-
-        for (Vote vote : mutualVotes) {
-            UUID userAId = vote.getFromUserId();
-            UUID userBId = vote.getToUserId();
-
-            // 이미 채팅방이 존재하면 중복 생성 방지
-            if (chatRoomRepository.existsBySessionIdAndUserAIdAndUserBId(sessionId, userAId, userBId)) {
-                continue;
-            }
-
-            chatRoomRepository.save(ChatRoom.builder()
-                    .sessionId(sessionId)
-                    .userAId(userAId)
-                    .userBId(userBId)
-                    .lastActivityAt(now)
-                    .build());
-        }
-    }
 }

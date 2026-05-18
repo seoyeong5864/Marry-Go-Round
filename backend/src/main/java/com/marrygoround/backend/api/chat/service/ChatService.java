@@ -13,5 +13,4 @@ public interface ChatService {
     ChatReadResponseDto readMessages(UUID userId, UUID chatRoomId);
     ChatMessageListResponseDto getMessages(UUID userId, UUID chatRoomId, String cursor, int size);
     ChatRoomListResponseDto getChatRooms(UUID userId, String cursor, int size);
-    void createMatchedRooms(UUID sessionId);
 }
