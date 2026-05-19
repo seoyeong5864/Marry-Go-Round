@@ -20,17 +20,23 @@ interface VideoCallInterfaceProps {
 }
 
 // ─── OpenVidu Video Component (UI 비율 파괴 방지용) ──────────
-function OpenViduVideo({ streamManager }: { streamManager: Publisher | Subscriber }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    if (streamManager && videoRef.current) {
-      streamManager.addVideoElement(videoRef.current);
+function OpenViduVideo({ streamManager, muted = false }: { streamManager: Publisher | Subscriber; muted?: boolean }) {
+  const videoRef = useCallback((node: HTMLVideoElement | null) => {
+    if (node && streamManager) {
+      streamManager.addVideoElement(node);
     }
   }, [streamManager]);
 
   // 🚀 핵심: absolute inset-0 w-full h-full object-cover로 찌그러짐 원천 차단!
-  return <video autoPlay={true} ref={videoRef} className="absolute inset-0 w-full h-full object-cover" />;
+  return (
+    <video
+      autoPlay={true}
+      playsInline={true}
+      muted={muted}
+      ref={videoRef}
+      className="absolute inset-0 w-full h-full object-cover"
+    />
+  );
 }
 
 // ─── Mock Data (나중에 프로필 API 연동 시 교체) ────────────────
@@ -166,13 +172,22 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
 
         // 3. 누군가(상대방) 방에 들어오면 화면(Subscriber) 연결
         mySession.on('streamCreated', (event) => {
-          const sub = mySession.subscribe(event.stream, undefined);
+          console.log('OpenVidu streamCreated event fired:', event.stream.streamId);
+          const sub = mySession.subscribe(event.stream, undefined, {
+            subscribeToAudio: true,
+            subscribeToVideo: true,
+          });
           setSubscriber(sub);
         });
 
         // 상대방이 나가면 화면 지우기
-        mySession.on('streamDestroyed', () => {
+        mySession.on('streamDestroyed', (event) => {
+          console.log('OpenVidu streamDestroyed event fired:', event.stream.streamId);
           setSubscriber(undefined);
+        });
+
+        mySession.on('exception', (exception) => {
+          console.warn('OpenVidu exception occurred:', exception);
         });
 
         // 4. 내 카메라 켜서(Publisher) 준비하기 (방 접속 실패해도 내 화면은 나오도록 먼저 켭니다!)
@@ -336,7 +351,7 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
           {/* 🚀 상대방 비디오 (Subscriber) */}
           <div className="relative flex-1 overflow-hidden rounded-[20px] bg-gradient-to-br from-purple-900 via-purple-700 to-indigo-800 min-h-0">
             {subscriber ? (
-              <OpenViduVideo streamManager={subscriber} />
+              <OpenViduVideo streamManager={subscriber} muted={false} />
             ) : (
               <div className="absolute inset-0 flex flex-col items-center justify-center opacity-30 select-none">
                 <span className="material-symbols-outlined text-[80px] text-white">person</span>
@@ -360,7 +375,7 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
           {/* 🚀 내 비디오 (Publisher) */}
           <div className="relative flex-1 overflow-hidden rounded-[20px] bg-gradient-to-br from-slate-700 via-blue-900 to-slate-800 min-h-0">
             {publisher ? (
-              <OpenViduVideo streamManager={publisher} />
+              <OpenViduVideo streamManager={publisher} muted={true} />
             ) : (
               <div className="absolute inset-0 flex flex-col items-center justify-center opacity-30 select-none">
                 <span className="material-symbols-outlined text-[80px] text-white">videocam</span>
