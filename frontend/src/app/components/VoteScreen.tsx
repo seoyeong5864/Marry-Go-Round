@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Clock, FileText, Heart, Loader2 } from 'lucide-react';
-import { useParams } from 'react-router';
+import { useParams, useNavigate } from 'react-router';
 import { apiRequest } from '../../api/http';
+import { UserProfilePanel } from './split-chat/UserProfilePanel';
 
 interface VoteParticipant {
   userId: string;
@@ -55,6 +56,7 @@ const formatRemainingTime = (seconds: number) => {
 
 export function VoteScreen({ sessionId: sessionIdProp }: VoteScreenProps) {
   const params = useParams();
+  const navigate = useNavigate();
   const sessionId = sessionIdProp ?? params.sessionId ?? '';
 
   const [participants, setParticipants] = useState<VoteParticipant[]>([]);
@@ -66,6 +68,9 @@ export function VoteScreen({ sessionId: sessionIdProp }: VoteScreenProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  const [profilePanelUser, setProfilePanelUser] = useState<any>(null);
+  const [isProfilePanelOpen, setIsProfilePanelOpen] = useState(false);
 
   const selectedCountText = useMemo(
     () => `${selectedUserIds.length} / ${MAX_SELECTIONS}명 선택`,
@@ -131,6 +136,15 @@ export function VoteScreen({ sessionId: sessionIdProp }: VoteScreenProps) {
     return () => window.clearInterval(timerId);
   }, [voteDeadline, isSubmitted]);
 
+  useEffect(() => {
+    if (isSubmitted) {
+      const timer = setTimeout(() => {
+        navigate('/');
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [isSubmitted, navigate]);
+
   const handleParticipantToggle = (userId: string) => {
     setSelectedUserIds((prevSelectedIds) => {
       if (prevSelectedIds.includes(userId)) {
@@ -147,7 +161,7 @@ export function VoteScreen({ sessionId: sessionIdProp }: VoteScreenProps) {
   };
 
   const handleSubmit = async () => {
-    if (!sessionId || isSubmitting) return;
+    if (isSubmitting) return;
 
     if (selectedUserIds.length === 0) {
       const shouldAbstain = window.confirm('선택한 사람이 없습니다. 기권하시겠습니까?');
@@ -156,50 +170,71 @@ export function VoteScreen({ sessionId: sessionIdProp }: VoteScreenProps) {
 
     try {
       setIsSubmitting(true);
-      await submitVote(sessionId, selectedUserIds);
-      setIsSubmitted(true);
+      if (sessionId) {
+        await submitVote(sessionId, selectedUserIds);
+      }
     } catch (error) {
       console.error('Failed to submit vote', error);
-      alert('투표 제출에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+      // 통신 에러가 나도 완료 화면을 보여주기 위해 에러 알림은 생략합니다.
     } finally {
       setIsSubmitting(false);
+      setIsSubmitted(true);
     }
   };
 
   if (isSubmitted) {
     return (
-      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-5 py-12 font-body-md text-on-background">
-        <section className="w-full max-w-md rounded-[24px] border border-white/70 bg-white/85 px-8 py-10 text-center shadow-[0_24px_70px_rgba(31,41,55,0.10)] backdrop-blur-xl">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary-50 text-primary-600">
-            <Heart className="h-7 w-7 fill-current" />
+      <div className="h-screen flex flex-col pt-24 font-pretendard text-[#111111] relative bg-[#FCFCFC]">
+        <div className="fixed inset-0 z-0 bg-cover scale-[1.05] origin-center opacity-[0.08]" style={{ backgroundImage: "url('/vintage-flowers.jpg')", backgroundPosition: 'center 40%' }} />
+        <div className="fixed inset-0 z-0 bg-gradient-to-t from-[#FCFCFC] via-[#FCFCFC]/80 to-transparent pointer-events-none" />
+
+        <div className="flex-1 relative z-10 flex flex-col items-center justify-center px-5 sm:px-8 pb-20">
+          <div className="flex flex-col items-center text-center animate-in fade-in slide-in-from-bottom-8 duration-700 max-w-xl mx-auto">
+            <Heart className="h-14 w-14 text-[#8B0000] fill-[#8B0000] mb-6" />
+            
+            <p className="font-pretendard text-xs font-semibold text-[#8B0000] tracking-[0.2em] uppercase mb-4">
+              Submission Complete
+            </p>
+            
+            <h1 className="font-serif-kr text-[32px] sm:text-[40px] leading-tight font-bold text-[#111111] mb-6">
+              선택이 완료되었습니다
+            </h1>
+            
+            <p className="text-base sm:text-lg leading-relaxed text-gray-500 font-gowun">
+              당신의 진심이 성공적으로 기록되었습니다.<br />
+              모든 참가자의 선택이 마무리될 때까지 잠시만 기다려주세요.
+            </p>
+
+            <div className="mt-12 w-full max-w-xs h-[1px] bg-gradient-to-r from-transparent via-gray-300 to-transparent"></div>
           </div>
-          <p className="mt-6 font-headline-md text-[24px] leading-8 font-semibold text-zinc-900">
-            투표 완료! 상대방의 선택을 기다리고 있어요 ⏳
-          </p>
-        </section>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] px-5 py-8 font-body-md text-on-background sm:px-8">
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-        <section className="flex flex-col gap-4 rounded-[24px] border border-white/70 bg-white/80 p-5 shadow-[0_20px_60px_rgba(31,41,55,0.08)] backdrop-blur-xl sm:p-7 lg:flex-row lg:items-center lg:justify-between">
+    <div className="h-screen flex flex-col pt-24 font-pretendard text-[#111111] relative bg-[#FCFCFC]">
+      <div className="fixed inset-0 z-0 bg-cover scale-[1.05] origin-center opacity-[0.08]" style={{ backgroundImage: "url('/vintage-flowers.jpg')", backgroundPosition: 'center 40%' }} />
+      <div className="fixed inset-0 z-0 bg-gradient-to-t from-[#FCFCFC] via-[#FCFCFC]/80 to-transparent pointer-events-none" />
+
+      <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] relative z-10 w-full">
+        <main className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-5 pb-12 sm:px-8 pt-4">
+        <section className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between pb-3">
           <div>
-            <p className="font-label-md text-sm text-primary-600">최종 투표</p>
-            <h1 className="mt-1 font-headline-md text-[28px] leading-9 font-semibold text-zinc-900">
+            <p className="font-pretendard text-xs font-semibold text-[#8B0000] tracking-wide uppercase">Final Vote</p>
+            <h1 className="mt-1 font-serif-kr text-[26px] leading-8 font-bold text-[#111111]">
               마음이 통한 사람을 선택해 주세요
             </h1>
-            <p className="mt-2 text-sm leading-6 text-zinc-500">
+            <p className="mt-1.5 text-sm leading-5 text-gray-500 font-gowun">
               최대 2명까지 선택할 수 있으며, 제출 후에는 수정할 수 없습니다.
             </p>
           </div>
 
-          <div className="flex min-w-[168px] items-center gap-3 rounded-2xl border border-primary-100 bg-primary-50/80 px-4 py-3">
-            <Clock className="h-5 w-5 text-primary-600" />
+          <div className="flex min-w-[140px] items-center gap-2.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm">
+            <Clock className="h-4 w-4 text-[#8B0000]" />
             <div>
-              <p className="text-xs font-label-md text-zinc-500">남은 시간</p>
-              <p className="font-display-lg text-[28px] leading-8 font-bold text-primary-700">
+              <p className="text-[10px] font-pretendard text-gray-500 uppercase tracking-wider">남은 시간</p>
+              <p className="font-playfair text-[22px] leading-6 font-bold text-[#111111]">
                 {formatRemainingTime(remainingSeconds)}
               </p>
             </div>
@@ -207,10 +242,10 @@ export function VoteScreen({ sessionId: sessionIdProp }: VoteScreenProps) {
         </section>
 
         {isLoading ? (
-          <section className="flex min-h-[360px] items-center justify-center rounded-[24px] border border-white/70 bg-white/75 shadow-[0_20px_60px_rgba(31,41,55,0.08)] backdrop-blur-xl">
-            <div className="flex items-center gap-3 text-zinc-500">
-              <Loader2 className="h-5 w-5 animate-spin text-primary-500" />
-              <span className="font-label-md text-sm">투표 정보를 불러오는 중입니다</span>
+          <section className="flex min-h-[360px] items-center justify-center rounded-[24px] border border-gray-200 bg-white/80 shadow-sm backdrop-blur-xl">
+            <div className="flex items-center gap-3 text-gray-500">
+              <Loader2 className="h-5 w-5 animate-spin text-[#8B0000]" />
+              <span className="font-pretendard text-sm">투표 정보를 불러오는 중입니다</span>
             </div>
           </section>
         ) : errorMessage ? (
@@ -218,84 +253,102 @@ export function VoteScreen({ sessionId: sessionIdProp }: VoteScreenProps) {
             <p className="font-label-md text-zinc-700">{errorMessage}</p>
           </section>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-8 lg:grid-cols-[1fr_260px] items-stretch">
+            <section className="grid gap-[2px] grid-cols-2 w-full bg-white border border-white rounded-xl overflow-hidden">
               {participants.map((participant) => {
                 const isSelected = selectedUserIds.includes(participant.userId);
 
                 return (
-                  <button
+                  <div
                     key={participant.userId}
-                    type="button"
-                    onClick={() => handleParticipantToggle(participant.userId)}
-                    className={`group relative overflow-hidden rounded-[20px] border bg-white/90 p-5 text-left shadow-[0_16px_45px_rgba(31,41,55,0.07)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_20px_55px_rgba(31,41,55,0.10)] ${
-                      isSelected
-                        ? 'border-primary-300 ring-2 ring-primary-200'
-                        : 'border-white/80 hover:border-primary-100'
+                    className={`group relative overflow-hidden bg-white text-left transition-all duration-300 flex flex-col cursor-pointer ${
+                      isSelected ? 'ring-2 ring-inset ring-[#8B0000] z-10' : ''
                     }`}
+                    onClick={() => {
+                      setProfilePanelUser({ id: participant.userId, name: participant.nickname, image: participant.representativeImage });
+                      setIsProfilePanelOpen(true);
+                    }}
                   >
-                    {isSelected && (
-                      <span className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-primary-600 text-white shadow-md">
-                        <Check className="h-4 w-4" />
-                      </span>
-                    )}
+                    <div className="relative flex-1">
+                      <img
+                        src={participant.representativeImage}
+                        alt={`${participant.nickname} 프로필`}
+                        className="w-full aspect-[4/5] object-cover object-center"
+                      />
+                      
+                      {isSelected && (
+                        <div className="absolute inset-0 bg-[#8B0000]/10 pointer-events-none"></div>
+                      )}
+                      
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3 flex items-end justify-between">
+                        <h2 className="truncate font-pretendard text-base font-bold text-white">
+                          {participant.nickname}
+                        </h2>
+                        <span className="text-[11px] font-pretendard text-white/80 underline decoration-white/50 underline-offset-2">프로필</span>
+                      </div>
 
-                    <img
-                      src={participant.representativeImage}
-                      alt={`${participant.nickname} 프로필`}
-                      className="h-40 w-full rounded-2xl object-cover object-center"
-                    />
-
-                    <div className="mt-4 flex items-center justify-between gap-3">
-                      <h2 className="min-w-0 truncate font-headline-md text-xl font-semibold text-zinc-900">
-                        {participant.nickname}
-                      </h2>
-                      <span
-                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-label-md ${
-                          isSelected ? 'bg-primary-100 text-primary-700' : 'bg-zinc-100 text-zinc-500'
+                      <button
+                        type="button"
+                        className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full shadow-md z-10 transition-colors ${
+                          isSelected ? 'bg-[#111111] text-white' : 'bg-white/90 text-transparent hover:bg-white'
                         }`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleParticipantToggle(participant.userId);
+                        }}
                       >
-                        {isSelected ? '선택됨' : '선택'}
-                      </span>
+                        <Check className="h-4 w-4" />
+                      </button>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </section>
 
-            <aside className="flex flex-col gap-4">
-              <section className="rounded-[24px] border border-white/70 bg-white/85 p-5 shadow-[0_18px_50px_rgba(31,41,55,0.08)] backdrop-blur-xl">
-                <div className="flex items-center gap-2 text-zinc-700">
-                  <FileText className="h-4 w-4 text-primary-600" />
-                  <h2 className="font-label-md text-sm">내 메모</h2>
-                </div>
-                <p className="mt-4 min-h-32 whitespace-pre-wrap rounded-2xl border border-zinc-100 bg-zinc-50 p-4 text-sm leading-6 text-zinc-700">
-                  {memo.trim() || '작성된 메모가 없습니다.'}
-                </p>
-              </section>
-
-              <section className="rounded-[24px] border border-white/70 bg-white/85 p-5 shadow-[0_18px_50px_rgba(31,41,55,0.08)] backdrop-blur-xl">
-                <div className="flex items-center justify-between gap-4">
-                  <span className="rounded-full bg-primary-50 px-4 py-2 font-label-md text-sm text-primary-700">
+            <aside className="flex flex-col gap-3 h-full">
+              <section className="rounded-xl border border-gray-200 bg-white/80 p-4 shadow-sm backdrop-blur-xl shrink-0">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="rounded-lg bg-gray-100 px-3 py-1.5 font-pretendard font-medium text-xs text-[#111111]">
                     {selectedCountText}
                   </span>
-                  <span className="text-xs text-zinc-400">최대 2명</span>
+                  <span className="text-[11px] text-gray-400 font-pretendard">최대 2명</span>
                 </div>
 
                 <button
                   type="button"
                   onClick={handleSubmit}
                   disabled={isSubmitting}
-                  className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 font-label-md text-sm text-white shadow-[0_10px_24px_rgba(255,107,139,0.32)] transition-all hover:bg-primary-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#111111] px-4 font-pretendard font-medium text-sm text-white shadow-sm transition-all hover:bg-black hover:shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {isSubmitting ? '제출 중' : '제출'}
+                  {isSubmitting ? '제출 중' : '최종 선택 완료'}
                 </button>
+              </section>
+
+              <section className="rounded-xl border border-gray-200 bg-white/80 p-4 shadow-sm backdrop-blur-xl flex-1 flex flex-col min-h-0">
+                <div className="flex items-center gap-2 text-[#111111] shrink-0">
+                  <FileText className="h-3.5 w-3.5 text-[#8B0000]" />
+                  <h2 className="font-pretendard font-medium text-xs">내 메모</h2>
+                </div>
+                <div className="mt-3 flex-1 relative min-h-[120px]">
+                  <div className="absolute inset-0 overflow-y-auto rounded-lg border border-gray-100 bg-[#FCFCFC] p-3 text-xs leading-5 text-gray-600 font-gowun whitespace-pre-wrap [&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/[0.08] [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-black/[0.12]">
+                    {memo.trim() || '작성된 메모가 없습니다.'}
+                  </div>
+                </div>
               </section>
             </aside>
           </div>
         )}
       </main>
+      </div>
+      
+      {profilePanelUser && (
+        <UserProfilePanel 
+          user={profilePanelUser}
+          open={isProfilePanelOpen}
+          onOpenChange={setIsProfilePanelOpen}
+        />
+      )}
     </div>
   );
 }

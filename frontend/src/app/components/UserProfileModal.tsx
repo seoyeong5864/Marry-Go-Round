@@ -67,7 +67,7 @@ export function UserProfileModal({
   const repImage = profileData?.images?.find(img => img.isRepresentative)?.imageUrl || profileData?.images?.[0]?.imageUrl;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
       <div 
         className="bg-white w-full max-w-sm rounded-[24px] overflow-hidden shadow-2xl relative animate-in fade-in zoom-in-95 duration-200"
         onClick={e => e.stopPropagation()}
