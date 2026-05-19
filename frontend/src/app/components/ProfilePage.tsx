@@ -72,7 +72,7 @@ interface ProfilePageProps {
   isLoggedIn: boolean;
   onLoginToggle: () => void;
   notificationCount?: number;
-  onNotificationNavigate?: (route: string) => void;
+  onNotificationNavigate?: (target: import('../../api/notification').NotificationNavigateTarget) => void;
 }
 
 interface DropdownSelectProps {

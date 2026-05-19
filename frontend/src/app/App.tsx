@@ -18,6 +18,7 @@ import { LoginPage } from './components/LoginPage';
 import { HomePage } from './components/HomePage';
 import { CareerVerificationPage } from './components/CareerVerificationPage';
 import { SignupSuccessPage } from './components/SignupSuccessPage';
+import type { NotificationNavigateTarget } from '../api/notification';
 
 function AuthLayout({
   isLoggedIn,
@@ -40,17 +41,8 @@ function AuthLayout({
     return 'home';
   };
 
-  const handleNotificationNavigate = (route: string) => {
-    const sessionId = getActiveSessionId();
-    if (route === 'splitChat') navigate('/split-chat');
-    else if (route === 'profile') navigate('/profile');
-    else if (route === 'waitingRoom') {
-      navigate(sessionId ? `/waiting-room/${sessionId}` : '/lobby');
-    } else if (route === 'videoCall') {
-      navigate(sessionId ? `/video-call/${sessionId}` : '/lobby');
-    } else if (route === 'voting') {
-      navigate(sessionId ? `/voting/${sessionId}` : '/lobby');
-    } else navigate('/lobby');
+  const handleNotificationNavigate = (target: NotificationNavigateTarget) => {
+    navigateFromNotification(navigate, target);
   };
 
   return (
@@ -70,6 +62,36 @@ function AuthLayout({
       <Outlet />
     </div>
   );
+}
+
+function navigateFromNotification(
+  navigate: ReturnType<typeof useNavigate>,
+  { route, chatRoomId }: NotificationNavigateTarget,
+) {
+  const sessionId = getActiveSessionId();
+  if (route === 'splitChat') {
+    navigate(
+      chatRoomId ? `/split-chat?room=${encodeURIComponent(chatRoomId)}` : '/split-chat',
+    );
+    return;
+  }
+  if (route === 'profile') {
+    navigate('/profile');
+    return;
+  }
+  if (route === 'waitingRoom') {
+    navigate(sessionId ? `/waiting-room/${sessionId}` : '/lobby');
+    return;
+  }
+  if (route === 'videoCall') {
+    navigate(sessionId ? `/video-call/${sessionId}` : '/lobby');
+    return;
+  }
+  if (route === 'voting') {
+    navigate(sessionId ? `/voting/${sessionId}` : '/lobby');
+    return;
+  }
+  navigate('/lobby');
 }
 
 export default function App() {
@@ -159,7 +181,7 @@ export default function App() {
             onPasswordResetClick={() => navigate('/password-reset')}
             isLoggedIn={isLoggedIn}
             onLoginToggle={handleLoginToggle}
-            onNotificationNavigate={(route) => navigate('/' + route)}
+            onNotificationNavigate={(target) => navigateFromNotification(navigate, target)}
           />
         } />
 
@@ -180,7 +202,7 @@ export default function App() {
             onPasswordResetClick={() => navigate('/password-reset')}
             isLoggedIn={isLoggedIn}
             onLoginToggle={handleLoginToggle}
-            onNotificationNavigate={(route) => navigate('/' + route)}
+            onNotificationNavigate={(target) => navigateFromNotification(navigate, target)}
           />
         } />
 
