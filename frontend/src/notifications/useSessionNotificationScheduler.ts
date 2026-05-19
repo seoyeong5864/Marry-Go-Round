@@ -47,7 +47,7 @@ export function useSessionNotificationScheduler(sessionId: string | null, enable
         const serverNow = new Date(timer.serverTime).getTime();
         const skew = Date.now() - serverNow;
         const scheduledAt = new Date(timer.scheduledAt).getTime();
-        const roundMs = timer.roundDurationMin * 60_000;
+        const roundMs = timer.roundDurationSec * 1_000;
 
         const push = (
           fireAt: number,
