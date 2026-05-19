@@ -25,15 +25,7 @@ export function SplitChatInterface() {
       },
       reconnectDelay: 5000,
       onConnect: () => {
-        console.log('STOMP connected');
         setIsConnected(true);
-      },
-      onStompError: (frame) => {
-        console.error('STOMP error:', frame.headers['message']);
-        console.error('STOMP detail:', frame.body);
-      },
-      onWebSocketError: (error) => {
-        console.error('WebSocket error:', error);
       },
     });
 

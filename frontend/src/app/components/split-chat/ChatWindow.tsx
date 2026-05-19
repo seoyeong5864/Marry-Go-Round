@@ -63,31 +63,12 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
 
   // 채팅방 입장 시 구독, 퇴장/변경 시 구독 해제
   useEffect(() => {
-    console.log('[SUBSCRIBE EFFECT] 실행');
-    console.log('isConnected:', isConnected);
-    console.log('selectedRoomId:', selectedUser?.roomId);
-    console.log('stompClient.current:', stompClient.current);
-    console.log('client.connected:', stompClient.current?.connected);
-
     const roomId = selectedUser?.roomId;
-    if (!roomId) {
-      console.log('[SUBSCRIBE] roomId 없음');
-      return;
-    }
-    if (!isConnected) {
-      console.log('[SUBSCRIBE] isConnected false');
-      return;
-    }
-    if (!stompClient.current || !stompClient.current.connected) {
-      console.log('[SUBSCRIBE] stompClient 연결 안 됨');
-      return;
-    }
+    if (!roomId || !isConnected) return;
+    if (!stompClient.current || !stompClient.current.connected) return;
 
     const subscribePath = `/sub/chat/room/${roomId}`;
-    console.log('[SUBSCRIBE] 구독 시작:', subscribePath);
-
     const subscription = stompClient.current.subscribe(subscribePath, (frame) => {
-      console.log('[MESSAGE 수신]', frame.body);
       const msg = JSON.parse(frame.body);
       const myUserId = getMyUserId();
       const date = new Date(msg.sentAt);
@@ -119,7 +100,6 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
     });
 
     return () => {
-      console.log('[SUBSCRIBE] 구독 해제:', subscribePath);
       subscription.unsubscribe();
     };
   }, [selectedUser?.roomId, isConnected]);
@@ -183,10 +163,6 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
     }
 
     const messageText = inputValue.trim();
-    console.log('[SEND] isConnected:', isConnected);
-    console.log('[SEND] client.connected:', client?.connected);
-    console.log('[SEND] roomId:', selectedUser.roomId);
-    console.log('[SEND] destination:', `/pub/chatrooms/${selectedUser.roomId}/messages`);
     const clientMessageId = crypto.randomUUID();
     const now = new Date();
     const tempMessage: ChatMessage = {
