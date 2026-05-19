@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Tag(name = "test-setup-controller")
@@ -87,10 +88,14 @@ public class TestSetupController {
             @Parameter(description = "테스트 라운드 진행 시간(분)", example = "1")
             @RequestParam(defaultValue = "1") int roundDurationMin,
             @Parameter(description = "테스트 총 라운드 수", example = "4")
-            @RequestParam(defaultValue = "4") int totalRounds
+            @RequestParam(defaultValue = "4") int totalRounds,
+            @Parameter(description = "대기방 오픈 시각 (ISO 8601, 미입력 시 즉시 오픈)", example = "2026-05-19T15:30:00")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime scheduledAt,
+            @Parameter(description = "대기방 지속 시간(분) — 이 시간 후 1회차 라운드가 시작됩니다", example = "2")
+            @RequestParam(defaultValue = "10") int waitingRoomMinutes
     ) {
         return ResponseEntity.ok(CommonResponse.success(
-                testSetupService.setup(sessionId, roundDurationMin, totalRounds)
+                testSetupService.setup(sessionId, roundDurationMin, totalRounds, scheduledAt, waitingRoomMinutes)
         ));
     }
 }
