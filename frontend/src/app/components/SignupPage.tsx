@@ -368,193 +368,221 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
     formData.gender !== '' &&
     formData.availableTime !== '';
 
+  const inputClass = (isError?: boolean, isSuccess?: boolean) => `
+    block w-full px-4 py-3 rounded-xl border bg-white/50 backdrop-blur-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:ring-2 transition-all font-pretendard text-sm shadow-[inset_0_2px_4px_rgba(0,0,0,0.01)]
+    ${isError 
+      ? 'border-red-300 focus:ring-red-100 focus:border-red-500' 
+      : isSuccess 
+        ? 'border-[#8B0000] focus:ring-[#8B0000]/10 focus:border-[#8B0000]' 
+        : 'border-rose-200/65 hover:border-rose-300 focus:ring-[#8B0000]/10 focus:border-[#8B0000]'
+    }
+  `.trim();
+
   return (
-    <div className="bg-transparent text-on-background font-body-md min-h-screen flex flex-col">
+    <div className="bg-[#FCFCFC] text-zinc-900 font-pretendard min-h-screen flex flex-col relative overflow-hidden">
+      <style>{`
+        @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;700;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap');
+
+        .font-pretendard { font-family: 'Pretendard', sans-serif; }
+        .font-playfair { font-family: 'Playfair Display', serif; }
+        .font-serif-kr { font-family: 'Noto Serif KR', serif; }
+        .font-gowun { font-family: 'Gowun Batang', serif; }
+      `}</style>
       <OcrResultModal
         open={ocrModalOpen}
         onOpenChange={setOcrModalOpen}
         status={idAnalysisStatus}
       />
-      <header className="bg-white/70 backdrop-blur-md fixed top-0 w-full z-50 border-b border-white/50 shadow-sm flex justify-between items-center px-6 h-16 mx-auto transition-all">
-        <div className="flex items-center gap-2 cursor-pointer" onClick={onBack}>
-          <img src="/logo.png" alt="Marry Go Round 로고" className="h-8 w-auto object-contain" />
-          <span className="text-xl font-bold tracking-tight text-primary-600 font-display-lg hidden md:block">Marry Go Round</span>
+      
+      {/* Decorative background blobs - 로그인 페이지 스타일과 통일 */}
+      <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-primary-300 rounded-full mix-blend-multiply filter blur-[120px] opacity-35 animate-blob pointer-events-none"></div>
+      <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-pink-300 rounded-full mix-blend-multiply filter blur-[120px] opacity-35 animate-blob animation-delay-2000 pointer-events-none"></div>
+
+      <header className="bg-white/40 backdrop-blur-md fixed top-0 w-full z-50 border-b border-white/50 shadow-sm flex justify-between items-center px-8 h-20 mx-auto">
+        <div className="flex items-center gap-2 cursor-pointer transition-opacity hover:opacity-80 active:scale-95" onClick={onBack}>
+          <img src="/main-logo.png" alt="Marry Go Round 로고" className="h-16 w-auto object-contain" />
         </div>
-        <nav className="hidden md:flex gap-6 items-center">
-          <button onClick={onLogin} className="font-headline-md text-sm font-medium text-on-surface-variant hover:text-primary-600 transition-colors active:opacity-80">
-            로그인
+        <nav className="flex gap-6 items-center">
+          <button onClick={onLogin} className="font-pretendard text-[16px] md:text-[18px] font-medium text-[#111111] hover:text-[#8B0000] transition-colors">
+            Log in
           </button>
         </nav>
       </header>
 
-      <main className="flex-grow flex justify-center items-center p-6 lg:p-12 pt-24 min-h-screen relative bg-gradient-to-br from-primary-50 via-white to-primary-100 overflow-hidden">
-        {/* Decorative blobs */}
-        <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-primary-300 rounded-full mix-blend-multiply filter blur-[100px] opacity-40 animate-blob"></div>
-        <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-pink-300 rounded-full mix-blend-multiply filter blur-[100px] opacity-40 animate-blob animation-delay-2000"></div>
+      <main className="flex-grow flex items-center justify-center p-6 pt-28 pb-16 relative z-10 w-full bg-gradient-to-br from-primary-50 via-white to-primary-100">
+        <div className="w-full max-w-4xl bg-white/60 backdrop-blur-2xl border border-white/60 shadow-[0_8px_40px_rgb(0,0,0,0.06)] rounded-[2.5rem] p-8 sm:p-12 animate-in slide-in-from-bottom-12 fade-in duration-1000">
+          
+          {/* Step Progress Bar */}
+          <div className="mb-10">
+            <div className="flex justify-between items-center mb-3">
+              <span className="font-pretendard text-xs font-bold text-zinc-400 tracking-wider uppercase">Step {currentStep} of 3</span>
+              <span className="font-playfair italic text-sm text-[#8B0000] font-semibold">
+                {currentStep === 1 ? 'Account & Personal Details' : currentStep === 2 ? 'Identity Verification' : 'Profile Photos'}
+              </span>
+            </div>
+            <div className="w-full bg-zinc-200/60 rounded-full h-1.5 overflow-hidden">
+              <div 
+                className="bg-[#8B0000] h-1.5 rounded-full transition-all duration-500 ease-in-out" 
+                style={{ width: `${(currentStep / 3) * 100}%` }}
+              />
+            </div>
+          </div>
 
-        <div className="w-full max-w-4xl bg-white/60 backdrop-blur-2xl border border-white/60 shadow-[0_8px_40px_rgb(0,0,0,0.06)] rounded-[2.5rem] overflow-hidden flex flex-col z-10 animate-in slide-in-from-bottom-12 fade-in duration-1000 mt-8 mb-12">
-          <div className="w-full flex flex-col justify-center bg-transparent">
-            <div className="w-full max-w-5xl mx-auto p-8 sm:p-12 lg:p-16">
+          <form onSubmit={handleNext} className="space-y-8">
             {currentStep === 1 && (
-              <div className="mb-10">
-                <h2 className="font-headline-md text-headline-md text-on-surface">계정 만들기</h2>
-                <p className="mt-2 font-body-lg text-body-lg text-on-surface-variant">1 / 3단계</p>
-              </div>
-            )}
+              <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-x-12 gap-y-8 animate-in slide-in-from-right-8 fade-in duration-500">
+                <div className="space-y-6">
+                  <h3 className="font-playfair italic text-xl border-b border-rose-100 pb-2 text-[#8B0000] font-bold">Account Info</h3>
 
-            <form onSubmit={handleNext} className="space-y-8">
-              {currentStep === 1 && (
-                <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-x-12 gap-y-8 animate-in slide-in-from-right-8 fade-in duration-500">
-                  <div className="space-y-6">
-                    <h3 className="font-headline-md text-xl border-b border-surface-variant pb-2 text-on-surface">계정 정보</h3>
-
-                    <div className="space-y-4">
-                      <div>
-                        <label className="block font-label-md text-label-md text-on-surface mb-1" htmlFor="email-address">이메일 <span className="text-red-500">*</span></label>
-                        <div className="flex gap-2">
-                          <input
-                            type="email"
-                            id="email-address"
-                            value={formData.email}
-                            onChange={(event) => handleChange('email', event.target.value)}
-                            disabled={emailVerified}
-                            className={`block flex-1 rounded-lg border bg-surface-bright text-on-surface focus:ring-primary-500 font-body-md text-body-md px-4 py-2 disabled:bg-gray-100 ${emailCheckStatus === 'duplicate' ? 'border-red-500 focus:border-red-500' : 'border-zinc-300 focus:border-primary-500'}`}
-                            placeholder="you@example.com"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleSendVerification}
-                            disabled={emailVerified || isSending || emailCheckStatus !== 'available'}
-                            className="inline-flex items-center justify-center rounded-lg border border-surface-variant bg-surface-container px-4 py-2 font-label-md text-label-md text-on-surface hover:bg-surface-container-high focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:opacity-50 whitespace-nowrap transition-colors"
-                          >
-                            <span>{emailVerified ? '인증 완료' : isSending ? '발송 중...' : verificationSent ? '재발송' : '인증하기'}</span>
-                          </button>
-                        </div>
-                        {emailCheckStatus === 'available' && <p className="mt-1 text-sm text-green-600 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">check_circle</span>사용 가능한 이메일입니다</p>}
-                        {emailCheckStatus === 'duplicate' && <p className="mt-1 text-sm text-red-500 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">error</span>이미 사용 중인 이메일입니다</p>}
-                        {emailCheckStatus === 'none' && errors.email && <p className="mt-1 text-sm text-red-500">{errors.email}</p>}
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block font-pretendard text-xs font-bold text-zinc-500 mb-1.5 uppercase tracking-wider" htmlFor="email-address">이메일 <span className="text-red-500">*</span></label>
+                      <div className="flex gap-2">
+                        <input
+                          type="email"
+                          id="email-address"
+                          value={formData.email}
+                          onChange={(event) => handleChange('email', event.target.value)}
+                          disabled={emailVerified}
+                          className={inputClass(emailCheckStatus === 'duplicate' || !!errors.email, emailCheckStatus === 'available' || emailVerified)}
+                          placeholder="you@example.com"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleSendVerification}
+                          disabled={emailVerified || isSending || emailCheckStatus !== 'available'}
+                          className="inline-flex items-center justify-center rounded-xl px-5 py-3 bg-[#8B0000] hover:bg-[#600000] text-white font-pretendard text-sm font-semibold shadow-md active:scale-95 transition-all disabled:opacity-50 disabled:scale-100 whitespace-nowrap cursor-pointer"
+                        >
+                          <span>{emailVerified ? '인증 완료' : isSending ? '발송 중...' : verificationSent ? '재발송' : '인증하기'}</span>
+                        </button>
                       </div>
-
-                      {verificationSent && !emailVerified && (
-                        <div>
-                          <label className="block font-label-md text-label-md text-on-surface mb-1" htmlFor="verification-code">인증 코드 <span className="text-red-500">*</span></label>
-                          <div className="flex flex-row gap-2">
-                            <div className="relative flex-1">
-                              <input
-                                type="text"
-                                id="verification-code"
-                                value={formData.verificationCode}
-                                onChange={(event) => handleChange('verificationCode', event.target.value)}
-                                className="block w-full rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2"
-                                placeholder="인증 코드 6자리 입력"
-                                maxLength={6}
-                              />
-                              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-red-500 font-medium">
-                                {formatTime(timeLeft)}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={handleVerifyCode}
-                              disabled={isVerifying}
-                              className="shrink-0 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 whitespace-nowrap disabled:opacity-50"
-                            >
-                              {isVerifying ? '확인 중...' : '확인'}
-                            </button>
-                          </div>
-                          {errors.verificationCode && <p className="mt-1 text-sm text-red-500">{errors.verificationCode}</p>}
-                        </div>
-                      )}
+                      {emailCheckStatus === 'available' && <p className="mt-1.5 text-xs text-green-600 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">check_circle</span>사용 가능한 이메일입니다</p>}
+                      {emailCheckStatus === 'duplicate' && <p className="mt-1.5 text-xs text-red-500 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">error</span>이미 사용 중인 이메일입니다</p>}
+                      {emailCheckStatus === 'none' && errors.email && <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.email}</p>}
                     </div>
 
+                    {verificationSent && !emailVerified && (
+                      <div className="animate-in slide-in-from-top-2 duration-300">
+                        <label className="block font-pretendard text-xs font-bold text-zinc-500 mb-1.5 uppercase tracking-wider" htmlFor="verification-code">인증 코드 <span className="text-red-500">*</span></label>
+                        <div className="flex gap-2">
+                          <div className="relative flex-1">
+                            <input
+                              type="text"
+                              id="verification-code"
+                              value={formData.verificationCode}
+                              onChange={(event) => handleChange('verificationCode', event.target.value)}
+                              className={inputClass(!!errors.verificationCode)}
+                              placeholder="인증 코드 6자리 입력"
+                              maxLength={6}
+                            />
+                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[#8B0000] font-bold">
+                              {formatTime(timeLeft)}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleVerifyCode}
+                            disabled={isVerifying}
+                            className="px-5 py-3 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-sm font-semibold shadow-md active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+                          >
+                            {isVerifying ? '확인 중...' : '확인'}
+                          </button>
+                        </div>
+                        {errors.verificationCode && <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.verificationCode}</p>}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-4">
                     <div>
-                      <label className="block font-label-md text-label-md text-on-surface mb-1" htmlFor="password">비밀번호 <span className="text-red-500">*</span></label>
+                      <label className="block font-pretendard text-xs font-bold text-zinc-500 mb-1.5 uppercase tracking-wider" htmlFor="password">비밀번호 <span className="text-red-500">*</span></label>
                       <input
                         type="password"
                         id="password"
                         value={formData.password}
                         onChange={(event) => handleChange('password', event.target.value)}
-                        className="block w-full rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2"
+                        className={inputClass(!!errors.password)}
                         placeholder="안전한 비밀번호를 입력해주세요"
                       />
-                      <div className="mt-3 flex flex-col sm:flex-row gap-2 sm:gap-4">
-                        <p className={`text-sm flex items-center gap-1 ${passwordRules.length ? 'text-green-600' : 'text-zinc-500'}`}>
-                          <span className="material-symbols-outlined text-[16px]">{passwordRules.length ? 'check_circle' : 'radio_button_unchecked'}</span>
+                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+                        <p className={`text-xs flex items-center gap-1.5 font-medium ${passwordRules.length ? 'text-green-600' : 'text-zinc-400'}`}>
+                          <span className="material-symbols-outlined text-[15px]">{passwordRules.length ? 'check_circle' : 'radio_button_unchecked'}</span>
                           8자 이상
                         </p>
-                        <p className={`text-sm flex items-center gap-1 ${passwordRules.hasLetterAndNumber ? 'text-green-600' : 'text-zinc-500'}`}>
-                          <span className="material-symbols-outlined text-[16px]">{passwordRules.hasLetterAndNumber ? 'check_circle' : 'radio_button_unchecked'}</span>
+                        <p className={`text-xs flex items-center gap-1.5 font-medium ${passwordRules.hasLetterAndNumber ? 'text-green-600' : 'text-zinc-400'}`}>
+                          <span className="material-symbols-outlined text-[15px]">{passwordRules.hasLetterAndNumber ? 'check_circle' : 'radio_button_unchecked'}</span>
                           영문, 숫자 포함
                         </p>
-                        <p className={`text-sm flex items-center gap-1 ${passwordRules.hasSpecial ? 'text-green-600' : 'text-zinc-500'}`}>
-                          <span className="material-symbols-outlined text-[16px]">{passwordRules.hasSpecial ? 'check_circle' : 'radio_button_unchecked'}</span>
+                        <p className={`text-xs flex items-center gap-1.5 font-medium ${passwordRules.hasSpecial ? 'text-green-600' : 'text-zinc-400'}`}>
+                          <span className="material-symbols-outlined text-[15px]">{passwordRules.hasSpecial ? 'check_circle' : 'radio_button_unchecked'}</span>
                           특수문자 포함
                         </p>
                       </div>
-                      {errors.password && <p className="mt-1 text-sm text-red-500">{errors.password}</p>}
-
-                      <div className="mt-4">
-                        <label className="block font-label-md text-label-md text-on-surface mb-1" htmlFor="confirm-password">비밀번호 확인 <span className="text-red-500">*</span></label>
-                        <input
-                          type="password"
-                          id="confirm-password"
-                          value={formData.confirmPassword}
-                          onChange={(event) => handleChange('confirmPassword', event.target.value)}
-                          className="block w-full rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2"
-                          placeholder="비밀번호를 한 번 더 입력해주세요"
-                        />
-                        {formData.confirmPassword && (
-                          <p className={`mt-2 text-sm flex items-center gap-1 ${isPasswordMatch ? 'text-green-600' : 'text-red-500'}`}>
-                            <span className="material-symbols-outlined text-[16px]">{isPasswordMatch ? 'check_circle' : 'error'}</span>
-                            {isPasswordMatch ? '비밀번호가 일치합니다' : '비밀번호가 일치하지 않습니다'}
-                          </p>
-                        )}
-                        {errors.confirmPassword && <p className="mt-1 text-sm text-red-500">{errors.confirmPassword}</p>}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-6">
-                    <h3 className="font-headline-md text-xl border-b border-surface-variant pb-2 text-on-surface">기본 정보</h3>
-
-                    <div className="space-y-4">
-                      <div>
-                        <label className="block font-label-md text-label-md text-on-surface mb-1" htmlFor="real-name">실명 <span className="text-red-500">*</span></label>
-                        <input
-                          type="text"
-                          id="real-name"
-                          value={formData.fullName}
-                          onChange={(event) => handleChange('fullName', event.target.value)}
-                          className="block w-full rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2"
-                          placeholder="신분증과 동일한 이름"
-                        />
-                        {errors.fullName ? (
-                          <p className="mt-1 text-sm text-red-500">{errors.fullName}</p>
-                        ) : (
-                          <p className="mt-1 font-body-md text-sm text-on-surface-variant">신분증과 같은 이름을 입력해주세요.</p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block font-label-md text-label-md text-on-surface mb-1" htmlFor="nickname">닉네임 <span className="text-red-500">*</span></label>
-                        <input
-                          type="text"
-                          id="nickname"
-                          value={formData.nickname}
-                          onChange={(event) => handleChange('nickname', event.target.value)}
-                          className={`block w-full rounded-lg border bg-surface-bright text-on-surface focus:ring-primary-500 font-body-md text-body-md px-4 py-2 ${
-                            nicknameCheckStatus === 'duplicate' ? 'border-red-500 focus:border-red-500' : 'border-zinc-300 focus:border-primary-500'
-                          }`}
-                          placeholder="어떻게 불러드릴까요?"
-                        />
-                        {nicknameCheckStatus === 'available' &&<p className="mt-1 text-sm text-green-600 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">check_circle</span>사용 가능한 닉네임입니다</p>}
-                        {nicknameCheckStatus === 'duplicate' && <p className="mt-1 text-sm text-red-500 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">error</span>이미 사용 중인 닉네임입니다</p>}
-                        {errors.nickname && <p className="mt-1 text-sm text-red-500">{errors.nickname}</p>}
-                      </div>
+                      {errors.password && <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.password}</p>}
                     </div>
 
                     <div>
-                      <label className="block font-label-md text-label-md text-on-surface mb-1">생년월일 <span className="text-red-500">*</span></label>
+                      <label className="block font-pretendard text-xs font-bold text-zinc-500 mb-1.5 uppercase tracking-wider" htmlFor="confirm-password">비밀번호 확인 <span className="text-red-500">*</span></label>
+                      <input
+                        type="password"
+                        id="confirm-password"
+                        value={formData.confirmPassword}
+                        onChange={(event) => handleChange('confirmPassword', event.target.value)}
+                        className={inputClass(formData.confirmPassword !== '' && !isPasswordMatch)}
+                        placeholder="비밀번호를 한 번 더 입력해주세요"
+                      />
+                      {formData.confirmPassword && (
+                        <p className={`mt-2 text-xs flex items-center gap-1.5 font-medium ${isPasswordMatch ? 'text-green-600' : 'text-red-500'}`}>
+                          <span className="material-symbols-outlined text-[15px]">{isPasswordMatch ? 'check_circle' : 'error'}</span>
+                          {isPasswordMatch ? '비밀번호가 일치합니다' : '비밀번호가 일치하지 않습니다'}
+                        </p>
+                      )}
+                      {errors.confirmPassword && <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.confirmPassword}</p>}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-6">
+                  <h3 className="font-playfair italic text-xl border-b border-rose-100 pb-2 text-[#8B0000] font-bold">Personal Details</h3>
+
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block font-pretendard text-xs font-bold text-zinc-500 mb-1.5 uppercase tracking-wider" htmlFor="real-name">실명 <span className="text-red-500">*</span></label>
+                      <input
+                        type="text"
+                        id="real-name"
+                        value={formData.fullName}
+                        onChange={(event) => handleChange('fullName', event.target.value)}
+                        className={inputClass(!!errors.fullName)}
+                        placeholder="신분증과 동일한 이름"
+                      />
+                      {errors.fullName ? (
+                        <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.fullName}</p>
+                      ) : (
+                        <p className="mt-1 text-xs text-zinc-400 font-light">주민등록증의 실명과 일치해야 본인인증이 가능합니다.</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block font-pretendard text-xs font-bold text-zinc-500 mb-1.5 uppercase tracking-wider" htmlFor="nickname">닉네임 <span className="text-red-500">*</span></label>
+                      <input
+                        type="text"
+                        id="nickname"
+                        value={formData.nickname}
+                        onChange={(event) => handleChange('nickname', event.target.value)}
+                        className={inputClass(nicknameCheckStatus === 'duplicate' || !!errors.nickname, nicknameCheckStatus === 'available')}
+                        placeholder="어떻게 불러드릴까요?"
+                      />
+                      {nicknameCheckStatus === 'available' && <p className="mt-1.5 text-xs text-green-600 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">check_circle</span>사용 가능한 닉네임입니다</p>}
+                      {nicknameCheckStatus === 'duplicate' && <p className="mt-1.5 text-xs text-red-500 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">error</span>이미 사용 중인 닉네임입니다</p>}
+                      {errors.nickname && <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.nickname}</p>}
+                    </div>
+
+                    <div>
+                      <label className="block font-pretendard text-xs font-bold text-zinc-500 mb-1.5 uppercase tracking-wider">생년월일 <span className="text-red-500">*</span></label>
                       <div className="flex items-center gap-2">
                         <input
                           type="text"
@@ -563,9 +591,9 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                           maxLength={4}
                           value={birthYear}
                           onChange={(e) => handleBirthInput('year', e.target.value)}
-                          className="w-24 rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2 text-center"
+                          className="w-24 rounded-xl border border-rose-200/60 bg-white/50 px-4 py-3 text-center focus:bg-white focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/10 transition-all text-sm font-semibold"
                         />
-                        <span className="font-body-md text-body-md text-on-surface">년</span>
+                        <span className="text-sm font-semibold text-zinc-500 font-pretendard">년</span>
                         <input
                           ref={birthMonthRef}
                           type="text"
@@ -574,9 +602,9 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                           maxLength={2}
                           value={birthMonth}
                           onChange={(e) => handleBirthInput('month', e.target.value)}
-                          className="w-16 rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2 text-center"
+                          className="w-16 rounded-xl border border-rose-200/60 bg-white/50 px-4 py-3 text-center focus:bg-white focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/10 transition-all text-sm font-semibold"
                         />
-                        <span className="font-body-md text-body-md text-on-surface">월</span>
+                        <span className="text-sm font-semibold text-zinc-500 font-pretendard">월</span>
                         <input
                           ref={birthDayRef}
                           type="text"
@@ -585,40 +613,41 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                           maxLength={2}
                           value={birthDay}
                           onChange={(e) => handleBirthInput('day', e.target.value)}
-                          className="w-16 rounded-lg border border-zinc-300 bg-surface-bright text-on-surface focus:border-primary-500 focus:ring-primary-500 font-body-md text-body-md px-4 py-2 text-center"
+                          className="w-16 rounded-xl border border-rose-200/60 bg-white/50 px-4 py-3 text-center focus:bg-white focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/10 transition-all text-sm font-semibold"
                         />
-                        <span className="font-body-md text-body-md text-on-surface">일</span>
+                        <span className="text-sm font-semibold text-zinc-500 font-pretendard">일</span>
                       </div>
-                      {errors.dateOfBirth && <p className="mt-1 text-sm text-red-500">{errors.dateOfBirth}</p>}
+                      {errors.dateOfBirth && <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.dateOfBirth}</p>}
                     </div>
 
-                    <fieldset>
-                      <legend className="block font-label-md text-label-md text-on-surface mb-2">성별 <span className="text-red-500">*</span></legend>
-                      <div className="flex space-x-6">
+                    {/* 성별 남성/여성 박스 선택형으로 수정 */}
+                    <div>
+                      <label className="block font-pretendard text-xs font-bold text-zinc-500 mb-2 uppercase tracking-wider">성별 <span className="text-red-500">*</span></label>
+                      <div className="flex gap-3">
                         {[
                           { value: 'male', label: '남성' },
                           { value: 'female', label: '여성' },
                         ].map((option) => (
-                          <div className="flex items-center" key={option.value}>
-                            <input
-                              type="radio"
-                              id={`gender-${option.value}`}
-                              name="gender"
-                              value={option.value}
-                              checked={formData.gender === option.value}
-                              onChange={(event) => handleChange('gender', event.target.value)}
-                              className="h-4 w-4 border-surface-variant text-primary-600 focus:ring-primary-500"
-                            />
-                            <label className="ml-3 font-body-md text-body-md text-on-surface block" htmlFor={`gender-${option.value}`}>{option.label}</label>
-                          </div>
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => handleChange('gender', option.value)}
+                            className={`flex-1 px-4 py-3 rounded-xl border font-pretendard text-sm font-semibold transition-all text-center cursor-pointer ${
+                              formData.gender === option.value
+                                ? 'bg-[#8B0000]/10 border-[#8B0000] text-[#8B0000]'
+                                : 'border-rose-200/60 bg-white/70 text-zinc-600 hover:bg-rose-50/50 hover:border-[#8B0000]'
+                            }`}
+                          >
+                            {option.label}
+                          </button>
                         ))}
                       </div>
-                      {errors.gender && <p className="mt-1 text-sm text-red-500">{errors.gender}</p>}
-                    </fieldset>
+                      {errors.gender && <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.gender}</p>}
+                    </div>
 
                     <div>
-                      <label className="block font-label-md text-label-md text-on-surface mb-2">참여 가능 시간 <span className="text-red-500">*</span></label>
-                      <div className="flex flex-wrap gap-3">
+                      <label className="block font-pretendard text-xs font-bold text-zinc-500 mb-2 uppercase tracking-wider">참여 가능 시간 <span className="text-red-500">*</span></label>
+                      <div className="flex gap-3">
                         {[
                           { value: 'WEEKDAY', label: '평일' },
                           { value: 'WEEKEND', label: '주말' },
@@ -627,255 +656,242 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                             key={time.value}
                             type="button"
                             onClick={() => handleChange('availableTime', time.value)}
-                            className={`flex-1 min-w-[100px] px-4 py-3 rounded-lg border font-body-md text-sm transition-all text-center ${
+                            className={`flex-1 px-4 py-3 rounded-xl border font-pretendard text-sm font-semibold transition-all text-center cursor-pointer ${
                               formData.availableTime === time.value
-                                ? 'bg-primary-100 border-primary-500 text-primary-900'
-                                : 'border-surface-variant bg-surface-bright text-on-surface hover:bg-surface-container hover:border-primary-500'
+                                ? 'bg-[#8B0000]/10 border-[#8B0000] text-[#8B0000]'
+                                : 'border-rose-200/60 bg-white/70 text-zinc-600 hover:bg-rose-50/50 hover:border-[#8B0000]'
                             }`}
                           >
                             {time.label}
                           </button>
                         ))}
                       </div>
-                      {errors.availableTime && <p className="mt-1 text-sm text-red-500">{errors.availableTime}</p>}
+                      {errors.availableTime && <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.availableTime}</p>}
                     </div>
                   </div>
                 </div>
-              )}
-
-              {currentStep === 2 && (
-                <div className="flex flex-col min-h-full w-full animate-in slide-in-from-right-8 fade-in duration-500">
-                  <div className="mb-12">
-                    <div className="flex justify-between items-center mb-2">
-                      <span className="font-label-md text-label-md text-zinc-500">2 / 3단계</span>
-                      <span className="font-label-md text-label-md text-primary-600">본인 인증</span>
-                    </div>
-                    <div className="w-full bg-zinc-200 rounded-full h-2">
-                      <div className="bg-primary-600 h-2 rounded-full w-2/3 transition-all duration-500 ease-in-out" />
-                    </div>
-                  </div>
-
-                  <div className="mb-10">
-                    <h2 className="font-headline-md text-headline-md text-on-surface mb-4">본인 인증</h2>
-                    <p className="font-body-md text-body-md text-on-surface-variant break-keep max-w-[760px]">
-                      <span className="block">안전한 커뮤니티 운영을 위해 주민등록증을 업로드해주세요.</span>
-                      <span className="block">공개 프로필에는 표시되지 않습니다.</span>
-                    </p>
-                  </div>
-
-
-                  <div className="mb-8">
-                    <label 
-                      className={`block border-dashed rounded-xl p-10 text-center transition-all duration-300 cursor-pointer group relative overflow-hidden ${
-                        isDraggingId 
-                          ? 'border-primary-400 bg-primary-50 border-[3px]' 
-                          : 'border-2 border-zinc-300 bg-zinc-50 hover:bg-zinc-100 hover:border-primary-600'
-                      }`}
-                      onDragOver={handleDragOver}
-                      onDragLeave={handleDragLeave}
-                      onDrop={handleDrop}
-                    >
-                      <input type="file" accept=".jpg,.jpeg,.png,.pdf" className="hidden" onChange={handleFileChange} disabled={isAnalyzingId} />
-                      {idFile ? (
-                        isAnalyzingId ? (
-                          <div className="flex flex-col items-center">
-                            <svg className="animate-spin h-12 w-12 text-primary-600 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                            </svg>
-                            <h3 className="font-label-md text-label-md text-on-surface mb-2">{idFile.name}</h3>
-                          </div>
-                        ) : (
-                          <div className="flex flex-col items-center">
-                            <div className="relative w-full max-w-xs aspect-[1.6] rounded-lg overflow-hidden mb-4 shadow-sm border border-zinc-200">
-                              <img
-                                src={idMaskedPreviewUrl ?? idFilePreviewUrl ?? ''}
-                                alt="신분증 미리보기 (주민번호 뒷자리 마스킹)"
-                                className="w-full h-full object-cover"
-                              />
-                              <div className={`absolute inset-0 ${idAnalysisStatus === 'SUCCESS' ? 'bg-green-500/20' : 'bg-red-500/20'} flex items-center justify-center backdrop-blur-[1px]`}>
-                                <div className="bg-white rounded-full p-1 shadow-md">
-                                  <span className={`material-symbols-outlined ${idAnalysisStatus === 'SUCCESS' ? 'text-green-600' : 'text-red-500'} text-4xl block`}>
-                                    {idAnalysisStatus === 'SUCCESS' ? 'check_circle' : 'cancel'}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                            <h3 className="font-label-md text-label-md text-on-surface mb-2">{idFile.name}</h3>
-                            <p className="font-body-md text-body-md text-zinc-500 text-sm hover:underline">클릭해서 다른 파일로 변경</p>
-                          </div>
-                        )
-                      ) : (
-                        <div className="flex flex-col items-center">
-                          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary-100 mb-4 group-hover:scale-110 transition-transform">
-                            <span className="material-symbols-outlined text-primary-600 text-3xl">cloud_upload</span>
-                          </div>
-                          <h3 className="font-label-md text-label-md text-on-surface mb-2">주민등록증 파일을 업로드해주세요</h3>
-                          <p className="font-body-md text-body-md text-on-surface-variant text-sm">JPG, PNG 또는 PDF (최대 10MB)</p>
-                        </div>
-                      )}
-                    </label>
-                  </div>
-
-                  <div className="mb-10 bg-zinc-50 rounded-lg p-6 border border-zinc-200">
-                    <h4 className="font-label-md text-label-md text-on-surface mb-4">업로드 전 확인사항</h4>
-                    <ul className="space-y-3">
-                      {[
-                        '이름, 생년월일, 사진이 선명하게 보이도록 촬영해주세요.',
-                        '빛 반사나 흔들림 없이 밝은 곳에서 촬영해주세요.',
-                        '서류의 네 모서리가 모두 화면 안에 들어와야 합니다.',
-                      ].map((item) => (
-                        <li className="flex items-start gap-3" key={item}>
-                          <span className="material-symbols-outlined text-primary-600 text-xl shrink-0 mt-0.5">check_circle</span>
-                          <span className="font-body-md text-body-md text-sm text-on-surface-variant">{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="mb-10 bg-primary-50 rounded-lg p-5 flex items-start gap-4">
-                    <span className="material-symbols-outlined text-primary-600 mt-1">shield_locked</span>
-                    <div>
-                      <h4 className="font-label-md text-label-md text-on-surface mb-1">개인정보는 안전하게 보호됩니다</h4>
-                      <p className="font-body-md text-body-md text-sm text-on-surface-variant">
-                        제출한 정보는 인증 목적으로만 사용되며 공개 프로필에는 표시되지 않습니다.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {currentStep === 3 && (
-                <div className="flex flex-col min-h-full w-full max-w-2xl mx-auto animate-in slide-in-from-right-8 fade-in duration-500">
-                  <div className="mb-8">
-                    <div className="flex justify-between items-center mb-2">
-                      <span className="font-label-md text-label-md text-zinc-500">3 / 3단계</span>
-                      <span className="font-label-md text-label-md text-primary-600">프로필 사진</span>
-                    </div>
-                    <div className="w-full bg-zinc-200 rounded-full h-2">
-                      <div className="bg-primary-600 h-2 rounded-full w-full transition-all duration-500 ease-in-out" />
-                    </div>
-                  </div>
-
-                  <div className="mb-8">
-                    <h2 className="font-headline-md text-headline-md text-on-surface mb-4">관심사 이미지 등록</h2>
-                    <p className="font-body-md text-body-md text-on-surface-variant text-sm">
-                      나의 관심사를 나타낼 수 있는 사진을 업로드 해주세요. (최소 3장, 최대 10장)<br />
-                      AI가 이미지를 분석하여 관심사가 유사한 상대와 매칭해드립니다.<br />
-                      첫 번째로 업로드한 사진은 대표이미지로 등록됩니다.
-                    </p>
-                  </div>
-
-                  <label
-                    className={`block border-dashed rounded-xl p-10 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-300 mb-8 group shadow-sm ${
-                      isDraggingPhotos 
-                        ? 'border-primary-400 bg-primary-50 border-[3px]' 
-                        : 'border-2 border-zinc-300 bg-zinc-50 hover:bg-zinc-100 hover:border-primary-600'
-                    }`}
-                    onDragOver={handlePhotoDragOver}
-                    onDragLeave={handlePhotoDragLeave}
-                    onDrop={handlePhotoDrop}
-                  >
-                    <input type="file" accept=".jpg,.jpeg,.png,.webp" className="hidden" multiple onChange={handleProfilePhotosChange} />
-                    <div className="bg-primary-100 w-16 h-16 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-200">
-                      <span className="material-symbols-outlined text-primary-600 text-3xl">cloud_upload</span>
-                    </div>
-                    <h3 className="font-label-md text-label-md text-on-surface mb-2">사진을 업로드해주세요</h3>
-                    <p className="font-body-md text-body-md text-on-surface-variant text-sm">JPG, PNG 또는 WEBP. 파일당 최대 5MB</p>
-                  </label>
-
-                  <div className="flex justify-between items-center mb-4">
-                    <h2 className="font-label-md text-label-md text-on-surface">내 사진</h2>
-                    <span className="font-body-md text-body-md text-primary-600 font-medium text-sm">{profilePhotos.length}/10장 업로드됨</span>
-                  </div>
-
-                  {profilePhotos.length > 0 && (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mb-8">
-                      {profilePhotos.map((file, index) => (
-                        <div key={`${file.name}-${index}`} className="aspect-[3/4] relative rounded-lg overflow-hidden shadow-sm group">
-                          <img alt={`업로드한 사진 ${index + 1}`} className="w-full h-full object-cover" src={URL.createObjectURL(file)} />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <button type="button" onClick={() => removeProfilePhoto(index)} className="w-10 h-10 bg-white/20 hover:bg-white/40 text-white rounded-full backdrop-blur-sm transition-colors flex items-center justify-center">
-                              <span className="material-symbols-outlined">delete</span>
-                            </button>
-                          </div>
-                          <div className="absolute top-2 left-2 bg-white/90 backdrop-blur-sm px-2 py-1 rounded text-xs font-bold text-primary-600 shadow-sm">{index + 1}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="pt-8 flex flex-col sm:flex-row gap-4 justify-between border-t border-zinc-200">
-                {currentStep > 1 ? (
-                  <button
-                    type="button"
-                    onClick={handlePrevious}
-                    className="w-full sm:w-auto px-6 py-3 font-label-md text-label-md text-zinc-600 hover:bg-zinc-100 rounded-lg transition-colors order-2 sm:order-1 flex items-center justify-center gap-2"
-                  >
-                    <span className="material-symbols-outlined text-[20px]">arrow_back</span>
-                    이전
-                  </button>
-                ) : (
-                  <div className="hidden sm:block order-1" />
-                )}
-
-                <div className="flex gap-4 w-full sm:w-auto order-1 sm:order-2">
-                    <button
-                      type="submit"
-                    disabled={(currentStep === 1 && !isStep1Valid) || (currentStep === 2 && idAnalysisStatus !== 'SUCCESS') || (currentStep === 3 && isRegistering)}
-                    className={`w-full sm:w-auto px-8 py-3 text-white font-label-md text-label-md rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-all active:scale-95 flex items-center justify-center gap-2 ${
-                      currentStep === 3 && profilePhotos.length < 3
-                        ? 'bg-zinc-300 hover:bg-zinc-400 cursor-pointer shadow-none'
-                        : 'bg-primary-600 hover:bg-primary-700 shadow-[0_4px_20px_rgba(219,39,119,0.3)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-primary-600'
-                    }`}
-                  >
-                    {isRegistering && currentStep === 3 ? (
-                      <>
-                        <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                        가입 처리 중...
-                      </>
-                    ) : (
-                      <>
-                        {currentStep === 1 ? '다음 단계' : currentStep === 2 ? '인증 제출하기' : '가입 완료'}
-                        {currentStep === 3 && <span className="material-symbols-outlined text-[20px]">arrow_forward</span>}
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </form>
-
-            {currentStep === 1 && (
-              <div className="mt-6 text-center">
-                <p className="font-body-md text-sm text-on-surface-variant">
-                  가입하면 <a className="font-label-md text-primary-600 hover:text-primary-700" href="#">이용약관</a> 및{' '}
-                  <a className="font-label-md text-primary-600 hover:text-primary-700" href="#">개인정보처리방침</a>에 동의하게 됩니다.
-                </p>
               </div>
             )}
-          </div>
-          </div>
+
+            {currentStep === 2 && (
+              <div className="flex flex-col min-h-full w-full animate-in slide-in-from-right-8 fade-in duration-500">
+                <div className="mb-10">
+                  <h2 className="font-playfair text-[32px] font-extrabold text-zinc-900 mb-2">Identity Verification</h2>
+                  <p className="font-pretendard text-sm text-zinc-500 leading-relaxed break-keep">
+                    안전하고 진정성 있는 인연을 만들기 위해 주민등록증을 통한 본인 인증을 진행해 주세요.<br />
+                    업로드된 신분증 정보는 본인 인증 완료 후 즉시 안전하게 마스킹 처리되며 타인에게 절대 공개되지 않습니다.
+                  </p>
+                </div>
+
+                <div className="mb-8">
+                  <label 
+                    className={`block border-2 border-dashed rounded-2xl p-10 text-center transition-all duration-300 cursor-pointer group relative overflow-hidden ${
+                      isDraggingId 
+                        ? 'border-[#8B0000] bg-[#8B0000]/5' 
+                        : 'border-rose-200/60 bg-white/50 hover:bg-rose-50/20 hover:border-[#8B0000]'
+                    }`}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                  >
+                    <input type="file" accept=".jpg,.jpeg,.png,.pdf" className="hidden" onChange={handleFileChange} disabled={isAnalyzingId} />
+                    {idFile ? (
+                      isAnalyzingId ? (
+                        <div className="flex flex-col items-center py-4">
+                          <svg className="animate-spin h-12 w-12 text-[#8B0000] mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
+                          <h3 className="text-sm font-semibold text-zinc-750 font-pretendard">{idFile.name}</h3>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center">
+                          <div className="relative w-full max-w-xs aspect-[1.6] rounded-xl overflow-hidden mb-4 shadow-md border border-zinc-200">
+                            <img
+                              src={idMaskedPreviewUrl ?? idFilePreviewUrl ?? ''}
+                              alt="신분증 미리보기"
+                              className="w-full h-full object-cover"
+                            />
+                            <div className={`absolute inset-0 ${idAnalysisStatus === 'SUCCESS' ? 'bg-emerald-500/20' : 'bg-red-500/20'} flex items-center justify-center backdrop-blur-[1px]`}>
+                              <div className="bg-white rounded-full p-1.5 shadow-md">
+                                <span className={`material-symbols-outlined ${idAnalysisStatus === 'SUCCESS' ? 'text-emerald-600' : 'text-red-500'} text-3xl block`}>
+                                  {idAnalysisStatus === 'SUCCESS' ? 'check_circle' : 'cancel'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <h3 className="text-sm font-bold text-zinc-700 mb-1">{idFile.name}</h3>
+                          <p className="text-xs text-zinc-400 hover:text-[#8B0000] hover:underline font-light transition-colors">클릭해서 파일 재선택</p>
+                        </div>
+                      )
+                    ) : (
+                      <div className="flex flex-col items-center py-6">
+                        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-rose-50/50 mb-4 group-hover:scale-110 transition-transform duration-300">
+                          <span className="material-symbols-outlined text-[#8B0000] text-3xl">cloud_upload</span>
+                        </div>
+                        <h3 className="text-base font-bold text-zinc-800 mb-1 font-pretendard">주민등록증 파일을 이곳에 놓거나 클릭하세요</h3>
+                        <p className="text-xs text-zinc-400 font-light font-pretendard">JPG, PNG 또는 PDF (최대 10MB)</p>
+                      </div>
+                    )}
+                  </label>
+                </div>
+
+                <div className="mb-6 bg-zinc-50/50 rounded-2xl p-6 border border-rose-100">
+                  <h4 className="font-pretendard text-xs font-bold text-[#8B0000] mb-4 uppercase tracking-wider">업로드 전 확인사항</h4>
+                  <ul className="space-y-3">
+                    {[
+                      '이름, 생년월일, 사진이 선명하게 보이도록 촬영해주세요.',
+                      '빛 반사나 흔들림 없이 밝은 곳에서 촬영해주세요.',
+                      '서류의 네 모서리가 모두 화면 안에 들어와야 합니다.',
+                    ].map((item) => (
+                      <li className="flex items-start gap-2.5" key={item}>
+                        <span className="material-symbols-outlined text-[#8B0000] text-lg shrink-0">check_circle</span>
+                        <span className="text-sm text-zinc-600 font-light leading-relaxed">{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="mb-6 bg-emerald-50/30 rounded-2xl p-5 flex items-start gap-4 border border-emerald-100/50">
+                  <span className="material-symbols-outlined text-emerald-600 mt-0.5">shield_locked</span>
+                  <div>
+                    <h4 className="text-sm font-bold text-emerald-800 mb-0.5">개인정보는 안전하게 보호됩니다</h4>
+                    <p className="text-xs text-emerald-700 font-light leading-relaxed">
+                      제출한 정보는 실명 및 본인 식별을 위한 인증 목적으로만 사용되며, 타인에게 절대 노출되거나 공개 프로필에 표시되지 않습니다.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {currentStep === 3 && (
+              <div className="flex flex-col min-h-full w-full animate-in slide-in-from-right-8 fade-in duration-500">
+                <div className="mb-8">
+                  <h2 className="font-playfair text-[32px] font-extrabold text-zinc-900 mb-2">Profile & Interest Photos</h2>
+                  <p className="font-pretendard text-sm text-zinc-500 leading-relaxed break-keep">
+                    나의 관심사와 취향을 나타낼 수 있는 멋진 사진들을 등록해주세요. (최소 3장, 최대 10장)<br />
+                    AI가 이미지를 심층 분석하여 성향과 취향이 가장 닮아있는 이성을 정교하게 매칭해 드립니다.<br />
+                    <span className="text-[#8B0000] font-semibold">※ 첫 번째 업로드된 사진은 매칭 전 대표 이미지로 보여집니다.</span>
+                  </p>
+                </div>
+
+                <label
+                  className={`block border-2 border-dashed rounded-2xl p-10 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-300 mb-8 group shadow-sm ${
+                    isDraggingPhotos 
+                      ? 'border-[#8B0000] bg-[#8B0000]/5' 
+                      : 'border-rose-200/60 bg-white/50 hover:bg-rose-50/20 hover:border-[#8B0000]'
+                  }`}
+                  onDragOver={handlePhotoDragOver}
+                  onDragLeave={handlePhotoDragLeave}
+                  onDrop={handlePhotoDrop}
+                >
+                  <input type="file" accept=".jpg,.jpeg,.png,.webp" className="hidden" multiple onChange={handleProfilePhotosChange} />
+                  <div className="bg-rose-50/50 w-16 h-16 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300">
+                    <span className="material-symbols-outlined text-[#8B0000] text-3xl">cloud_upload</span>
+                  </div>
+                  <h3 className="text-base font-bold text-zinc-800 mb-1 font-pretendard">사진을 마우스로 끌어다 놓거나 클릭해 주세요</h3>
+                  <p className="text-xs text-zinc-400 font-light font-pretendard">JPG, PNG 또는 WEBP. 파일당 최대 5MB</p>
+                </label>
+
+                <div className="flex justify-between items-center mb-4 border-b border-rose-100 pb-2">
+                  <h2 className="font-pretendard text-sm font-bold text-zinc-700">업로드 완료 목록</h2>
+                  <span className="font-pretendard text-xs font-semibold text-[#8B0000]">{profilePhotos.length}/10장 업로드됨</span>
+                </div>
+
+                {profilePhotos.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mb-8">
+                    {profilePhotos.map((file, index) => (
+                      <div key={`${file.name}-${index}`} className="aspect-[3/4] relative rounded-xl overflow-hidden shadow-md group border border-rose-100/50">
+                        <img alt={`업로드한 사진 ${index + 1}`} className="w-full h-full object-cover" src={URL.createObjectURL(file)} />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <button type="button" onClick={() => removeProfilePhoto(index)} className="w-10 h-10 bg-white/20 hover:bg-white/40 text-white rounded-full backdrop-blur-sm transition-colors flex items-center justify-center cursor-pointer">
+                            <span className="material-symbols-outlined">delete</span>
+                          </button>
+                        </div>
+                        <div className="absolute top-2 left-2 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg text-xs font-bold text-[#8B0000] shadow-sm">{index === 0 ? '대표' : index + 1}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="pt-8 flex flex-col sm:flex-row gap-4 justify-between border-t border-rose-100">
+              {currentStep > 1 ? (
+                <button
+                  type="button"
+                  onClick={handlePrevious}
+                  className="w-full sm:w-auto px-6 py-3.5 font-pretendard font-semibold text-sm text-[#8B0000] hover:bg-[#8B0000]/5 rounded-xl transition-all order-2 sm:order-1 flex items-center justify-center gap-2 cursor-pointer border border-rose-200/50"
+                >
+                  <span className="material-symbols-outlined text-[20px]">arrow_back</span>
+                  이전 단계
+                </button>
+              ) : (
+                <div className="hidden sm:block order-1" />
+              )}
+
+              <div className="flex gap-4 w-full sm:w-auto order-1 sm:order-2">
+                <button
+                  type="submit"
+                  disabled={(currentStep === 1 && !isStep1Valid) || (currentStep === 2 && idAnalysisStatus !== 'SUCCESS') || (currentStep === 3 && isRegistering)}
+                  className={`w-full sm:w-auto px-8 py-3.5 text-white font-pretendard font-semibold text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#8B0000]/30 transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer ${
+                    currentStep === 3 && profilePhotos.length < 3
+                      ? 'bg-zinc-300 hover:bg-zinc-400 cursor-pointer shadow-none'
+                      : 'bg-[#8B0000] hover:bg-[#600000] shadow-[0_4px_20px_rgba(139,0,0,0.25)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#8B0000] disabled:shadow-none'
+                  }`}
+                >
+                  {isRegistering && currentStep === 3 ? (
+                    <>
+                      <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      가입 처리 중...
+                    </>
+                  ) : (
+                    <>
+                      {currentStep === 1 ? '다음 단계' : currentStep === 2 ? '인증 완료 및 다음' : '가입 완료'}
+                      {currentStep < 3 && <span className="material-symbols-outlined text-[20px]">arrow_forward</span>}
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </form>
+
+          {currentStep === 1 && (
+            <div className="mt-8 text-center border-t border-rose-100/50 pt-6">
+              <p className="font-pretendard text-xs text-zinc-400">
+                가입하면 <a className="font-semibold text-[#8B0000] hover:underline" href="#">이용약관</a> 및{' '}
+                <a className="font-semibold text-[#8B0000] hover:underline" href="#">개인정보처리방침</a>에 동의하게 됩니다.
+              </p>
+            </div>
+          )}
         </div>
       </main>
+
+      <footer className="w-full py-8 flex flex-col md:flex-row justify-center items-center gap-6 z-10 relative bg-white/40 border-t border-white/50">
+        <div className="flex gap-6 font-pretendard text-xs text-zinc-500 font-light">
+          <a className="hover:text-[#8B0000] transition-colors cursor-pointer" href="#">개인정보처리방침</a>
+          <a className="hover:text-[#8B0000] transition-colors cursor-pointer" href="#">이용약관</a>
+          <a className="hover:text-[#8B0000] transition-colors cursor-pointer" href="#">고객지원</a>
+        </div>
+      </footer>
+
       {/* Photo Validation Modal */}
       {showPhotoWarning && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl p-8 max-w-sm w-full mx-4 shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col items-center text-center">
-            <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mb-6">
-              <span className="material-symbols-outlined text-primary-600 text-3xl">photo_library</span>
+          <div className="bg-white rounded-2xl p-8 max-w-sm w-full mx-4 shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col items-center text-center font-pretendard">
+            <div className="w-16 h-16 bg-rose-50 rounded-full flex items-center justify-center mb-6">
+              <span className="material-symbols-outlined text-[#8B0000] text-3xl">photo_library</span>
             </div>
-            <h3 className="font-headline-md text-xl text-zinc-900 mb-2">사진이 부족해요</h3>
-            <p className="font-body-md text-zinc-600 mb-8 break-keep">
-              더 멋진 매칭을 위해 사진이 3장 이상 필요해요!
+            <h3 className="font-pretendard font-bold text-lg text-zinc-900 mb-2">사진이 부족해요</h3>
+            <p className="text-sm text-zinc-500 mb-8 break-keep">
+              취향이 닮은 상대방을 매칭하기 위해 최소 3장 이상의 사진이 필요해요!
             </p>
             <button
               onClick={() => setShowPhotoWarning(false)}
-              className="w-full py-3.5 bg-primary-600 hover:bg-primary-700 text-white font-label-md rounded-xl transition-colors shadow-sm"
+              className="w-full py-3.5 bg-[#8B0000] hover:bg-[#600000] text-white font-semibold rounded-xl transition-all shadow-md active:scale-98 cursor-pointer"
             >
               사진 더 등록하기
             </button>
