@@ -54,11 +54,8 @@ function AuthLayout({
   };
 
   return (
-    <div className="bg-gradient-to-br from-primary-50 via-white to-primary-100 text-zinc-900 font-body-md min-h-screen flex flex-col pt-16 pb-safe relative overflow-hidden">
+    <div className="bg-[#FCFCFC] text-[#111111] font-pretendard min-h-screen flex flex-col pb-safe relative selection:bg-[#8B0000] selection:text-white">
       <NotificationListeners enabled={isLoggedIn} />
-      {/* Decorative background blobs */}
-      <div className="fixed top-0 left-0 w-[600px] h-[600px] bg-primary-300 rounded-full mix-blend-multiply filter blur-[120px] opacity-20 animate-blob pointer-events-none z-0"></div>
-      <div className="fixed bottom-0 right-0 w-[600px] h-[600px] bg-pink-300 rounded-full mix-blend-multiply filter blur-[120px] opacity-20 animate-blob animation-delay-2000 pointer-events-none z-0"></div>
       <Header
         isLoggedIn={isLoggedIn}
         onLoginToggle={handleLoginToggle}
@@ -85,7 +82,6 @@ export default function App() {
 
   const handleLoginToggle = () => {
     if (isLoggedIn) {
-      // 로그아웃 시 localStorage 토큰 삭제
       localStorage.removeItem('accessToken');
       localStorage.removeItem('tokenType');
       localStorage.removeItem('userId');
@@ -101,57 +97,60 @@ export default function App() {
   return (
     <NotificationProvider enabled={isLoggedIn}>
     <Routes>
-      {/* Public Routes */}
       <Route path="/" element={
-        isLoggedIn ? <Navigate to="/lobby" replace /> : 
-        <LandingPage onLogin={() => navigate('/login')} onSignupClick={() => navigate('/register')} />
+        isLoggedIn ? <Navigate to="/lobby" replace /> :
+          <LandingPage onLogin={() => navigate('/login')} onSignupClick={() => navigate('/register')} />
       } />
-      
+
       <Route path="/login" element={
-        isLoggedIn ? <Navigate to="/lobby" replace /> : 
-        <LoginPage 
-          onLogin={() => { setIsLoggedIn(true); navigate('/lobby'); }} 
-          onSignupClick={() => navigate('/register')} 
-          onPasswordResetClick={() => navigate('/password-reset')} 
-          onBack={() => navigate('/')} 
-        />
+        isLoggedIn ? <Navigate to="/lobby" replace /> :
+          <LoginPage
+            onLogin={() => { setIsLoggedIn(true); navigate('/lobby'); }}
+            onSignupClick={() => navigate('/register')}
+            onPasswordResetClick={() => navigate('/password-reset')}
+            onBack={() => navigate('/')}
+          />
       } />
-      
+
       <Route path="/register" element={
-        isLoggedIn ? <Navigate to="/lobby" replace /> : 
-        <SignupPage 
-          onComplete={(nickname) => { 
-            if (nickname) setSignupNickname(nickname); 
-            setIsLoggedIn(true); 
-            navigate('/register/success'); 
-          }} 
-          onBack={() => navigate('/')} 
-          onLogin={() => navigate('/login')} 
-        />
+        isLoggedIn ? <Navigate to="/lobby" replace /> :
+          <SignupPage
+            onComplete={(nickname) => {
+              if (nickname) setSignupNickname(nickname);
+              setIsLoggedIn(true);
+              navigate('/register/success');
+            }}
+            onBack={() => navigate('/')}
+            onLogin={() => navigate('/login')}
+          />
       } />
-      
+
       <Route path="/register/success" element={
         <SignupSuccessPage nickname={signupNickname} onStart={() => navigate('/lobby')} />
       } />
 
       <Route path="/password-reset" element={
-        <PasswordResetFlow 
-          onClose={() => navigate(-1)} 
-          onLogin={() => { setIsLoggedIn(true); navigate('/lobby'); }} 
+        <PasswordResetFlow
+          onClose={() => navigate(-1)}
+          onLogin={() => { setIsLoggedIn(true); navigate('/lobby'); }}
         />
       } />
 
-      {/* Authenticated Routes with Header Layout */}
       <Route element={<AuthLayout isLoggedIn={isLoggedIn} handleLoginToggle={handleLoginToggle} />}>
         <Route path="/lobby" element={
-          <HomePage onJoin={(id) => {
-            if (id) setActiveSessionId(id);
-            navigate(id ? `/waiting-room/${id}` : '/waiting-room');
-          }} />
+          <HomePage
+            onJoin={(id) => {
+              if (id) setActiveSessionId(id);
+              navigate(id ? `/waiting-room/${id}` : '/waiting-room');
+            }}
+            onVote={(id) => {
+              if (id) setActiveSessionId(id);
+              navigate(id ? `/voting/${id}` : '/voting');
+            }}
+          />
         } />
-        
         <Route path="/chats" element={
-          <ChatListPage 
+          <ChatListPage
             onSelectChat={handleSelectChat}
             onHomeClick={() => navigate('/lobby')}
             onChatClick={() => navigate('/split-chat')}
@@ -171,7 +170,7 @@ export default function App() {
         } />
 
         <Route path="/profile" element={
-          <ProfilePage 
+          <ProfilePage
             onHomeClick={() => navigate('/lobby')}
             onChatClick={() => navigate('/split-chat')}
             onProfileClick={() => navigate('/profile')}
@@ -181,13 +180,12 @@ export default function App() {
             onPasswordResetClick={() => navigate('/password-reset')}
             isLoggedIn={isLoggedIn}
             onLoginToggle={handleLoginToggle}
-            notificationCount={3}
             onNotificationNavigate={(route) => navigate('/' + route)}
           />
         } />
 
         <Route path="/profile/verify-career" element={
-          <CareerVerificationPage 
+          <CareerVerificationPage
             onBack={() => navigate('/profile')}
             onNext={() => { setCareerVerified(true); navigate('/profile'); }}
           />
@@ -204,7 +202,6 @@ export default function App() {
         <Route path="/voting/:sessionId?" element={<VoteScreen />} />
       </Route>
 
-      {/* 404 Catch-All Route */}
       <Route path="*" element={<Navigate to={isLoggedIn ? "/lobby" : "/login"} replace />} />
     </Routes>
     </NotificationProvider>
