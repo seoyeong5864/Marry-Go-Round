@@ -19,7 +19,6 @@ import { toast } from 'sonner';
 
 interface VideoCallInterfaceProps {
   sessionId?: string; // 🚀 [추가] 입장할 방 ID를 받아야 합니다
-  onExit?: () => void;
 }
 
 // ─── OpenVidu Video Component (UI 비율 파괴 방지용) ──────────
@@ -89,7 +88,7 @@ function PillLabel({ children, onClick }: { children: React.ReactNode, onClick?:
 }
 
 // ─── Main Component ──────────────────────────────────────────
-export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCallInterfaceProps) {
+export function VideoCallInterface({ sessionId: propSessionId }: VideoCallInterfaceProps) {
   const { sessionId: paramSessionId } = useParams<{ sessionId: string }>();
   const sessionId = propSessionId || paramSessionId;
   const navigate = useNavigate();
@@ -108,6 +107,11 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
   const sessionRef = useRef<OVSession | undefined>(undefined);
   const publisherRef = useRef<Publisher | undefined>(undefined);
   const isNavigatingToVoteRef = useRef(false);
+  const isLeavingVideoRoomRef = useRef(false);
+  const latestRoomTypeRef = useRef<string>('ROUND');
+  const latestRoundRef = useRef(0);
+  const latestTotalRoundsRef = useRef(0);
+  const latestRemainSecondsRef = useRef(0);
 
   // 🚀 [추가] 현재 라운드의 상대방 userId를 저장하는 상태
   const [opponentUserId, setOpponentUserId] = useState<string | null>(null);
@@ -172,12 +176,21 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
   }, []);
 
   const moveToVotingScreen = useCallback(() => {
-    if (!sessionId || sessionId === 'undefined' || isNavigatingToVoteRef.current) return;
+    if (!sessionId || sessionId === 'undefined' || isNavigatingToVoteRef.current || isLeavingVideoRoomRef.current) return;
 
+    isLeavingVideoRoomRef.current = true;
     isNavigatingToVoteRef.current = true;
     disconnectOpenVidu();
     resetFastForwardRound(sessionId);
     navigate(`/voting/${sessionId}`, { replace: true });
+  }, [disconnectOpenVidu, navigate, sessionId]);
+
+  const moveToWaitingRoom = useCallback(() => {
+    if (!sessionId || sessionId === 'undefined' || isLeavingVideoRoomRef.current) return;
+
+    isLeavingVideoRoomRef.current = true;
+    disconnectOpenVidu();
+    navigate(`/waiting-room/${sessionId}`, { replace: true });
   }, [disconnectOpenVidu, navigate, sessionId]);
 
   // 🚀 [추가] 타이머 및 OpenVidu 연결 Effect
@@ -200,7 +213,22 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
 
         // 1. API 찔러서 토큰 받아오기!
         const tokenRes = await getOpenViduToken(sessionId);
+
+        if (tokenRes.roomType === 'WAITING') {
+          moveToWaitingRoom();
+          return;
+        }
+
+        if (tokenRes.roomType !== 'ROUND') {
+          navigate('/lobby', { replace: true });
+          return;
+        }
+
         setTimeRemaining(tokenRes.remainSeconds);
+        latestRemainSecondsRef.current = tokenRes.remainSeconds;
+        latestRoomTypeRef.current = tokenRes.roomType;
+        latestRoundRef.current = tokenRes.roundNumber;
+        latestTotalRoundsRef.current = tokenRes.totalRounds;
         if (tokenRes.partnerUserId) {
           setPartnerUserId(tokenRes.partnerUserId);
         }
@@ -271,6 +299,17 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
       try {
         const res = await getCurrentRound(sessionId);
         setTimeRemaining(res.remainSeconds);
+        latestRemainSecondsRef.current = res.remainSeconds;
+        latestRoomTypeRef.current = res.roomType;
+        latestRoundRef.current = res.currentRound;
+        latestTotalRoundsRef.current = res.totalRounds;
+
+        const roundEndedByTimer =
+          res.roomType === 'ROUND' &&
+          res.currentRound > 0 &&
+          res.remainSeconds <= 0;
+        const isFinalRound = res.currentRound >= res.totalRounds;
+
         // 상대방 ID 상태 업데이트
         setOpponentUserId(res.opponentUserId);
 
@@ -280,19 +319,44 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
 
         // 🚀 [추가] 라운드 간 대기 시간일 경우 대기방으로 리다이렉트
         if (res.roomType === 'WAITING') {
-          navigate(`/waiting-room/${sessionId}`);
+          clearInterval(t);
+          moveToWaitingRoom();
         }
         // 🚀 [추가] 모든 라운드가 종료된 경우 투표 화면으로 이동
-        else if (res.roundStatus === 'END') {
+        else if (res.roundStatus === 'END' || (roundEndedByTimer && isFinalRound)) {
           clearInterval(t);
           moveToVotingScreen();
+        } else if (roundEndedByTimer) {
+          clearInterval(t);
+          moveToWaitingRoom();
         }
       } catch (err) {
+        const isFinalRound =
+          latestRoundRef.current > 0 &&
+          latestRoundRef.current >= latestTotalRoundsRef.current;
+
+        const nextRemainSeconds = Math.max(0, latestRemainSecondsRef.current - 1);
+
+        if (latestRoomTypeRef.current === 'ROUND' || latestRoomTypeRef.current === 'WAITING') {
+          latestRemainSecondsRef.current = nextRemainSeconds;
+          setTimeRemaining(nextRemainSeconds);
+        }
+
+        if (nextRemainSeconds <= 0) {
+          clearInterval(t);
+          if (latestRoomTypeRef.current === 'WAITING') {
+            moveToWaitingRoom();
+          } else if (isFinalRound) {
+            moveToVotingScreen();
+          } else if (latestRoomTypeRef.current === 'ROUND') {
+            moveToWaitingRoom();
+          }
+        }
         console.error("라운드 폴링 에러:", err);
       }
     }, 1000);
     return () => clearInterval(t);
-  }, [moveToVotingScreen, sessionId, navigate]);
+  }, [moveToVotingScreen, moveToWaitingRoom, sessionId]);
 
   useEffect(() => {
     if (!sessionId || !isFastForwardMockMode || isNavigatingToVoteRef.current) return;
@@ -371,7 +435,7 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
   return (
     <>
       <UserProfileModal isOpen={isOpen} profileData={profileData} isLoading={isLoading} onClose={closeProfile} />
-      <div className="h-[calc(100vh-64px)] w-full flex overflow-hidden font-sans">
+      <div className="h-screen w-full flex overflow-hidden font-sans">
         {/* ① LEFT: Profile Sidebar (모달로 교체되면서 제거됨) */}
 
         {/* ② RIGHT MAIN GROUP */}
@@ -472,15 +536,6 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
             </div>
           </div>
         </div>
-
-        {onExit && (
-          <button
-            onClick={moveToVotingScreen}
-            className="fixed bottom-3 left-3 z-[999] text-[10px] text-zinc-400 border border-dashed border-zinc-300 px-2 py-1 rounded-lg opacity-30 hover:opacity-100 transition-opacity"
-          >
-            🛠️ 종료
-          </button>
-        )}
 
         {/* ─── 신고하기 모달 (Report Modal) ────────── */}
         {isReportModalOpen && (

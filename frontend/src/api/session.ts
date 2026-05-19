@@ -532,7 +532,7 @@ export const getCurrentRoundInfo = async (sessionId: string): Promise<CurrentRou
 // 백엔드 명세에 맞춘 타이머 응답 타입 정의
 export interface SessionTimerResponse {
   scheduledAt: string;       // 세션 시작 예정 시각 (ISO string)
-  roundDurationMin: number;  // 라운드당 진행 시간(분)
+  roundDurationSec: number;  // 라운드당 진행 시간(초)
   totalRounds: number;       // 총 라운드 수
   status: string;            // 'READY' | 'PROGRESS' | 'END'
   serverTime: string;        // 서버 현재 시각 (ISO string)
@@ -553,7 +553,7 @@ export const getSessionTimer = async (sessionId: string): Promise<SessionTimerRe
       const scheduled = new Date(now.getTime() + 1 * 60000);
       return {
         scheduledAt: scheduled.toISOString(),
-        roundDurationMin: 5,
+        roundDurationSec: 300,
         totalRounds: 4,
         status: "READY",
         serverTime: now.toISOString()
@@ -610,6 +610,7 @@ export interface MySessionStatus {
   canEnterWaiting: boolean;
   isRoundInProgress: boolean;
   isCheckedIn: boolean;
+  hasVoted: boolean;
   voteClosedAt: string | null;
 }
 
@@ -628,6 +629,7 @@ export const getMySessionStatus = async (): Promise<MySessionStatus> => {
         canEnterWaiting: false,
         isRoundInProgress: false,
         isCheckedIn: false,
+        hasVoted: false,
         voteClosedAt: null
       };
     }

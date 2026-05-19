@@ -21,6 +21,7 @@ import com.marrygoround.backend.api.session.repository.SessionRepository;
 import com.marrygoround.backend.api.user.entity.AvailableTime;
 import com.marrygoround.backend.api.user.entity.User;
 import com.marrygoround.backend.api.user.repository.UserRepository;
+import com.marrygoround.backend.api.vote.repository.VoteRepository;
 import com.marrygoround.backend.global.exception.GlobalException;
 import com.marrygoround.backend.global.response.ResultCode;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +51,7 @@ public class SessionServiceImpl implements SessionService {
     private final UserRepository userRepository;
     private final RoundPairingRedisRepository roundPairingRedisRepository;
     private final ReportKickRedisRepository reportKickRedisRepository;
+    private final VoteRepository voteRepository;
 
     @Override
     public SessionTimerResponseDto getSessionTimer(UUID sessionId) {
@@ -60,7 +62,7 @@ public class SessionServiceImpl implements SessionService {
 
         return SessionTimerResponseDto.builder()
                 .scheduledAt(session.getScheduledAt())
-                .roundDurationMin(session.getRoundDurationMin())
+                .roundDurationSec(session.getRoundDurationSec())
                 .totalRounds(session.getTotalRounds())
                 .status(resolveRuntimeStatus(session, now))
                 .serverTime(now)
@@ -83,9 +85,9 @@ public class SessionServiceImpl implements SessionService {
             sessionCheckInRedisRepository.markCheckedIn(sessionId, userId, ttl);
         }
 
-        // 세션 시작 후 미체크인 참여자 차단 (scheduledAt + 5분은 Redis 장애 대비 완충 구간)
+        // 세션 시작 후 미체크인 참여자 차단 (scheduledAt + 5분은 Redis 장애 대비 완충 구간, 세션 종료 후엔 차단 해제)
         boolean withinBuffer = now.isBefore(session.getScheduledAt().plusMinutes(5));
-        if (session.hasStarted(now) && !withinBuffer && !sessionCheckInRedisRepository.isCheckedIn(sessionId, userId)) {
+        if (session.hasStarted(now) && !session.isFinishedAt(now) && !withinBuffer && !sessionCheckInRedisRepository.isCheckedIn(sessionId, userId)) {
             throw new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED);
         }
 
@@ -197,6 +199,7 @@ public class SessionServiceImpl implements SessionService {
         boolean canEnterWaiting = false;
         boolean isRoundInProgress = false;
         boolean isCheckedIn = false;
+        boolean hasVoted = false;
         String voteClosedAt = null;
 
         if (participant.getStatus() == SessionParticipantStatus.APPLIED) {
@@ -222,6 +225,7 @@ public class SessionServiceImpl implements SessionService {
             Session session = sessionRepository.findById(sessionId)
                     .orElseThrow(() -> new GlobalException(ResultCode.SESSION_NOT_FOUND));
             voteClosedAt = session.getVoteDeadlineAt().toString();
+            hasVoted = voteRepository.existsBySessionIdAndFromUserId(sessionId, userId);
         }
 
         return MySessionResponseDto.builder()
@@ -235,6 +239,7 @@ public class SessionServiceImpl implements SessionService {
                 .canEnterWaiting(canEnterWaiting)
                 .isRoundInProgress(isRoundInProgress)
                 .isCheckedIn(isCheckedIn)
+                .hasVoted(hasVoted)
                 .voteClosedAt(voteClosedAt)
                 .build();
     }

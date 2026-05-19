@@ -97,7 +97,7 @@ public class MatchingResultConsumer {
 
                 Session session = Session.builder()
                         .totalRounds(4)
-                        .roundDurationMin(10)
+                        .roundDurationSec(600)
                         .status(SessionStatus.READY)
                         .scheduledAt(slot.toScheduledAt(scheduledDate))
                         .build();
