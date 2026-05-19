@@ -111,7 +111,7 @@ export function Header({
             onClick={onChatClick}
             className={`font-pretendard text-[18px] transition-colors duration-200 ${activeTab === 'chat' ? 'text-[#8B0000] font-bold' : 'text-gray-500 hover:text-[#111111]'}`}
           >
-            1:1 채팅
+            메리톡
           </button>
           <button
             onClick={onProfileClick}
