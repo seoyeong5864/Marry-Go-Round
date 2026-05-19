@@ -48,6 +48,7 @@ export interface VideoCallSession {
 
 export interface VoteCandidate {
   id: number;
+  userId: string; // 백엔드 UUID - 프로필 조회에 사용
   name: string;
   image: string;
   nickname: string;
@@ -131,9 +132,10 @@ const fallbackVideoCallSession: VideoCallSession = {
 const fallbackVoteCandidates: VoteCandidate[] = [
   {
     id: 1,
+    userId: '00000000-0000-0000-0000-000000000001',
     name: 'Ji-eun',
     image:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuAzibU0b9Gd_S0SwZ91c4whslhgzkjM4p2pPmUq-nXyWvz0cszPM3sSUup0KM4VkVBHldZ2tLcDCBs4765xkF7nW41MAlFD7nAsImyU-dfp2RJ1HX9PHwQnP676KdrHNSXAVafQXUFW6Rwi9vdPWhzSUzC8UKse-hgpWbjij3MGF85RyX6q9M5GbuHHMQC3bLZ8UevoxMT_iWl3VQm0FPjvUcamMiWmJndWr2GSPtJ3vVERhSTOZDPp29lRyuTNxYKBCWCvEAGYJ2s7',
+      'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=600&q=80',
     nickname: 'jieun_26',
     birthday: '1998.04.12',
     age: 26,
@@ -152,6 +154,7 @@ const fallbackVoteCandidates: VoteCandidate[] = [
   },
   {
     id: 2,
+    userId: '00000000-0000-0000-0000-000000000002',
     name: 'Min-ju',
     image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=600&q=80',
     nickname: 'minju',
@@ -172,6 +175,7 @@ const fallbackVoteCandidates: VoteCandidate[] = [
   },
   {
     id: 3,
+    userId: '00000000-0000-0000-0000-000000000003',
     name: 'Seo-yeon',
     image: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=600&q=80',
     nickname: 'seoyeon',
@@ -192,6 +196,7 @@ const fallbackVoteCandidates: VoteCandidate[] = [
   },
   {
     id: 4,
+    userId: '00000000-0000-0000-0000-000000000004',
     name: 'Do-yoon',
     image: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=600&q=80',
     nickname: 'doyoon',
@@ -358,6 +363,34 @@ export const saveVideoCallMemo = async (sessionId: string, roundNumber: number, 
   }
 };
 
+export interface ReportResponse {
+  reportId: number;
+  message: string;
+}
+
+export const reportUser = async (
+  sessionId: string,
+  reportedUserId: string,
+  reason: string,
+): Promise<ReportResponse> => {
+  try {
+    const response = await apiRequest<ReportResponse>(`/api/sessions/${sessionId}/reports`, {
+      method: 'POST',
+      body: JSON.stringify({ reportedUserId, reason }),
+    });
+    return response;
+  } catch (error) {
+    if (shouldUseFallback(error)) {
+      console.warn("백엔드 연결 실패, 임시 신고 성공 처리합니다.");
+      return {
+        reportId: 999,
+        message: "신고가 접수되었습니다."
+      };
+    }
+    throw error;
+  }
+};
+
 export const reportVideoCallPartner = async (
   sessionId: string,
   roundNumber: number,
@@ -378,15 +411,61 @@ export const reportVideoCallPartner = async (
   }
 };
 
+// 백엔드 VoteDataResponseDto 구조 (GET /api/sessions/{id}/vote)
+interface VoteDataResponseDto {
+  participants: Array<{
+    userId: string;       // UUID
+    nickname: string;
+    representativeImage: string | null;
+  }>;
+  memo: string | null;
+  voteDeadline: string;
+}
+
 export const getVotingSession = async (sessionId = fallbackSession.id): Promise<VotingSession> => {
   try {
-    const session = await apiRequest<VotingSession>(`/api/sessions/${sessionId}/votes`);
-    return normalizeVotingSession({ ...session, sessionId });
+    // ✅ 엔드포인트 수정: /votes → /vote (백엔드 컨트롤러 경로)
+    const res = await apiRequest<VoteDataResponseDto>(`/api/sessions/${sessionId}/vote`);
+
+    // 백엔드 필드(userId, nickname, representativeImage) → 프론트 VoteCandidate 필드로 매핑
+    const candidates: VoteCandidate[] = (res.participants ?? []).map((p, idx) => ({
+      id: idx + 1,
+      userId: p.userId,
+      name: p.nickname,
+      image: p.representativeImage ?? '',
+      nickname: p.nickname,
+      birthday: '',
+      age: 0,
+      mbti: '',
+      physical: '',
+      job: '',
+      company: '',
+      school: '',
+      major: '',
+      intro: '',
+      drinking: '',
+      smoking: '',
+      religion: '',
+      lifestyle: [],
+      preferredSpots: [],
+    }));
+
+    // voteDeadline → remainingSeconds 계산
+    const remaining = res.voteDeadline
+      ? Math.max(0, Math.floor((new Date(res.voteDeadline).getTime() - Date.now()) / 1000))
+      : fallbackVotingSession.remainingSeconds;
+
+    return {
+      sessionId,
+      maxSelections: 2,
+      remainingSeconds: remaining,
+      memoPlaceholder: '대화에서 기억하고 싶은 점을 적어보세요...',
+      candidates,
+    };
   } catch (error) {
     if (shouldUseFallback(error)) {
       return fallbackVotingSession;
     }
-
     throw error;
   }
 };
