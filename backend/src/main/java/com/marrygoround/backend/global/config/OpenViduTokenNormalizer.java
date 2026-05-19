@@ -1,29 +1,24 @@
-// OpenVidu가 발급한 토큰 URL을 브라우저·nginx(wss + /openvidu)에 맞게 변환한다
+// OpenVidu가 발급한 토큰 URL을 브라우저용으로 최소만 보정한다 (전체 URL 불일치 시 joinRoom 401)
 package com.marrygoround.backend.global.config;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 @Component
 public class OpenViduTokenNormalizer {
 
-    @Value("${openvidu.public-ws-url:}")
-    private String publicWsUrl;
-
     /**
-     * Docker 내부 OpenVidu는 ws://도메인?sessionId 형태로 토큰을 만들 수 있다.
-     * 배포는 nginx 443 TLS + /openvidu 프록시이므로 wss://도메인/openvidu?... 로 맞춘다.
+     * OpenVidu는 토큰 전체 문자열(wsUrl + ?sessionId=…&token=…)로 joinRoom 을 검증한다.
+     * /openvidu 를 붙이거나 base URL 을 바꾸면 "token not valid" (401) 이 난다.
+     * 배포 시에는 ws→wss 만 바꾸고, 경로·쿼리는 OpenVidu 가 만든 그대로 둔다.
      */
     public String toBrowserToken(String rawToken) {
-        if (!StringUtils.hasText(rawToken) || !StringUtils.hasText(publicWsUrl)) {
+        if (!StringUtils.hasText(rawToken)) {
             return rawToken;
         }
-        int queryIndex = rawToken.indexOf('?');
-        if (queryIndex < 0) {
-            return rawToken;
+        if (rawToken.regionMatches(true, 0, "ws://", 0, 5)) {
+            return "wss://" + rawToken.substring(5);
         }
-        String base = publicWsUrl.trim().replaceAll("/$", "");
-        return base + rawToken.substring(queryIndex);
+        return rawToken;
     }
 }
