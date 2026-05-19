@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
+import { useSearchParams } from 'react-router';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { UserList } from './split-chat/UserList';
@@ -7,6 +8,8 @@ import { getChatRooms, MatchedUser } from '../../api/chat';
 import { useNotificationsOptional } from '../../notifications/NotificationContext';
 
 export function SplitChatInterface() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const pendingRoomId = searchParams.get('room');
   const [matchedUsers, setMatchedUsers] = useState<MatchedUser[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
@@ -55,6 +58,16 @@ export function SplitChatInterface() {
     loadRooms();
   }, []);
 
+  useEffect(() => {
+    if (!pendingRoomId || isLoadingRooms || matchedUsers.length === 0) return;
+
+    const user = matchedUsers.find((u) => u.roomId === pendingRoomId);
+    if (!user) return;
+
+    setSelectedUserId(user.id);
+    setSearchParams({}, { replace: true });
+  }, [pendingRoomId, matchedUsers, isLoadingRooms, setSearchParams]);
+
   const selectedUser = matchedUsers.find((user) => user.id === selectedUserId);
 
   const setActiveChatRoomIdRef = useRef(notifications?.setActiveChatRoomId);
@@ -71,7 +84,7 @@ export function SplitChatInterface() {
   };
 
   return (
-    <div className="w-full overflow-hidden flex flex-col h-[calc(100vh-4rem)]">
+    <div className="w-full overflow-hidden flex flex-col h-[calc(100vh-88px)] mt-[88px]">
       <main className="flex-1 flex flex-col md:flex-row w-full overflow-hidden bg-surface-container-lowest">
         <UserList
           users={matchedUsers}

@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef, RefObject } from 'react';
 import { Client } from '@stomp/stompjs';
-import { X, Flag, AlertCircle } from 'lucide-react';
+import { X, AlertCircle } from 'lucide-react';
 import { UserProfilePanel } from './UserProfilePanel';
-import { ReportBlockModal } from './ReportBlockModal';
 import {
   ChatMessage,
   getChatMessages,
@@ -11,6 +10,7 @@ import {
   MatchedUser,
   MessagesPage,
 } from '../../../api/chat';
+import { recordOutgoingChatMessage } from '../../../notifications/chatNotificationSync';
 
 interface ChatWindowProps {
   selectedUser?: MatchedUser;
@@ -28,7 +28,6 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasNext, setHasNext] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  const [showReportModal, setShowReportModal] = useState(false);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   const applyPage = (page: MessagesPage) => {
@@ -72,16 +71,21 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
       const msg = JSON.parse(frame.body);
       const myUserId = getMyUserId();
       const date = new Date(msg.sentAt);
+      const sender = String(msg.senderId) === myUserId ? 'me' : 'other';
       const serverMessage: ChatMessage = {
         id: msg.messageId,
         clientMessageId: msg.clientMessageId,
         pending: false,
         text: msg.content,
-        sender: String(msg.senderId) === myUserId ? 'me' : 'other',
+        sender,
         timestamp: date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }),
         date: msg.sentAt.slice(0, 10),
         status: msg.readAt ? 'read' : 'sent',
       };
+
+      if (sender === 'other') {
+        markChatRoomAsRead(roomId);
+      }
 
       setMessages((prev) => {
         // clientMessageId로 pending 메시지 교체
@@ -178,6 +182,7 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
 
     setInputValue('');
     setMessages((prev) => [...prev, tempMessage]);
+    recordOutgoingChatMessage(selectedUser.roomId, messageText);
 
     client.publish({
       destination: `/pub/chatrooms/${selectedUser.roomId}/messages`,
@@ -217,6 +222,13 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
     return messages[index].date !== messages[index - 1].date;
   };
 
+  const shouldShowTimestamp = (index: number) => {
+    const current = messages[index];
+    const next = messages[index + 1];
+    if (!next) return true;
+    return next.sender !== current.sender || next.timestamp !== current.timestamp;
+  };
+
   const getMessageStatus = (status?: string) => {
     switch (status) {
       case 'failed':
@@ -228,7 +240,7 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
 
   if (!selectedUser) {
     return (
-      <section className="hidden md:flex flex-col w-2/3 bg-surface-container-lowest h-full relative items-center justify-center text-center p-8 border-l border-zinc-200">
+      <section className="hidden md:flex flex-col w-2/3 bg-surface-container-lowest h-full relative items-center justify-center text-center p-8">
         <div className="w-20 h-20 rounded-full bg-surface-variant flex items-center justify-center mb-4">
           <span className="material-symbols-outlined text-4xl text-zinc-400">forum</span>
         </div>
@@ -242,7 +254,7 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
 
   return (
     <>
-      <section className="flex flex-col w-full md:w-2/3 bg-surface-container-lowest h-full relative border-l border-zinc-200 overflow-hidden">
+      <section className="flex flex-col w-full md:w-2/3 bg-surface-container-lowest h-full relative overflow-hidden">
         {/* Chat Header */}
         <div className="h-[84px] px-6 border-b border-zinc-200 flex justify-between items-center bg-white w-full z-20 shrink-0">
           <button
@@ -262,12 +274,6 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
           
           <div className="flex gap-2">
             <button 
-              onClick={() => setShowReportModal(true)}
-              className="p-2 rounded-full hover:bg-zinc-100 transition-colors text-on-surface-variant"
-            >
-              <Flag className="w-5 h-5" />
-            </button>
-            <button 
               onClick={onExit}
               className="p-2 rounded-full hover:bg-zinc-100 transition-colors text-on-surface-variant"
             >
@@ -280,11 +286,10 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
           user={selectedUser}
           open={showProfile}
           onOpenChange={setShowProfile}
-          onReport={() => setShowReportModal(true)}
         />
 
         {/* Chat Messages Area */}
-        <div ref={messagesContainerRef} className="flex-grow overflow-y-auto p-6 bg-zinc-50/50 flex flex-col gap-6 z-10">
+        <div ref={messagesContainerRef} className="flex-grow overflow-y-auto p-6 bg-zinc-100 flex flex-col gap-3 z-10">
           {isLoadingMessages ? (
             <div className="flex h-full items-center justify-center text-sm text-zinc-500">
               메시지를 불러오는 중입니다...
@@ -302,7 +307,7 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
               {/* Date Separator */}
               {shouldShowDateSeparator(index) && (
                 <div className="text-center my-4">
-                  <span className="bg-zinc-100 text-on-surface-variant text-xs font-body-md py-1 px-3 rounded-full">
+                  <span className="bg-zinc-200 text-on-surface-variant text-xs font-body-md py-1.5 px-4 rounded-full">
                     {getDateSeparator(message.date)}
                   </span>
                 </div>
@@ -323,21 +328,21 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
                     message.sender === 'me'
                       ? 'bg-primary-600 rounded-2xl rounded-br-sm text-white shadow-sm shadow-primary-600/20'
                       : 'bg-white rounded-2xl rounded-bl-sm text-on-surface border border-zinc-200 shadow-sm'
-                  } px-4 py-3`}
+                  } px-4 py-2`}
                 >
-                  <p className="font-body-md text-body-md leading-relaxed break-words">{message.text}</p>
+                  <p className="font-body-md text-sm leading-relaxed break-words">{message.text}</p>
                 </div>
 
                 {/* 말풍선 밖 타임스탬프 */}
-                <div className="flex flex-col items-end justify-end gap-0.5 flex-shrink-0 self-end pb-1">
-                  {message.sender === 'me' && message.status === 'read' && (
-                    <span className="text-[10px] text-on-surface-variant">읽음</span>
-                  )}
-                  <div className="flex items-center gap-0.5">
+                {shouldShowTimestamp(index) && (
+                  <div className="flex items-center gap-2 flex-shrink-0 self-end pb-1">
                     {message.sender === 'me' && message.status !== 'read' && getMessageStatus(message.status)}
-                    <span className="text-[10px] text-on-surface-variant">{message.timestamp}</span>
+                    {message.sender === 'me' && message.status === 'read' && (
+                      <span className="text-xs text-primary-600">읽음</span>
+                    )}
+                    <span className="text-xs text-on-surface-variant">{message.timestamp}</span>
                   </div>
-                </div>
+                )}
               </div>
             </div>
             ))}
@@ -364,7 +369,7 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
         </div>
 
         {/* Chat Input Area */}
-        <div className="p-4 px-6 border-t border-zinc-200 bg-surface-container-lowest w-full z-20 shrink-0 sticky bottom-0">
+        <div className="p-4 px-6 bg-surface-container-lowest w-full z-20 shrink-0 sticky bottom-0">
           <div className="flex items-center gap-3">
             <input
               type="text"
@@ -389,11 +394,6 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
         </div>
       </section>
 
-      <ReportBlockModal
-        open={showReportModal}
-        onOpenChange={setShowReportModal}
-        userName={selectedUser.name}
-      />
     </>
   );
 }

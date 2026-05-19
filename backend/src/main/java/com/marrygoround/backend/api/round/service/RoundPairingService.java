@@ -11,6 +11,7 @@ import com.marrygoround.backend.api.session.repository.SessionRepository;
 import com.marrygoround.backend.api.user.entity.Gender;
 import com.marrygoround.backend.api.user.entity.User;
 import com.marrygoround.backend.api.user.repository.UserRepository;
+import com.marrygoround.backend.global.config.OpenViduTokenNormalizer;
 import com.marrygoround.backend.global.exception.GlobalException;
 import com.marrygoround.backend.global.response.ResultCode;
 import io.openvidu.java.client.Connection;
@@ -44,6 +45,7 @@ import java.util.stream.Collectors;
 public class RoundPairingService {
 
     private final OpenVidu openVidu;
+    private final OpenViduTokenNormalizer openViduTokenNormalizer;
     private final RoundPairingRedisRepository redisRepository;
     private final SessionRepository sessionRepository;
     private final SessionParticipantRepository participantRepository;
@@ -431,15 +433,15 @@ public class RoundPairingService {
                     openViduSessionCache.put(openViduSessionId, existing);
                     return existing;
                 } catch (OpenViduJavaClientException | OpenViduHttpException fetchEx) {
-                    log.error("Failed to fetch existing OpenVidu session: {}", openViduSessionId, fetchEx);
+                    logOpenViduFailure("fetch existing OpenVidu session", openViduSessionId, fetchEx);
                     throw new GlobalException(ResultCode.OPENVIDU_SESSION_CREATE_FAILED);
                 }
             }
 
-            log.error("Failed to create OpenVidu session: {}", openViduSessionId, e);
+            logOpenViduFailure("create OpenVidu session", openViduSessionId, e);
             throw new GlobalException(ResultCode.OPENVIDU_SESSION_CREATE_FAILED);
         } catch (OpenViduJavaClientException e) {
-            log.error("Failed to communicate with OpenVidu: {}", openViduSessionId, e);
+            logOpenViduFailure("communicate with OpenVidu", openViduSessionId, e);
             throw new GlobalException(ResultCode.OPENVIDU_SESSION_CREATE_FAILED);
         }
     }
@@ -458,7 +460,7 @@ public class RoundPairingService {
                     .role(OpenViduRole.PUBLISHER)
                     .build();
             Connection connection = session.createConnection(connectionProperties);
-            return connection.getToken();
+            return openViduTokenNormalizer.toBrowserToken(connection.getToken());
 
         } catch (OpenViduHttpException e) {
             if (e.getStatus() == 404) {
@@ -470,7 +472,8 @@ public class RoundPairingService {
                             .type(ConnectionType.WEBRTC)
                             .role(OpenViduRole.PUBLISHER)
                             .build();
-                    return newSession.createConnection(retryProperties).getToken();
+                    return openViduTokenNormalizer.toBrowserToken(
+                            newSession.createConnection(retryProperties).getToken());
                 } catch (OpenViduJavaClientException | OpenViduHttpException retryEx) {
                     log.error("Failed to create OpenVidu token after session recreation", retryEx);
                     throw new GlobalException(ResultCode.OPENVIDU_TOKEN_CREATE_FAILED);
@@ -509,5 +512,25 @@ public class RoundPairingService {
      */
     private String buildWaitingRoomSessionId(String sessionId, String userId) {
         return String.format("waiting-%s-%s", sessionId, userId);
+    }
+
+    private void logOpenViduFailure(String action, String openViduSessionId, Exception e) {
+        if (e instanceof OpenViduHttpException httpEx) {
+            log.error(
+                    "Failed to {}: sessionId={}, httpStatus={}, message={}. "
+                            + "401이면 OPENVIDU_SECRET 불일치, SSL(35)이면 OPENVIDU_URL을 http://openvidu:443(배포)로 확인",
+                    action,
+                    openViduSessionId,
+                    httpEx.getStatus(),
+                    httpEx.getMessage(),
+                    e);
+            return;
+        }
+        log.error(
+                "Failed to {}: sessionId={}, message={}. OPENVIDU_URL·openvidu 컨테이너(docker ps) 확인",
+                action,
+                openViduSessionId,
+                e.getMessage(),
+                e);
     }
 }

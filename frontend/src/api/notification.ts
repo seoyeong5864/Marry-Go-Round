@@ -18,8 +18,15 @@ export interface NotificationItem {
   createdAt: number;
   isRead: boolean;
   actionRoute?: string;
+  /** 메시지 알림 클릭 시 열 채팅방 ID */
+  actionChatRoomId?: string;
   dedupeKey?: string;
 }
+
+export type NotificationNavigateTarget = {
+  route: string;
+  chatRoomId?: string;
+};
 
 export type { AddNotificationInput };
 

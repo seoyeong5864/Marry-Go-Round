@@ -2,21 +2,25 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
 import { getChatRooms } from '../api/chat';
+import {
+  consumeSuppressNextChatNotificationPoll,
+  getChatRoomSnapshot,
+  isOwnRecentLastMessage,
+  quietSyncChatSnapshots,
+  setChatRoomSnapshot,
+  suppressNextChatNotificationPoll,
+} from './chatNotificationSync';
 import { useNotificationsOptional } from './NotificationContext';
 
 const POLL_INTERVAL_MS = 60_000;
 const MIN_POLL_GAP_MS = 5_000;
 
-type RoomSnapshot = {
-  unreadCount: number;
-  lastMessage: string;
-};
-
 export function useChatNotificationPoller(enabled: boolean) {
   const location = useLocation();
   const notifications = useNotificationsOptional();
-  const snapshotRef = useRef<Record<string, RoomSnapshot>>({});
+  const pathname = location.pathname;
   const initializedRef = useRef(false);
+  const prevPathnameRef = useRef(pathname);
   const pollingRef = useRef(false);
   const lastPollAtRef = useRef(0);
 
@@ -25,12 +29,19 @@ export function useChatNotificationPoller(enabled: boolean) {
 
   const activeChatRoomIdRef = useRef(notifications?.activeChatRoomId ?? null);
   activeChatRoomIdRef.current = notifications?.activeChatRoomId ?? null;
-
-  const pathname = location.pathname;
   const activeChatRoomId = notifications?.activeChatRoomId ?? null;
 
   useEffect(() => {
     if (!enabled || !notifications) return;
+
+    const wasOnSplitChat = prevPathnameRef.current.startsWith('/split-chat');
+    const isLeavingSplitChat = wasOnSplitChat && !pathname.startsWith('/split-chat');
+    prevPathnameRef.current = pathname;
+
+    if (isLeavingSplitChat) {
+      suppressNextChatNotificationPoll();
+      void quietSyncChatSnapshots(getChatRooms);
+    }
 
     let cancelled = false;
 
@@ -48,12 +59,16 @@ export function useChatNotificationPoller(enabled: boolean) {
 
         const isOnSplitChat = pathname.startsWith('/split-chat');
         const focusedRoomId = activeChatRoomIdRef.current;
+        const skipNotify = consumeSuppressNextChatNotificationPoll();
 
         for (const room of rooms) {
-          const prev = snapshotRef.current[room.roomId];
+          const prev = getChatRoomSnapshot(room.roomId);
           const description = `${room.name}님: ${room.lastMessage || '새 메시지'}`;
+          const ownLastMessage = isOwnRecentLastMessage(room.roomId, room.lastMessage);
 
           const shouldNotify = () =>
+            !skipNotify &&
+            !ownLastMessage &&
             !(isOnSplitChat && focusedRoomId === room.roomId);
 
           if (!initializedRef.current) {
@@ -63,6 +78,7 @@ export function useChatNotificationPoller(enabled: boolean) {
                 title: '새 메시지',
                 description,
                 actionRoute: 'splitChat',
+                actionChatRoomId: room.roomId,
                 dedupeKey: `chat:unread:${room.roomId}:${room.unreadCount}`,
               });
             }
@@ -72,6 +88,7 @@ export function useChatNotificationPoller(enabled: boolean) {
               title: '새 메시지',
               description,
               actionRoute: 'splitChat',
+              actionChatRoomId: room.roomId,
               dedupeKey: `chat:unread:${room.roomId}:${room.unreadCount}`,
             });
           } else if (
@@ -84,14 +101,15 @@ export function useChatNotificationPoller(enabled: boolean) {
               title: '새 메시지',
               description,
               actionRoute: 'splitChat',
+              actionChatRoomId: room.roomId,
               dedupeKey: `chat:msg:${room.roomId}:${room.lastMessage}`,
             });
           }
 
-          snapshotRef.current[room.roomId] = {
+          setChatRoomSnapshot(room.roomId, {
             unreadCount: room.unreadCount,
             lastMessage: room.lastMessage,
-          };
+          });
         }
 
         initializedRef.current = true;

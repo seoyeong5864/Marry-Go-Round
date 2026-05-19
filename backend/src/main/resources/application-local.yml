@@ -1,5 +1,5 @@
 openvidu:
-  url: ${OPENVIDU_URL:http://localhost:4443}
+  url: ${OPENVIDU_URL:https://localhost:4443}
   secret: ${OPENVIDU_SECRET}
 
 spring:
