@@ -30,11 +30,34 @@ export interface RegisterUserPayload {
   availableTime: AvailableTime;
 }
 
+export interface IdCardOcrResult {
+  name?: string;
+  birthday?: string;
+  sex?: string;
+  /** 주민번호 뒷자리 마스킹 JPEG (Base64) */
+  maskedImageBase64?: string;
+}
+
 export interface IdCardVerificationResponse {
   status: 'SUCCESS' | 'INFO_MISMATCH' | 'OCR_FAILED';
   message: string;
-  ocr: { name?: string; birthday?: string; sex?: string };
+  ocr: IdCardOcrResult;
+  /** ocr.maskedImageBase64 와 동일 (루트에도 내려줌) */
+  maskedImageBase64?: string;
 }
+
+/** OCR 응답에서 마스킹 이미지 Base64 추출 (camelCase / snake_case 모두) */
+export const pickMaskedImageBase64 = (
+  payload: { ocr?: IdCardOcrResult | Record<string, unknown>; maskedImageBase64?: string } | null | undefined,
+): string | undefined => {
+  if (!payload) return undefined;
+  const root = payload.maskedImageBase64;
+  if (typeof root === 'string' && root.length > 0) return root;
+  const ocr = payload.ocr as Record<string, unknown> | undefined;
+  if (!ocr) return undefined;
+  const nested = ocr.maskedImageBase64 ?? ocr.masked_image_base64;
+  return typeof nested === 'string' && nested.length > 0 ? nested : undefined;
+};
 
 const toApiGender = (gender: string): Gender => {
   if (gender === 'female' || gender === 'FEMALE') return 'FEMALE';

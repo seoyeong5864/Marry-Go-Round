@@ -27,7 +27,9 @@ async def extract_id_info(idCardImage: UploadFile = File(...)):
             )
 
         missing_fields = [
-            k for k, v in result.items() if k != "_debug" and not v
+            k
+            for k, v in result.items()
+            if k not in ("_debug", "masked_image_base64") and not v
         ]
         if missing_fields:
             error_msg = f"OCR 인식 실패 (누락된 항목: {', '.join(missing_fields)})"

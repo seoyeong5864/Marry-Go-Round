@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.HashMap;
 import java.util.Map;
 
 @RestController
@@ -32,10 +33,30 @@ public class IdentityVerificationController {
             @RequestParam String gender,
             @RequestParam MultipartFile idCardImage) {
         IdentityVerifyResultDto result = identityVerificationService.verify(email, name, birth, gender, idCardImage);
-        return ResponseEntity.ok(CommonResponse.success(Map.of(
-                "status", result.getStatus(),
-                "message", result.getMessage(),
-                "ocr", result.getOcr() != null ? result.getOcr() : Map.of()
-        )));
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("status", result.getStatus());
+        body.put("message", result.getMessage());
+        body.put("ocr", toOcrMap(result.getOcr()));
+
+        if (result.getOcr() != null && result.getOcr().getMaskedImageBase64() != null) {
+            body.put("maskedImageBase64", result.getOcr().getMaskedImageBase64());
+        }
+
+        return ResponseEntity.ok(CommonResponse.success(body));
+    }
+
+    private static Map<String, Object> toOcrMap(com.marrygoround.backend.api.identity.dto.OcrResponseDto ocr) {
+        if (ocr == null) {
+            return Map.of();
+        }
+        Map<String, Object> map = new HashMap<>();
+        map.put("name", ocr.getName());
+        map.put("birthday", ocr.getBirthday());
+        map.put("sex", ocr.getSex());
+        if (ocr.getMaskedImageBase64() != null) {
+            map.put("maskedImageBase64", ocr.getMaskedImageBase64());
+        }
+        return map;
     }
 }
