@@ -14,6 +14,7 @@ import com.marrygoround.backend.api.session.entity.Session;
 import com.marrygoround.backend.api.session.entity.SessionParticipant;
 import com.marrygoround.backend.api.session.entity.SessionParticipantStatus;
 import com.marrygoround.backend.api.session.entity.SessionStatus;
+import com.marrygoround.backend.api.session.repository.SessionCheckInRedisRepository;
 import com.marrygoround.backend.api.session.repository.SessionMemoRedisRepository;
 import com.marrygoround.backend.api.session.repository.SessionParticipantRepository;
 import com.marrygoround.backend.api.session.repository.SessionRepository;
@@ -45,6 +46,7 @@ public class SessionServiceImpl implements SessionService {
     private final SessionRepository sessionRepository;
     private final SessionParticipantRepository participantRepository;
     private final SessionMemoRedisRepository sessionMemoRedisRepository;
+    private final SessionCheckInRedisRepository sessionCheckInRedisRepository;
     private final UserRepository userRepository;
     private final RoundPairingRedisRepository roundPairingRedisRepository;
     private final ReportKickRedisRepository reportKickRedisRepository;
@@ -74,6 +76,19 @@ public class SessionServiceImpl implements SessionService {
                 .orElseThrow(() -> new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED));
 
         LocalDateTime now = LocalDateTime.now();
+
+        // 대기방 진입 가능 구간이면 체크인 기록 (처음 한 번)
+        if (session.canEnterWaitingRoom(now) && !sessionCheckInRedisRepository.isCheckedIn(sessionId, userId)) {
+            Duration ttl = Duration.between(now, session.getMemoExpireAt());
+            sessionCheckInRedisRepository.markCheckedIn(sessionId, userId, ttl);
+        }
+
+        // 세션 시작 후 미체크인 참여자 차단 (scheduledAt + 5분은 Redis 장애 대비 완충 구간)
+        boolean withinBuffer = now.isBefore(session.getScheduledAt().plusMinutes(5));
+        if (session.hasStarted(now) && !withinBuffer && !sessionCheckInRedisRepository.isCheckedIn(sessionId, userId)) {
+            throw new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED);
+        }
+
         SessionStatus runtimeStatus = resolveRuntimeStatus(session, now);
 
         boolean waitingRoom = session.isWaitingRoomActiveAt(now);
@@ -180,6 +195,9 @@ public class SessionServiceImpl implements SessionService {
         UUID sessionId = null;
         String deadline = null;
         boolean canEnterWaiting = false;
+        boolean isRoundInProgress = false;
+        boolean isCheckedIn = false;
+        String voteClosedAt = null;
 
         if (participant.getStatus() == SessionParticipantStatus.APPLIED) {
             deadline = participant.getDeadline().toString();
@@ -192,7 +210,18 @@ public class SessionServiceImpl implements SessionService {
                     .orElseThrow(() -> new GlobalException(ResultCode.SESSION_NOT_FOUND));
             scheduledTime = session.getScheduledAt().toLocalTime()
                     .format(DateTimeFormatter.ofPattern("HH:mm"));
-            canEnterWaiting = session.canEnterWaitingRoom(LocalDateTime.now());
+            LocalDateTime now = LocalDateTime.now();
+            canEnterWaiting = session.isWaitingRoomActiveAt(now);
+            isRoundInProgress = session.isRoundInProgressAt(now);
+            isCheckedIn = sessionCheckInRedisRepository.isCheckedIn(sessionId, userId);
+        }
+
+        if (participant.getStatus() == SessionParticipantStatus.ATTENDED
+                && participant.getSessionId() != null) {
+            sessionId = participant.getSessionId();
+            Session session = sessionRepository.findById(sessionId)
+                    .orElseThrow(() -> new GlobalException(ResultCode.SESSION_NOT_FOUND));
+            voteClosedAt = session.getVoteDeadlineAt().toString();
         }
 
         return MySessionResponseDto.builder()
@@ -204,6 +233,9 @@ public class SessionServiceImpl implements SessionService {
                 .sessionId(sessionId)
                 .deadline(deadline)
                 .canEnterWaiting(canEnterWaiting)
+                .isRoundInProgress(isRoundInProgress)
+                .isCheckedIn(isCheckedIn)
+                .voteClosedAt(voteClosedAt)
                 .build();
     }
 

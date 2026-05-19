@@ -35,4 +35,13 @@ public class MySessionResponseDto {
 
     @Schema(description = "대기방 입장 가능 여부. 소개팅 시작 10분 전부터 true", example = "false")
     private Boolean canEnterWaiting;
+
+    @Schema(description = "라운드 진행 중 여부. MATCHED 상태에서 라운드 진행 시 true", example = "false")
+    private Boolean isRoundInProgress;
+
+    @Schema(description = "대기방 최초 진입 여부. 대기방에 한 번이라도 들어간 적 있으면 true", example = "false")
+    private Boolean isCheckedIn;
+
+    @Schema(description = "투표 마감 시각. ATTENDED 상태에서만 노출", example = "2025-05-17T18:00:00")
+    private String voteClosedAt;
 }
