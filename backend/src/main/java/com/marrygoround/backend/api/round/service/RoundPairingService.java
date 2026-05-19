@@ -10,6 +10,7 @@ import com.marrygoround.backend.api.session.repository.SessionRepository;
 import com.marrygoround.backend.api.user.entity.Gender;
 import com.marrygoround.backend.api.user.entity.User;
 import com.marrygoround.backend.api.user.repository.UserRepository;
+import com.marrygoround.backend.global.config.OpenViduTokenNormalizer;
 import com.marrygoround.backend.global.exception.GlobalException;
 import com.marrygoround.backend.global.response.ResultCode;
 import io.openvidu.java.client.Connection;
@@ -42,6 +43,7 @@ import java.util.stream.Collectors;
 public class RoundPairingService {
 
     private final OpenVidu openVidu;
+    private final OpenViduTokenNormalizer openViduTokenNormalizer;
     private final RoundPairingRedisRepository redisRepository;
     private final SessionRepository sessionRepository;
     private final SessionParticipantRepository participantRepository;
@@ -438,7 +440,7 @@ public class RoundPairingService {
                     .role(OpenViduRole.PUBLISHER)
                     .build();
             Connection connection = session.createConnection(connectionProperties);
-            return connection.getToken();
+            return openViduTokenNormalizer.toBrowserToken(connection.getToken());
 
         } catch (OpenViduHttpException e) {
             if (e.getStatus() == 404) {
@@ -450,7 +452,8 @@ public class RoundPairingService {
                             .type(ConnectionType.WEBRTC)
                             .role(OpenViduRole.PUBLISHER)
                             .build();
-                    return newSession.createConnection(retryProperties).getToken();
+                    return openViduTokenNormalizer.toBrowserToken(
+                            newSession.createConnection(retryProperties).getToken());
                 } catch (OpenViduJavaClientException | OpenViduHttpException retryEx) {
                     log.error("Failed to create OpenVidu token after session recreation", retryEx);
                     throw new GlobalException(ResultCode.OPENVIDU_TOKEN_CREATE_FAILED);
