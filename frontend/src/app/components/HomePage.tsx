@@ -1,5 +1,22 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { FeaturedSession, getFeaturedSession, getMySessionStatus, MySessionStatus, applyForSession, cancelSessionApplication } from '../../api/session';
+
+const formatVoteCountdown = (seconds: number): string => {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+};
+
+const formatScheduleShort = (scheduledDate: string | null, scheduledTime: string | null): string => {
+  const parts: string[] = [];
+  if (scheduledDate) {
+    const [, month, day] = scheduledDate.split('-');
+    parts.push(`${month}/${day}`);
+  }
+  if (scheduledTime) parts.push(scheduledTime);
+  return parts.join(' ') || '곧';
+};
 
 interface HomePageProps {
   onJoin: (sessionId?: string) => void;
@@ -7,12 +24,33 @@ interface HomePageProps {
 }
 
 export function HomePage({ onJoin, onVote }: HomePageProps) {
+  const navigate = useNavigate();
   const [session, setSession] = useState<FeaturedSession | null>(null);
   const [sessionStatus, setSessionStatus] = useState<MySessionStatus | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
   const [isApplying, setIsApplying] = useState(false);
   const [showApplyModal, setShowApplyModal] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  const [voteRemainSeconds, setVoteRemainSeconds] = useState(0);
+
+  const hasVoted = !!(
+    sessionStatus?.sessionId &&
+    localStorage.getItem(`mgr_voted_${sessionStatus.sessionId}`) === 'true'
+  );
+
+  const voteDeadline = sessionStatus?.voteClosedAt ? new Date(sessionStatus.voteClosedAt) : null;
+  const voteDeadlinePassed = voteDeadline ? voteDeadline <= new Date() : false;
+  const showVoteTimer = sessionStatus?.status === 'ATTENDED' && hasVoted && !voteDeadlinePassed;
+
+  useEffect(() => {
+    if (!showVoteTimer || !voteDeadline) return;
+    const update = () => {
+      setVoteRemainSeconds(Math.max(0, Math.floor((voteDeadline.getTime() - Date.now()) / 1000)));
+    };
+    update();
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  }, [showVoteTimer, voteDeadline?.getTime()]);
 
   useEffect(() => {
     const loadSession = async () => {
@@ -94,7 +132,6 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
 
     const status = sessionStatus?.status;
     const canEnter = sessionStatus?.canEnterWaiting;
-    const scheduledTime = sessionStatus?.scheduledTime;
 
     if (status === null || status === 'CANCELLED') {
       return { text: '소개팅 참여 신청하기', disabled: false, action: 'APPLY' };
@@ -106,22 +143,20 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
       if (canEnter) {
         return { text: '대기방 입장하기', disabled: false, action: 'JOIN' };
       }
-      let timeStr = '곧';
-      if (scheduledTime) {
-        const [hour, minute] = scheduledTime.split(':');
-        const h = parseInt(hour, 10);
-        const ampm = h >= 12 ? '오후' : '오전';
-        const displayHour = h > 12 ? h - 12 : (h === 0 ? 12 : h);
-        timeStr = `${ampm} ${displayHour}:${minute}`;
+      if (sessionStatus?.isRoundInProgress || sessionStatus?.isCheckedIn) {
+        return { text: '입장하기', disabled: false, action: 'JOIN' };
       }
-      return { text: `${timeStr} 시작 대기 중`, disabled: true, action: 'NONE' };
+      const scheduleStr = formatScheduleShort(sessionStatus?.scheduledDate ?? null, sessionStatus?.scheduledTime ?? null);
+      return { text: `${scheduleStr} 소개팅이 시작됩니다.`, disabled: true, action: 'NONE' };
     }
     if (status === 'ATTENDED') {
+      if (voteDeadlinePassed) return { text: '소개팅 참여 신청하기', disabled: false, action: 'APPLY' };
+      if (showVoteTimer) return { text: '', disabled: true, action: 'NONE' };
       return { text: '마음 전하기', disabled: false, action: 'VOTE' };
     }
-    if (status === 'UNMATCHED') return { text: '매칭에 실패했어요', disabled: true, action: 'NONE' };
+    if (status === 'UNMATCHED') return { text: '소개팅 참여 신청하기', disabled: false, action: 'APPLY' };
 
-    return { text: '입장 불가', disabled: true, action: 'NONE' };
+    return { text: '소개팅 참여 신청하기', disabled: false, action: 'APPLY' };
   };
 
   const formatStartsAt = (startsAt: string): string => {
@@ -141,19 +176,15 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
     if (status === null || status === 'CANCELLED') return '어쩌면 오늘, 특별한 사람을 만날지도 몰라요';
     if (status === 'APPLIED') return '당신과 어울리는 인연을 찾고 있어요';
     if (status === 'MATCHED') {
-      const { scheduledTime, scheduledDate } = sessionStatus!;
-      if (scheduledTime) {
-        const [hour, minute] = scheduledTime.split(':');
-        const h = parseInt(hour, 10);
-        const ampm = h >= 12 ? '오후' : '오전';
-        const displayHour = h > 12 ? h - 12 : h === 0 ? 12 : h;
-        const dateStr = scheduledDate ? `${scheduledDate} ` : '';
-        return `${dateStr}${ampm} ${displayHour}:${minute} 시작`;
-      }
-      if (session?.startsAt) return formatStartsAt(session.startsAt);
-      return '소개팅 일정이 곧 안내될 예정이에요';
+      if (sessionStatus?.canEnterWaiting || sessionStatus?.isRoundInProgress || sessionStatus?.isCheckedIn) return '';
+      return '소개팅 시작 10분 전부터 입장 가능합니다.';
     }
-    if (status === 'ATTENDED') return '다시 만나고 싶은 사람에게 마음을 남겨보세요';
+    if (status === 'ATTENDED') {
+      if (voteDeadlinePassed) return '어쩌면 오늘, 특별한 사람을 만날지도 몰라요';
+      if (showVoteTimer) return '투표가 완료되었습니다.';
+      return '다시 만나고 싶은 사람에게 마음을 남겨보세요';
+    }
+    if (status === 'UNMATCHED') return '아쉽지만 이번엔 인연이 닿지 않았어요';
     return session?.startsAt ? formatStartsAt(session.startsAt) : '';
   };
 
@@ -221,22 +252,32 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
             <div className="flex flex-col items-center md:items-end justify-center shrink-0 w-full md:w-auto">
 
               {/* 감성적인 회색 메타 텍스트 (font-gowun) */}
-              <div className="w-full text-center md:text-right mb-5">
-                <span className="font-gowun text-[18px] md:text-[20px] text-gray-600 font-medium tracking-[-0.02em]">
-                  {getStatusLabel()}
-                </span>
-              </div>
+              {getStatusLabel() && (
+                <div className="w-full text-center md:text-right mb-5">
+                  <span className="font-gowun text-[18px] md:text-[20px] text-gray-600 font-medium tracking-[-0.02em]">
+                    {getStatusLabel()}
+                  </span>
+                </div>
+              )}
 
-              <button
-                onClick={() => handleAction(buttonProps.action)}
-                disabled={buttonProps.disabled}
-                className={`flex items-center justify-center h-[64px] px-12 rounded-full font-pretendard font-medium text-[17px] transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed min-w-[260px] w-full md:w-auto shadow-md hover:shadow-lg hover:-translate-y-0.5 ${buttonProps.action === 'CANCEL'
-                  ? 'bg-white text-[#8B0000] border border-[#8B0000]/30 hover:bg-red-50'
-                  : 'bg-[#8B0000] text-white hover:bg-[#600000]'
-                  }`}
-              >
-                {buttonProps.text}
-              </button>
+              {showVoteTimer ? (
+                <div className="flex flex-col items-center md:items-end gap-1 min-w-[260px]">
+                  <p className="font-pretendard text-[22px] font-bold text-[#8B0000] tabular-nums">
+                    투표 완료까지 {formatVoteCountdown(voteRemainSeconds)}
+                  </p>
+                </div>
+              ) : (
+                <button
+                  onClick={() => handleAction(buttonProps.action)}
+                  disabled={buttonProps.disabled}
+                  className={`flex items-center justify-center h-[64px] px-12 rounded-full font-pretendard font-medium text-[17px] transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed min-w-[260px] w-full md:w-auto shadow-md hover:shadow-lg hover:-translate-y-0.5 ${buttonProps.action === 'CANCEL'
+                    ? 'bg-white text-[#8B0000] border border-[#8B0000]/30 hover:bg-red-50'
+                    : 'bg-[#8B0000] text-white hover:bg-[#600000]'
+                    }`}
+                >
+                  {buttonProps.text}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -269,21 +310,26 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
 
       {/* ── 모바일 하단 네비 ── */}
       <nav className="md:hidden fixed bottom-0 left-0 w-full flex justify-around items-center px-4 py-3 pb-safe bg-white border-t border-gray-100 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] rounded-t-2xl z-50">
-        <button className="flex flex-col items-center justify-center text-gray-400 hover:text-[#111111] transition-colors active:scale-90 duration-150">
-          <span className="material-symbols-outlined mb-1">explore</span>
-          <span className="text-[11px] font-medium">둘러보기</span>
-        </button>
-        <button className="flex flex-col items-center justify-center text-gray-400 hover:text-[#111111] transition-colors active:scale-90 duration-150">
-          <span className="material-symbols-outlined mb-1">favorite</span>
-          <span className="text-[11px] font-medium">매칭</span>
-        </button>
-        <button className="flex flex-col items-center justify-center text-[#8B0000] bg-red-50 rounded-xl px-3 py-1">
+        <button
+          onClick={() => navigate('/lobby')}
+          className="flex flex-col items-center justify-center text-[#8B0000] bg-red-50 rounded-xl px-3 py-1"
+        >
           <span className="material-symbols-outlined mb-1">event</span>
-          <span className="text-[11px] font-medium">세션</span>
+          <span className="text-[11px] font-medium">소개팅 참여</span>
         </button>
-        <button className="flex flex-col items-center justify-center text-gray-400 hover:text-[#111111] transition-colors active:scale-90 duration-150">
+        <button
+          onClick={() => navigate('/chats')}
+          className="flex flex-col items-center justify-center text-gray-400 hover:text-[#111111] transition-colors active:scale-90 duration-150"
+        >
+          <span className="material-symbols-outlined mb-1">chat</span>
+          <span className="text-[11px] font-medium">1:1 채팅</span>
+        </button>
+        <button
+          onClick={() => navigate('/profile')}
+          className="flex flex-col items-center justify-center text-gray-400 hover:text-[#111111] transition-colors active:scale-90 duration-150"
+        >
           <span className="material-symbols-outlined mb-1">person</span>
-          <span className="text-[11px] font-medium">프로필</span>
+          <span className="text-[11px] font-medium">마이페이지</span>
         </button>
       </nav>
 
