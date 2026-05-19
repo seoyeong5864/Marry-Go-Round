@@ -277,8 +277,13 @@ services:
     container_name: marry-go-round-openvidu
     restart: unless-stopped
     # 호스트 127.0.0.1:OPENVIDU_HOST_PORT → 컨테이너 OPENVIDU_HTTPS_PORT(배포 443, 로컬 4443)
+    # Kurento·TURN 미디어 포트 — EC2 보안 그룹에도 동일 범위 인바운드 필요 (ICE FAILED 방지)
     ports:
       - "127.0.0.1:${OPENVIDU_HOST_PORT:-4443}:${OPENVIDU_HTTPS_PORT:-4443}"
+      - "3478:3478/tcp"
+      - "3478:3478/udp"
+      - "40000-57000:40000-57000/tcp"
+      - "40000-57000:40000-57000/udp"
     environment:
       TZ: Asia/Seoul
       OPENVIDU_SECRET: ${OPENVIDU_SECRET}
