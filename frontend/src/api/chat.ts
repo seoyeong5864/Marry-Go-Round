@@ -34,6 +34,8 @@ interface ChatRoomsApiResponse {
 
 export interface ChatMessage {
   id: string;
+  clientMessageId?: string;
+  pending?: boolean;
   text: string;
   sender: 'me' | 'other';
   timestamp: string;

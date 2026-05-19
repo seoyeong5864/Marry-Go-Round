@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, RefObject } from 'react';
 import { Client } from '@stomp/stompjs';
-import { X, Flag, Check, CheckCheck, Clock, AlertCircle } from 'lucide-react';
+import { X, Flag, AlertCircle } from 'lucide-react';
 import { UserProfilePanel } from './UserProfilePanel';
 import { ReportBlockModal } from './ReportBlockModal';
 import {
@@ -63,28 +63,63 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
 
   // 채팅방 입장 시 구독, 퇴장/변경 시 구독 해제
   useEffect(() => {
+    console.log('[SUBSCRIBE EFFECT] 실행');
+    console.log('isConnected:', isConnected);
+    console.log('selectedRoomId:', selectedUser?.roomId);
+    console.log('stompClient.current:', stompClient.current);
+    console.log('client.connected:', stompClient.current?.connected);
+
     const roomId = selectedUser?.roomId;
-    if (!roomId || !isConnected) return;
+    if (!roomId) {
+      console.log('[SUBSCRIBE] roomId 없음');
+      return;
+    }
+    if (!isConnected) {
+      console.log('[SUBSCRIBE] isConnected false');
+      return;
+    }
+    if (!stompClient.current || !stompClient.current.connected) {
+      console.log('[SUBSCRIBE] stompClient 연결 안 됨');
+      return;
+    }
 
-    const client = stompClient.current;
-    if (!client) return;
+    const subscribePath = `/sub/chat/room/${roomId}`;
+    console.log('[SUBSCRIBE] 구독 시작:', subscribePath);
 
-    const subscription = client.subscribe(`/sub/chat/room/${roomId}`, (frame) => {
+    const subscription = stompClient.current.subscribe(subscribePath, (frame) => {
+      console.log('[MESSAGE 수신]', frame.body);
       const msg = JSON.parse(frame.body);
       const myUserId = getMyUserId();
       const date = new Date(msg.sentAt);
-      const newMessage: ChatMessage = {
+      const serverMessage: ChatMessage = {
         id: msg.messageId,
+        clientMessageId: msg.clientMessageId,
+        pending: false,
         text: msg.content,
         sender: String(msg.senderId) === myUserId ? 'me' : 'other',
         timestamp: date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }),
         date: msg.sentAt.slice(0, 10),
         status: msg.readAt ? 'read' : 'sent',
       };
-      setMessages((prev) => [...prev, newMessage]);
+
+      setMessages((prev) => {
+        // clientMessageId로 pending 메시지 교체
+        const pendingIndex = msg.clientMessageId
+          ? prev.findIndex((m) => m.clientMessageId === msg.clientMessageId)
+          : -1;
+        if (pendingIndex !== -1) {
+          const copied = [...prev];
+          copied[pendingIndex] = serverMessage;
+          return copied;
+        }
+        // 중복 방지 (messageId 기준)
+        if (prev.some((m) => m.id === msg.messageId)) return prev;
+        return [...prev, serverMessage];
+      });
     });
 
     return () => {
+      console.log('[SUBSCRIBE] 구독 해제:', subscribePath);
       subscription.unsubscribe();
     };
   }, [selectedUser?.roomId, isConnected]);
@@ -148,12 +183,41 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
     }
 
     const messageText = inputValue.trim();
+    console.log('[SEND] isConnected:', isConnected);
+    console.log('[SEND] client.connected:', client?.connected);
+    console.log('[SEND] roomId:', selectedUser.roomId);
+    console.log('[SEND] destination:', `/pub/chatrooms/${selectedUser.roomId}/messages`);
+    const clientMessageId = crypto.randomUUID();
+    const now = new Date();
+    const tempMessage: ChatMessage = {
+      id: clientMessageId,
+      clientMessageId,
+      pending: true,
+      text: messageText,
+      sender: 'me',
+      timestamp: now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }),
+      date: now.toISOString().slice(0, 10),
+      status: 'sending',
+    };
+
     setInputValue('');
+    setMessages((prev) => [...prev, tempMessage]);
 
     client.publish({
       destination: `/pub/chatrooms/${selectedUser.roomId}/messages`,
-      body: JSON.stringify({ content: messageText }),
+      body: JSON.stringify({ content: messageText, clientMessageId }),
     });
+
+    // 5초 내 응답 없으면 failed 처리
+    setTimeout(() => {
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.clientMessageId === clientMessageId && msg.pending
+            ? { ...msg, pending: false, status: 'failed' }
+            : msg
+        )
+      );
+    }, 10000);
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -179,12 +243,6 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
 
   const getMessageStatus = (status?: string) => {
     switch (status) {
-      case 'sending':
-        return <Clock className="w-3 h-3 text-gray-400" />;
-      case 'sent':
-        return <Check className="w-3 h-3 text-gray-400" />;
-      case 'read':
-        return <CheckCheck className="w-3 h-3 text-primary-400" />;
       case 'failed':
         return <AlertCircle className="w-3 h-3 text-red-400" />;
       default:
