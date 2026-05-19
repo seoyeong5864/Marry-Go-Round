@@ -2,7 +2,7 @@ import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { LoginModal } from './LoginModal';
 import { NotificationPanel } from './NotificationPanel';
-import { getUnreadNotificationCount } from '../../api/notification';
+import { useNotificationsOptional } from '../../notifications/NotificationContext';
 
 interface HeaderProps {
   isLoggedIn: boolean;
@@ -12,7 +12,6 @@ interface HeaderProps {
   onProfileClick?: () => void;
   onSignupClick?: () => void;
   onPasswordResetClick?: () => void;
-  notificationCount?: number;
   activeTab?: 'home' | 'chat' | 'profile';
   onNotificationNavigate?: (route: string) => void;
 }
@@ -25,14 +24,14 @@ export function Header({
   onProfileClick,
   onSignupClick,
   onPasswordResetClick,
-  notificationCount = 0,
   activeTab,
   onNotificationNavigate
 }: HeaderProps) {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [unreadNotificationCount, setUnreadNotificationCount] = useState(notificationCount);
   const notificationRef = useRef<HTMLDivElement>(null);
+  const notificationCtx = useNotificationsOptional();
+  const unreadNotificationCount = notificationCtx?.unreadCount ?? 0;
 
   const handleLoginClick = () => {
     if (isLoggedIn) {
@@ -68,21 +67,10 @@ export function Header({
   };
 
   useEffect(() => {
-    setUnreadNotificationCount(notificationCount);
-  }, [notificationCount]);
-
-  useEffect(() => {
-    if (!isLoggedIn) {
-      setUnreadNotificationCount(0);
-      return;
+    if (showNotifications) {
+      notificationCtx?.refresh();
     }
-
-    getUnreadNotificationCount()
-      .then(setUnreadNotificationCount)
-      .catch((error) => {
-        console.error('Failed to load unread notification count', error);
-      });
-  }, [isLoggedIn]);
+  }, [showNotifications, notificationCtx]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -144,7 +132,7 @@ export function Header({
                 <Bell className="w-5 h-5" />
                 {unreadNotificationCount > 0 && (
                   <span className="absolute -top-1 -right-1 bg-primary-600 text-white rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center text-[10px] font-bold shadow-sm">
-                    {unreadNotificationCount}
+                    {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
                   </span>
                 )}
               </button>
@@ -153,7 +141,6 @@ export function Header({
                 <NotificationPanel
                   onClose={() => setShowNotifications(false)}
                   onNavigate={handleNotificationNavigate}
-                  onUnreadCountChange={setUnreadNotificationCount}
                 />
               )}
             </div>

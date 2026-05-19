@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Routes, Route, useNavigate, Navigate, useLocation, Outlet } from 'react-router';
 import { Header } from './components/Header';
+import { NotificationProvider } from '../notifications/NotificationContext';
+import { NotificationListeners } from '../notifications/NotificationListeners';
+import { getActiveSessionId, setActiveSessionId } from '../notifications/notificationStore';
 import { ChatListPage } from './components/ChatListPage';
 import { ChatInterface } from './components/ChatInterface';
 import { ProfilePage } from './components/ProfilePage';
@@ -16,11 +19,13 @@ import { HomePage } from './components/HomePage';
 import { CareerVerificationPage } from './components/CareerVerificationPage';
 import { SignupSuccessPage } from './components/SignupSuccessPage';
 
-function AuthLayout({ 
-  isLoggedIn, 
-  handleLoginToggle, 
-  notificationCount 
-}: any) {
+function AuthLayout({
+  isLoggedIn,
+  handleLoginToggle,
+}: {
+  isLoggedIn: boolean;
+  handleLoginToggle: () => void;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -36,13 +41,21 @@ function AuthLayout({
   };
 
   const handleNotificationNavigate = (route: string) => {
+    const sessionId = getActiveSessionId();
     if (route === 'splitChat') navigate('/split-chat');
     else if (route === 'profile') navigate('/profile');
-    else navigate('/lobby');
+    else if (route === 'waitingRoom') {
+      navigate(sessionId ? `/waiting-room/${sessionId}` : '/lobby');
+    } else if (route === 'videoCall') {
+      navigate(sessionId ? `/video-call/${sessionId}` : '/lobby');
+    } else if (route === 'voting') {
+      navigate(sessionId ? `/voting/${sessionId}` : '/lobby');
+    } else navigate('/lobby');
   };
 
   return (
     <div className="bg-gradient-to-br from-primary-50 via-white to-primary-100 text-zinc-900 font-body-md min-h-screen flex flex-col pt-16 pb-safe relative overflow-hidden">
+      <NotificationListeners enabled={isLoggedIn} />
       {/* Decorative background blobs */}
       <div className="fixed top-0 left-0 w-[600px] h-[600px] bg-primary-300 rounded-full mix-blend-multiply filter blur-[120px] opacity-20 animate-blob pointer-events-none z-0"></div>
       <div className="fixed bottom-0 right-0 w-[600px] h-[600px] bg-pink-300 rounded-full mix-blend-multiply filter blur-[120px] opacity-20 animate-blob animation-delay-2000 pointer-events-none z-0"></div>
@@ -54,7 +67,6 @@ function AuthLayout({
         onProfileClick={() => navigate('/profile')}
         onSignupClick={() => navigate('/register')}
         onPasswordResetClick={() => navigate('/password-reset')}
-        notificationCount={notificationCount}
         activeTab={getActiveTab()}
         onNotificationNavigate={handleNotificationNavigate}
       />
@@ -87,6 +99,7 @@ export default function App() {
   };
 
   return (
+    <NotificationProvider enabled={isLoggedIn}>
     <Routes>
       {/* Public Routes */}
       <Route path="/" element={
@@ -129,8 +142,13 @@ export default function App() {
       } />
 
       {/* Authenticated Routes with Header Layout */}
-      <Route element={<AuthLayout isLoggedIn={isLoggedIn} handleLoginToggle={handleLoginToggle} notificationCount={3} />}>
-        <Route path="/lobby" element={<HomePage onJoin={(id) => id ? navigate('/waiting-room/' + id) : navigate('/waiting-room')} />} />
+      <Route element={<AuthLayout isLoggedIn={isLoggedIn} handleLoginToggle={handleLoginToggle} />}>
+        <Route path="/lobby" element={
+          <HomePage onJoin={(id) => {
+            if (id) setActiveSessionId(id);
+            navigate(id ? `/waiting-room/${id}` : '/waiting-room');
+          }} />
+        } />
         
         <Route path="/chats" element={
           <ChatListPage 
@@ -142,7 +160,6 @@ export default function App() {
             onPasswordResetClick={() => navigate('/password-reset')}
             isLoggedIn={isLoggedIn}
             onLoginToggle={handleLoginToggle}
-            notificationCount={3}
             onNotificationNavigate={(route) => navigate('/' + route)}
           />
         } />
@@ -190,5 +207,6 @@ export default function App() {
       {/* 404 Catch-All Route */}
       <Route path="*" element={<Navigate to={isLoggedIn ? "/lobby" : "/login"} replace />} />
     </Routes>
+    </NotificationProvider>
   );
 }

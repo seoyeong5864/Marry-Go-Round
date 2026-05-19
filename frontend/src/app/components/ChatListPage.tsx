@@ -80,7 +80,6 @@ export function ChatListPage({
         onProfileClick={onProfileClick}
         onSignupClick={onSignupClick}
         onPasswordResetClick={onPasswordResetClick}
-        notificationCount={notificationCount}
         activeTab="chat"
         onNotificationNavigate={onNotificationNavigate}
       />

@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { UserList } from './split-chat/UserList';
 import { ChatWindow } from './split-chat/ChatWindow';
 import { getChatRooms, MatchedUser } from '../../api/chat';
+import { useNotificationsOptional } from '../../notifications/NotificationContext';
 
 export function SplitChatInterface() {
   const [matchedUsers, setMatchedUsers] = useState<MatchedUser[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
+  const notifications = useNotificationsOptional();
 
   useEffect(() => {
     const loadRooms = async () => {
@@ -26,6 +28,11 @@ export function SplitChatInterface() {
   }, []);
 
   const selectedUser = matchedUsers.find((user) => user.id === selectedUserId);
+
+  useEffect(() => {
+    notifications?.setActiveChatRoomId(selectedUser?.roomId ?? null);
+    return () => notifications?.setActiveChatRoomId(null);
+  }, [selectedUser?.roomId, notifications]);
 
   const handleExitClick = () => {
     setSelectedUserId(null);
