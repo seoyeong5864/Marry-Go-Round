@@ -3,14 +3,16 @@ import { FeaturedSession, getFeaturedSession, getMySessionStatus, MySessionStatu
 
 interface HomePageProps {
   onJoin: (sessionId?: string) => void;
+  onVote: (sessionId?: string) => void;
 }
 
-export function HomePage({ onJoin }: HomePageProps) {
+export function HomePage({ onJoin, onVote }: HomePageProps) {
   const [session, setSession] = useState<FeaturedSession | null>(null);
   const [sessionStatus, setSessionStatus] = useState<MySessionStatus | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
   const [isApplying, setIsApplying] = useState(false);
   const [showApplyModal, setShowApplyModal] = useState(false);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   useEffect(() => {
     const loadSession = async () => {
@@ -41,7 +43,7 @@ export function HomePage({ onJoin }: HomePageProps) {
     }
   };
 
-  const handleAction = async (action: 'APPLY' | 'CANCEL' | 'JOIN' | 'NONE') => {
+  const handleAction = async (action: 'APPLY' | 'CANCEL' | 'JOIN' | 'VOTE' | 'NONE') => {
     if (!sessionStatus || action === 'NONE') return;
 
     if (action === 'APPLY') {
@@ -60,75 +62,109 @@ export function HomePage({ onJoin }: HomePageProps) {
     }
 
     if (action === 'CANCEL') {
-      try {
-        setIsApplying(true);
-        await cancelSessionApplication();
-        await fetchUserStatus();
-      } catch (error) {
-        console.error('Failed to cancel session application', error);
-        alert('소개팅 신청 취소에 실패했습니다. 잠시 후 다시 시도해주세요.');
-      } finally {
-        setIsApplying(false);
-      }
+      setShowCancelConfirm(true);
       return;
     }
 
     if (action === 'JOIN') {
       onJoin(sessionStatus.sessionId || undefined);
     }
+    if (action === 'VOTE') {
+      onVote(sessionStatus.sessionId || undefined);
+    }
   };
 
-  const getButtonProps = (): { text: string; disabled: boolean; action: 'APPLY' | 'CANCEL' | 'JOIN' | 'NONE' } => {
+  const handleConfirmCancel = async () => {
+    setShowCancelConfirm(false);
+    try {
+      setIsApplying(true);
+      await cancelSessionApplication();
+      await fetchUserStatus();
+    } catch (error) {
+      console.error('Failed to cancel session application', error);
+      alert('소개팅 신청 취소에 실패했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setIsApplying(false);
+    }
+  };
+
+  const getButtonProps = (): { text: string; disabled: boolean; action: 'APPLY' | 'CANCEL' | 'JOIN' | 'VOTE' | 'NONE' } => {
     if (isLoadingSession) return { text: '정보 확인 중...', disabled: true, action: 'NONE' };
     if (isApplying) return { text: '처리 중...', disabled: true, action: 'NONE' };
 
     const status = sessionStatus?.status;
     const canEnter = sessionStatus?.canEnterWaiting;
     const scheduledTime = sessionStatus?.scheduledTime;
-    // scheduledDate는 이제 날짜 에러 방지를 위해 안 쓰므로 빼버렸습니다!
 
-    // 1. 신청 전 OR 취소한 경우 (다시 신청 가능하게 통합!)
     if (status === null || status === 'CANCELLED') {
       return { text: '소개팅 참여 신청하기', disabled: false, action: 'APPLY' };
     }
-
-    // 2. 신청 완료 후 AI 배치 전
     if (status === 'APPLIED') {
-      return { text: '신청 취소하기', disabled: false, action: 'CANCEL' };
+      return { text: '소개팅 취소하기', disabled: false, action: 'CANCEL' };
     }
-
-    // 3. 매칭 완료 (MATCHED 상태)
     if (status === 'MATCHED') {
       if (canEnter) {
-        return { text: '대기방 입장 가능', disabled: false, action: 'JOIN' };
-      } else {
-        // 시간이 오면 예쁘게 포맷팅, 안 오면(DB 조작 상태) '곧'으로 처리!
-        let timeStr = '곧';
-        if (scheduledTime) {
-          const [hour, minute] = scheduledTime.split(':');
-          const h = parseInt(hour, 10);
-          const ampm = h >= 12 ? '오후' : '오전';
-          const displayHour = h > 12 ? h - 12 : (h === 0 ? 12 : h);
-          timeStr = `${ampm} ${displayHour}:${minute}`;
-        }
-        return { text: `${timeStr} 시작 대기 중`, disabled: true, action: 'NONE' };
+        return { text: '대기방 입장하기', disabled: false, action: 'JOIN' };
       }
+      let timeStr = '곧';
+      if (scheduledTime) {
+        const [hour, minute] = scheduledTime.split(':');
+        const h = parseInt(hour, 10);
+        const ampm = h >= 12 ? '오후' : '오전';
+        const displayHour = h > 12 ? h - 12 : (h === 0 ? 12 : h);
+        timeStr = `${ampm} ${displayHour}:${minute}`;
+      }
+      return { text: `${timeStr} 시작 대기 중`, disabled: true, action: 'NONE' };
     }
-    // 4. 기타 상태 (CANCELLED는 위로 올라갔으므로 삭제됨)
+    if (status === 'ATTENDED') {
+      return { text: '마음 전하기', disabled: false, action: 'VOTE' };
+    }
     if (status === 'UNMATCHED') return { text: '매칭에 실패했어요', disabled: true, action: 'NONE' };
-    if (status === 'ATTENDED') return { text: '이미 참여한 세션입니다', disabled: true, action: 'NONE' };
 
     return { text: '입장 불가', disabled: true, action: 'NONE' };
+  };
+
+  const formatStartsAt = (startsAt: string): string => {
+    if (!startsAt) return '';
+    const date = new Date(startsAt);
+    if (isNaN(date.getTime())) return startsAt;
+    const h = date.getHours();
+    const m = date.getMinutes();
+    const ampm = h >= 12 ? '오후' : '오전';
+    const displayHour = h > 12 ? h - 12 : h === 0 ? 12 : h;
+    return `${date.getMonth() + 1}월 ${date.getDate()}일 ${ampm} ${displayHour}:${String(m).padStart(2, '0')} 시작`;
+  };
+
+  const getStatusLabel = (): string => {
+    if (isLoadingSession) return '세션 정보를 확인 중입니다';
+    const status = sessionStatus?.status;
+    if (status === null || status === 'CANCELLED') return '어쩌면 오늘, 특별한 사람을 만날지도 몰라요';
+    if (status === 'APPLIED') return '당신과 어울리는 인연을 찾고 있어요';
+    if (status === 'MATCHED') {
+      const { scheduledTime, scheduledDate } = sessionStatus!;
+      if (scheduledTime) {
+        const [hour, minute] = scheduledTime.split(':');
+        const h = parseInt(hour, 10);
+        const ampm = h >= 12 ? '오후' : '오전';
+        const displayHour = h > 12 ? h - 12 : h === 0 ? 12 : h;
+        const dateStr = scheduledDate ? `${scheduledDate} ` : '';
+        return `${dateStr}${ampm} ${displayHour}:${minute} 시작`;
+      }
+      if (session?.startsAt) return formatStartsAt(session.startsAt);
+      return '소개팅 일정이 곧 안내될 예정이에요';
+    }
+    if (status === 'ATTENDED') return '다시 만나고 싶은 사람에게 마음을 남겨보세요';
+    return session?.startsAt ? formatStartsAt(session.startsAt) : '';
   };
 
   const buttonProps = getButtonProps();
 
   const defaultInstructions = [
-    { icon: 'schedule', text: '10분 전부터 입장 가능합니다' },
-    { icon: 'do_not_disturb_on', text: '시작 시간이 지나면 입장 불가합니다' },
-    { icon: 'videocam', text: '입장 전 카메라와 마이크를 다시 한번 확인해주세요' },
-    { icon: 'forum', text: '한 사람 당 10분씩 대화가 가능합니다' },
-    { icon: 'edit_note', text: '간단한 메모를 남겨 상대에 대해 기억해보세요' }
+    { icon: 'schedule', text: '소개팅 시작 10분 전부터 입장할 수 있습니다.' },
+    { icon: 'do_not_disturb_on', text: '시작 시간이 지나면 입장이 제한될 수 있습니다.' },
+    { icon: 'videocam', text: '입장 전 카메라와 마이크를 켜주세요.' },
+    { icon: 'forum', text: '돌아가며 10분 동안 대화를 나눕니다.' },
+    { icon: 'how_to_vote', text: '대화 후 마음에 드는 이성에게 투표해 주세요.' }
   ];
 
   // Fallback instructions if none provided by API
@@ -138,119 +174,177 @@ export function HomePage({ onJoin }: HomePageProps) {
 
   return (
     <>
+      {/* ── 폰트 및 스타일 ── */}
+      <style>{`
+        @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;700;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap');
+        .font-pretendard { font-family: 'Pretendard', sans-serif; }
+        .font-playfair { font-family: 'Playfair Display', serif; }
+        .font-serif-kr { font-family: 'Noto Serif KR', serif; }
+        .font-gowun { font-family: 'Gowun Batang', serif; }
+        ::-webkit-scrollbar { display: none; }
+        * { -ms-overflow-style: none; scrollbar-width: none; }
+      `}</style>
 
-      <main className="flex-grow flex flex-col items-center w-full max-w-container-max mx-auto px-6 py-8 md:py-12 gap-12 relative z-10">
+      {/* ── 히어로 섹션 (랜딩 페이지 감성 적용) ── */}
+      <section className="relative w-full min-h-[85vh] flex items-center bg-[#FCFCFC] pt-24 pb-20 border-b border-gray-100 overflow-hidden">
 
-        {/* Hero Section */}
-        <section className="w-full relative overflow-hidden rounded-[2rem] bg-white/40 backdrop-blur-xl border border-white/50 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between p-8 md:p-12 gap-8 group">
-          <div className="flex flex-col gap-4 max-w-2xl z-10">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-50 border border-primary-100 text-primary-700 w-max font-bold text-sm shadow-sm">
-              <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
-              {isLoadingSession ? '세션 정보를 확인 중입니다' : session?.startsAt || '오늘 오후 8:00 시작'}
+        {/* 허전함을 채워주는 부드러운 랜딩페이지 배경 텍스처 */}
+        <div
+          className="absolute inset-0 z-0 bg-cover scale-[1.05] origin-center opacity-[0.12]"
+          style={{
+            backgroundImage: "url('/vintage-flowers.jpg')",
+            backgroundPosition: 'center 40%'
+          }}
+        />
+        <div className="absolute inset-0 z-0 bg-gradient-to-t from-[#FCFCFC] via-[#FCFCFC]/60 to-transparent pointer-events-none" />
+
+        <div className="relative w-full max-w-[1280px] mx-auto px-8 md:px-12 flex flex-col items-center z-10">
+
+          <div className="w-full flex flex-col md:flex-row items-center justify-between gap-16 md:gap-12 mt-12">
+            {/* 왼쪽: 단정하고 감성적인 타이포그래피 (font-gowun 적용) */}
+            <div className="flex flex-col text-left flex-1 max-w-xl">
+              <h1 className="font-serif-kr text-[48px] md:text-[60px] leading-[1.3] font-bold text-[#111111] tracking-tight mb-8 break-keep">
+                {session?.title ?? '새로운 인연을 만나보세요.'}
+              </h1>
+
+              <p className="font-gowun text-[20px] md:text-[24px] text-gray-700 leading-[1.65] tracking-[-0.03em] break-keep">
+                새로운 인연은, 예상하지 못한 순간에 시작되기도 하니까.<br />
+                화면 너머 전해지는 눈빛과 목소리로<br />
+                나와 결이 맞는 사람을 만나보세요.
+              </p>
             </div>
-            <h1 className="font-display-lg text-[40px] md:text-[48px] leading-tight font-extrabold text-zinc-900 tracking-tight break-keep">
-              {session?.title ?? '오늘 밤, 새로운 인연이 기다리고 있어요'}
-            </h1>
-            <p className="font-body-lg text-lg text-zinc-600 mt-2 break-keep leading-relaxed max-w-xl">
-              무의미한 스와이프는 이제 그만.<br />
-              정해진 시간에 접속하여 진심이 오가는 10분간의 화상 대화로 진짜 나와 맞는 상대를 찾아보세요.
-            </p>
-          </div>
-          <div className="flex flex-col items-start md:items-end gap-3 shrink-0 z-10 relative">
-            <div className="relative w-full md:w-auto">
+
+            {/* 오른쪽: 액션 영역 (뱃지 + 버튼) */}
+            <div className="flex flex-col items-center md:items-end justify-center shrink-0 w-full md:w-auto">
+
+              {/* 감성적인 회색 메타 텍스트 (font-gowun) */}
+              <div className="w-full text-center md:text-right mb-5">
+                <span className="font-gowun text-[18px] md:text-[20px] text-gray-600 font-medium tracking-[-0.02em]">
+                  {getStatusLabel()}
+                </span>
+              </div>
+
               <button
                 onClick={() => handleAction(buttonProps.action)}
                 disabled={buttonProps.disabled}
-                className="bg-gradient-to-r from-primary-500 to-primary-600 text-white w-full md:w-auto px-8 py-4 rounded-xl font-bold text-lg shadow-md hover:shadow-lg hover:from-primary-600 hover:to-primary-700 transition-all active:scale-95 flex items-center justify-center md:justify-start gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:active:scale-100 disabled:hover:shadow-md"
+                className={`flex items-center justify-center h-[64px] px-12 rounded-full font-pretendard font-medium text-[17px] transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed min-w-[260px] w-full md:w-auto shadow-md hover:shadow-lg hover:-translate-y-0.5 ${buttonProps.action === 'CANCEL'
+                  ? 'bg-white text-[#8B0000] border border-[#8B0000]/30 hover:bg-red-50'
+                  : 'bg-[#8B0000] text-white hover:bg-[#600000]'
+                  }`}
               >
                 {buttonProps.text}
-                {!buttonProps.disabled && <span className="material-symbols-outlined">arrow_forward</span>}
               </button>
-
-              {/* 디버깅용 특수 요청 (투명 버튼) */}
-              {sessionStatus?.status === 'MATCHED' && sessionStatus?.canEnterWaiting === false && (
-                <button
-                  onClick={() => onJoin(sessionStatus.sessionId || undefined)}
-                  className="absolute inset-0 z-20 opacity-0 cursor-pointer w-full h-full"
-                  aria-label="Force Join Debug Button"
-                />
-              )}
             </div>
-            <span className="font-body-md text-sm font-medium text-zinc-500 text-center w-full md:text-right">
-              {session?.seatsNotice ?? '입장 마감까지 얼마 남지 않았어요'}
-            </span>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Guidelines Section */}
-        <section className="w-full flex flex-col gap-8 max-w-md mx-auto mb-16 relative z-10 px-4">
-          <div className="flex flex-col gap-2 pb-4 border-b border-zinc-200 text-center">
-            <h2 className="font-headline-lg text-[28px] font-bold text-zinc-900 tracking-tight">이용 안내</h2>
-            <p className="font-body-lg text-base text-zinc-500">첫 소개팅 세션 전에 알아두면 좋은 안내입니다.</p>
+      {/* ── 가이드라인 섹션 (정갈한 선과 여백 중심) ── */}
+      <section className="w-full bg-white py-32 px-8 md:px-12">
+        <div className="max-w-[1200px] mx-auto flex flex-col items-center">
+
+          <div className="flex flex-col items-center text-center mb-24">
+            <h2 className="font-serif-kr text-[32px] md:text-[40px] font-normal text-[#111111] tracking-tight leading-tight">
+              설레는 만남을 위해서, <br /> 미리 확인해주세요
+            </h2>
           </div>
-          <div className="flex flex-col gap-6">
+
+          <div className="w-full flex flex-col max-w-[800px] border-t border-gray-200">
             {displayInstructions.map((item, index) => (
-              <div key={index} className="flex items-center gap-4 group">
-                <div className="flex-shrink-0 w-12 h-12 rounded-full bg-primary-50 flex items-center justify-center text-primary-600 transition-colors group-hover:bg-primary-100">
-                  <span className="material-symbols-outlined">{item.icon}</span>
-                </div>
-                <p className="text-[17px] text-zinc-700 font-medium break-keep leading-relaxed">
+              <div key={index} className="flex flex-col md:flex-row items-center py-10 border-b border-gray-200 gap-8 md:gap-12 hover:bg-gray-50/50 transition-colors">
+                <span className="font-playfair text-[28px] text-[#8B0000] md:w-16 text-center shrink-0">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <p className="font-pretendard text-[17px] md:text-[19px] text-gray-700 font-light break-keep leading-[1.7] text-center md:text-left flex-1">
                   {item.text}
                 </p>
               </div>
             ))}
           </div>
-        </section>
-      </main>
+        </div>
+      </section>
 
-      {/* Bottom Nav for Mobile */}
-      <nav className="md:hidden fixed bottom-0 left-0 w-full flex justify-around items-center px-4 py-3 pb-safe bg-white border-t border-zinc-100 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] rounded-t-2xl z-50">
-        <button className="flex flex-col items-center justify-center text-zinc-400 hover:text-primary-500 transition-colors active:scale-90 duration-150">
+      {/* ── 모바일 하단 네비 ── */}
+      <nav className="md:hidden fixed bottom-0 left-0 w-full flex justify-around items-center px-4 py-3 pb-safe bg-white border-t border-gray-100 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] rounded-t-2xl z-50">
+        <button className="flex flex-col items-center justify-center text-gray-400 hover:text-[#111111] transition-colors active:scale-90 duration-150">
           <span className="material-symbols-outlined mb-1">explore</span>
           <span className="text-[11px] font-medium">둘러보기</span>
         </button>
-        <button className="flex flex-col items-center justify-center text-zinc-400 hover:text-primary-500 transition-colors active:scale-90 duration-150">
+        <button className="flex flex-col items-center justify-center text-gray-400 hover:text-[#111111] transition-colors active:scale-90 duration-150">
           <span className="material-symbols-outlined mb-1">favorite</span>
           <span className="text-[11px] font-medium">매칭</span>
         </button>
-        <button className="flex flex-col items-center justify-center text-primary-600 bg-primary-50 rounded-xl px-3 py-1">
+        <button className="flex flex-col items-center justify-center text-[#8B0000] bg-red-50 rounded-xl px-3 py-1">
           <span className="material-symbols-outlined mb-1">event</span>
           <span className="text-[11px] font-medium">세션</span>
         </button>
-        <button className="flex flex-col items-center justify-center text-zinc-400 hover:text-primary-500 transition-colors active:scale-90 duration-150">
+        <button className="flex flex-col items-center justify-center text-gray-400 hover:text-[#111111] transition-colors active:scale-90 duration-150">
           <span className="material-symbols-outlined mb-1">person</span>
           <span className="text-[11px] font-medium">프로필</span>
         </button>
       </nav>
 
-      {/* Footer */}
-      <footer className="w-full py-12 mt-auto bg-zinc-50 border-t border-zinc-200 text-sm hidden md:block">
-        <div className="max-w-container-max mx-auto px-8 flex flex-col md:flex-row justify-between items-center gap-6">
-          <div className="text-lg font-bold text-primary-600 font-display-lg">Marry Go Round</div>
-          <div className="flex gap-6 font-label-md">
-            <a className="text-zinc-500 hover:text-primary-500 hover:underline decoration-primary-300 underline-offset-4 transition-all duration-300" href="#">안전 가이드</a>
-            <a className="text-zinc-500 hover:text-primary-500 hover:underline decoration-primary-300 underline-offset-4 transition-all duration-300" href="#">개인정보처리방침</a>
-            <a className="text-zinc-500 hover:text-primary-500 hover:underline decoration-primary-300 underline-offset-4 transition-all duration-300" href="#">이용약관</a>
-            <a className="text-zinc-500 hover:text-primary-500 hover:underline decoration-primary-300 underline-offset-4 transition-all duration-300" href="#">고객센터</a>
+      {/* ── 푸터 ── */}
+      <footer className="bg-white py-16 px-8 md:px-12 border-t border-gray-200 hidden md:block">
+        <div className="max-w-[1280px] mx-auto flex flex-col md:flex-row justify-between items-center gap-8">
+          <div className="text-center md:text-left flex flex-col items-center md:items-start">
+            <img src="/main-logo.png" alt="Marry Go Round Logo" className="h-12 w-auto mb-6" />
+            <p className="font-pretendard text-gray-500 text-sm font-light">© 2026 Marry Go Round. All rights reserved.</p>
+          </div>
+          <div className="flex gap-8 font-pretendard text-sm text-gray-600 font-light">
+            <a className="hover:text-[#8B0000] transition-colors cursor-pointer" href="#">안전 가이드</a>
+            <a className="hover:text-[#8B0000] transition-colors cursor-pointer" href="#">개인정보처리방침</a>
+            <a className="hover:text-[#8B0000] transition-colors cursor-pointer" href="#">이용약관</a>
+            <a className="hover:text-[#8B0000] transition-colors cursor-pointer" href="#">고객센터</a>
           </div>
         </div>
       </footer>
 
+      {/* Cancel Confirm Modal */}
+      {showCancelConfirm && (
+        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/20 backdrop-blur-sm transition-opacity duration-300">
+          <div className="bg-white border border-gray-100 rounded-[2rem] p-10 md:p-12 max-w-sm w-full shadow-2xl flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-300">
+            <h3 className="font-serif-kr text-[26px] font-bold text-[#111111] mb-5 tracking-tight">
+              정말 취소하시겠어요?
+            </h3>
+            <p className="font-gowun text-[18px] text-gray-600 mb-10 leading-[1.7] tracking-[-0.03em] break-keep">
+              소개팅 신청을 취소하시면<br />매칭 대기 명단에서 제외됩니다.
+            </p>
+            <div className="flex gap-4 w-full">
+              <button
+                onClick={() => setShowCancelConfirm(false)}
+                className="flex-1 border border-gray-200 text-gray-600 font-pretendard text-[16px] font-medium h-14 rounded-full hover:bg-gray-50 transition-colors"
+              >
+                돌아가기
+              </button>
+              <button
+                onClick={handleConfirmCancel}
+                className="flex-1 bg-[#8B0000] text-white font-pretendard text-[16px] font-medium h-14 rounded-full hover:bg-[#600000] transition-colors shadow-sm"
+              >
+                취소하기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Apply Success Modal */}
       {showApplyModal && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm transition-opacity duration-300">
-          <div className="bg-white/90 backdrop-blur-xl border border-white/60 rounded-[32px] p-8 max-w-sm w-full shadow-2xl flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-200">
-            <div className="w-16 h-16 bg-primary-50 rounded-full flex items-center justify-center text-primary-500 mb-6 shadow-sm border border-primary-100">
-              <span className="material-symbols-outlined text-[32px]">favorite</span>
-            </div>
-            <h3 className="text-2xl font-bold text-zinc-900 mb-3 tracking-tight">신청 완료!</h3>
-            <p className="text-zinc-600 mb-8 leading-relaxed font-medium">
-              소개팅 참여 신청이 완료되었습니다.<br />
+        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/20 backdrop-blur-sm transition-opacity duration-300">
+          <div className="bg-white border border-gray-100 rounded-[2rem] p-10 md:p-12 max-w-sm w-full shadow-2xl flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-300">
+            <h3 className="font-serif-kr text-[26px] font-bold text-[#111111] mb-5 tracking-tight">
+              신청이 완료되었습니다.
+            </h3>
+            <p className="font-gowun text-[18px] text-gray-600 mb-10 leading-[1.7] tracking-[-0.03em] break-keep">
+              당신과 가장 잘 어울리는 인연을<br />찾고 있어요.<br />
               매칭 결과는 추후 안내해 드릴게요.
             </p>
             <button
               onClick={() => setShowApplyModal(false)}
-              className="w-full bg-zinc-900 text-white font-bold py-4 rounded-xl hover:bg-zinc-800 transition-colors active:scale-95"
+              className="w-full bg-[#8B0000] text-white font-pretendard text-[16px] font-medium h-14 rounded-full hover:bg-[#600000] transition-colors shadow-sm"
             >
               확인
             </button>
