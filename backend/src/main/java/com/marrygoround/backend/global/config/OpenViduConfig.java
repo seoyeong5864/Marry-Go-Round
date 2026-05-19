@@ -34,10 +34,12 @@ public class OpenViduConfig {
         if (!StringUtils.hasText(openViduUrl)) {
             throw new IllegalStateException("openvidu.url(OPENVIDU_URL)이 비어 있습니다.");
         }
-        if (openViduUrl.trim().toLowerCase().startsWith("http://")) {
+        if (openViduUrl.trim().toLowerCase().startsWith("https://")
+                && openViduUrl.contains("://openvidu:")
+                && openViduUrl.contains(":443")) {
             log.warn(
-                    "OPENVIDU_URL이 http:// 입니다. openvidu-dev는 HTTPS만 제공합니다. "
-                            + "OPENVIDU_HTTPS_PORT(배포 443)와 동일한 포트로 https://openvidu:<포트> 를 설정하세요.");
+                    "OPENVIDU_URL이 https://openvidu:443 입니다. OPENVIDU_HTTPS_PORT=443 배포에서는 "
+                            + "컨테이너가 평문 HTTP만 제공하므로 http://openvidu:443 을 사용하세요.");
         }
     }
 
