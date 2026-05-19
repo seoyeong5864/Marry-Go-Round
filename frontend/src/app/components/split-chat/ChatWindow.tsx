@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, RefObject } from 'react';
 import { Client } from '@stomp/stompjs';
-import { X, AlertCircle } from 'lucide-react';
+import { X, AlertCircle, Smile } from 'lucide-react';
+import Picker from '@emoji-mart/react';
+import data from '@emoji-mart/data';
 import { UserProfilePanel } from './UserProfilePanel';
 import {
   ChatMessage,
@@ -28,7 +30,19 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasNext, setHasNext] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const emojiPickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (emojiPickerRef.current && !emojiPickerRef.current.contains(e.target as Node)) {
+        setShowEmojiPicker(false);
+      }
+    };
+    if (showEmojiPicker) document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showEmojiPicker]);
 
   const applyPage = (page: MessagesPage) => {
     setNextCursor(page.nextCursor);
@@ -337,9 +351,6 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
                 {shouldShowTimestamp(index) && (
                   <div className="flex items-center gap-2 flex-shrink-0 self-end pb-1">
                     {message.sender === 'me' && message.status !== 'read' && getMessageStatus(message.status)}
-                    {message.sender === 'me' && message.status === 'read' && (
-                      <span className="text-xs text-primary-600">읽음</span>
-                    )}
                     <span className="text-xs text-on-surface-variant">{message.timestamp}</span>
                   </div>
                 )}
@@ -371,14 +382,34 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
         {/* Chat Input Area */}
         <div className="p-4 px-6 bg-surface-container-lowest w-full z-20 shrink-0 sticky bottom-0">
           <div className="flex items-center gap-3">
-            <input
-              type="text"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              onKeyDown={handleKeyPress}
-              placeholder="메시지를 입력하세요..."
-              className="flex-grow pl-4 pr-4 py-3 bg-surface border border-zinc-200 rounded-full font-body-md text-body-md focus:outline-none focus:border-primary-600 focus:ring-1 focus:ring-primary-600 transition-all"
-            />
+            <div ref={emojiPickerRef} className="relative flex-grow">
+              {showEmojiPicker && (
+                <div className="absolute bottom-12 right-0 z-30">
+                  <Picker
+                    data={data}
+                    locale="ko"
+                    onEmojiSelect={(emoji: { native: string }) => {
+                      setInputValue((prev) => prev + emoji.native);
+                      setShowEmojiPicker(false);
+                    }}
+                  />
+                </div>
+              )}
+              <input
+                type="text"
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={handleKeyPress}
+                placeholder="메시지를 입력하세요..."
+                className="w-full pl-4 pr-14 py-3 bg-surface border border-zinc-200 rounded-full font-body-md text-body-md focus:outline-none focus:border-primary-600 focus:ring-1 focus:ring-primary-600 transition-all"
+              />
+              <button
+                onClick={() => setShowEmojiPicker((prev) => !prev)}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 transition-colors flex items-center justify-center"
+              >
+                <Smile className="w-6 h-6" />
+              </button>
+            </div>
             <button
               onClick={handleSend}
               disabled={!inputValue.trim()}

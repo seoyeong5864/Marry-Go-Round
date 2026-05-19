@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useLocation } from 'react-router';
 import { getMySessionStatus, MySessionStatus, applyForSession, cancelSessionApplication } from '../../api/session';
 
 const formatVoteCountdown = (seconds: number): string => {
@@ -25,6 +25,8 @@ interface HomePageProps {
 
 export function HomePage({ onJoin, onVote }: HomePageProps) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const currentPath = location.pathname;
   const session: { title?: string } = {};
   const [sessionStatus, setSessionStatus] = useState<MySessionStatus | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
@@ -301,23 +303,23 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
       <nav className="md:hidden fixed bottom-0 left-0 w-full flex justify-around items-center px-4 py-3 pb-safe bg-white border-t border-gray-100 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] rounded-t-2xl z-50">
         <button
           onClick={() => navigate('/lobby')}
-          className="flex flex-col items-center justify-center text-[#8B0000] bg-red-50 rounded-xl px-3 py-1"
+          className={`flex flex-col items-center justify-center gap-1 px-3 py-2 transition-colors active:scale-90 duration-150 group ${currentPath === '/lobby' ? 'text-[#8B0000]' : 'text-gray-400 hover:text-[#8B0000]'}`}
         >
-          <span className="material-symbols-outlined mb-1">event</span>
+          <span className="material-symbols-outlined">event</span>
           <span className="text-[11px] font-medium">소개팅 참여</span>
         </button>
         <button
-          onClick={() => navigate('/chats')}
-          className="flex flex-col items-center justify-center text-gray-400 hover:text-[#111111] transition-colors active:scale-90 duration-150"
+          onClick={() => navigate('/split-chat')}
+          className={`flex flex-col items-center justify-center gap-1 px-3 py-2 transition-colors active:scale-90 duration-150 group ${currentPath.startsWith('/split-chat') ? 'text-[#8B0000]' : 'text-gray-400 hover:text-[#8B0000]'}`}
         >
-          <span className="material-symbols-outlined mb-1">chat</span>
-          <span className="text-[11px] font-medium">1:1 채팅</span>
+          <span className="material-symbols-outlined">chat</span>
+          <span className="text-[11px] font-medium">메리톡</span>
         </button>
         <button
           onClick={() => navigate('/profile')}
-          className="flex flex-col items-center justify-center text-gray-400 hover:text-[#111111] transition-colors active:scale-90 duration-150"
+          className={`flex flex-col items-center justify-center gap-1 px-3 py-2 transition-colors active:scale-90 duration-150 group ${currentPath.startsWith('/profile') ? 'text-[#8B0000]' : 'text-gray-400 hover:text-[#8B0000]'}`}
         >
-          <span className="material-symbols-outlined mb-1">person</span>
+          <span className="material-symbols-outlined">person</span>
           <span className="text-[11px] font-medium">마이페이지</span>
         </button>
       </nav>

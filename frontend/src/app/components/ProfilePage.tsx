@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { Trash2 } from 'lucide-react';
 import { getMyProfile, updateMyProfile, ProfileImage, UpdateProfilePayload, UserProfile } from '../../api/profile';
 import {
   deleteProfileImage,
@@ -39,7 +40,11 @@ function ProfileDisplayValue({ value }: { value: string }) {
   if (!trimmed) {
     return <span className={profilePlaceholderClass}>{EMPTY_FIELD_LABEL}</span>;
   }
-  return <span className={profileFieldValueClass}>{trimmed}</span>;
+  return (
+    <span className="bg-primary-50 border border-primary-200 text-primary-700 px-3 py-1 rounded-full font-body-md text-xs">
+      {trimmed}
+    </span>
+  );
 }
 
 const profileFieldInputClass =
@@ -48,7 +53,7 @@ const profileFieldInputClass =
 const profileCompactInputClass = `${profileFieldInputClass} w-16 text-center`;
 
 const profileSectionTitleClass =
-  'font-headline-md text-headline-md text-on-background text-3xl leading-tight';
+  'font-label-md text-base font-semibold text-zinc-400 tracking-widest uppercase';
 
 const profileSectionHeaderClass = 'flex min-h-10 shrink-0 items-center justify-between gap-3';
 
@@ -441,13 +446,6 @@ export function ProfilePage({
     setIsEditingProfile(true);
   };
 
-  const handleCancelProfileEdit = () => {
-    if (profile) {
-      applyProfileToForm(profile);
-    }
-    setIsEditingProfile(false);
-    setEditBaseline(null);
-  };
 
   const handleSaveProfileEdit = async () => {
     if (!editBaseline) return;
@@ -492,9 +490,9 @@ export function ProfilePage({
   const isCareerVerified = careerVerified || profile?.employmentVerified;
 
   return (
-    <div className="h-[calc(100vh-88px)] mt-[88px] overflow-y-auto flex flex-col text-on-background font-body-md bg-background antialiased">
+    <div className="h-[calc(100vh-88px)] mt-[88px] overflow-y-auto flex flex-col text-on-background font-body-md bg-zinc-50 antialiased">
       {/* Main Content Canvas */}
-      <main className="mx-auto flex w-full max-w-[90rem] flex-grow flex-col gap-8 px-4 py-10 lg:flex-row lg:items-start lg:gap-10 lg:px-6">
+      <main className="mx-auto flex w-full max-w-[90rem] flex-grow flex-col gap-8 px-10 py-4 lg:flex-row lg:items-start lg:gap-10 lg:px-28">
         {isLoading ? (
           <div className="w-full flex justify-center items-center h-64">
             <div className="flex flex-col items-center gap-4">
@@ -515,61 +513,46 @@ export function ProfilePage({
         ) : (
           <>
             {/* Left Column: Personal Info */}
-            <section className="flex w-full shrink-0 flex-col gap-4 lg:w-[32%]">
-              <div className={profileSectionHeaderClass}>
-                <h2 className={profileSectionTitleClass}>내 프로필</h2>
-                <div className="flex shrink-0 items-center gap-2">
+            <section className="flex w-full shrink-0 flex-col gap-2 lg:w-[28%]">
+              <div
+                className={`relative bg-white rounded-2xl p-6 flex flex-col gap-5 transition-all ${
+                  isEditingProfile ? 'ring-2 ring-primary-200' : ''
+                }`}
+              >
+                {/* 편집 버튼 - 우측 상단 */}
+                <div className="absolute top-4 right-4 flex items-center gap-2">
                   {!isEditingProfile ? (
                     <button
                       type="button"
                       onClick={handleStartProfileEdit}
                       disabled={!profile || isSavingProfile}
-                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-label-md text-zinc-700 hover:border-primary-300 hover:text-primary-700 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 px-2 py-1 text-xs font-label-md text-zinc-700 transition-colors disabled:opacity-50"
                     >
-                      <span className="material-symbols-outlined text-[16px]">edit</span>
-                      편집
+                      <span className="material-symbols-outlined text-[16px] text-zinc-400">settings</span>
                     </button>
                   ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleCancelProfileEdit}
-                        disabled={isSavingProfile}
-                        className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-label-md text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
-                      >
-                        취소
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleSaveProfileEdit}
-                        disabled={isSavingProfile}
-                        className="inline-flex items-center gap-1 rounded-lg bg-primary-600 px-3 py-2 text-xs font-label-md text-white hover:bg-primary-700 disabled:opacity-50"
-                      >
-                        <span className="material-symbols-outlined text-[16px]">check</span>
-                        {isSavingProfile ? '저장 중…' : '저장'}
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={handleSaveProfileEdit}
+                      disabled={isSavingProfile}
+                      className="inline-flex items-center gap-1 rounded-lg bg-primary-600 px-3 py-2 text-xs font-label-md text-white hover:bg-primary-700 disabled:opacity-50"
+                    >
+                      {isSavingProfile ? '저장 중…' : '저장'}
+                    </button>
                   )}
                 </div>
-              </div>
-
-              <div
-                className={`bg-surface-container-lowest rounded-xl shadow-sm p-5 flex flex-col gap-4 border ${
-                  isEditingProfile ? 'border-primary-300 ring-2 ring-primary-100' : 'border-surface-container-low'
-                }`}
-              >
                 {/* Avatar & Header */}
-                <div className="flex flex-col items-center gap-3 text-center">
+                <div className="flex flex-col items-center gap-3 text-center mt-4">
                   <div className="relative">
                     {profilePic ? (
                       <img
                         src={profilePic}
                         alt="Profile"
-                        className="w-32 h-32 rounded-full object-cover border-4 border-white shadow-sm"
+                        className="w-36 h-36 rounded-full object-cover border-4 border-white shadow-sm"
                       />
                     ) : (
                       <div
-                        className="w-32 h-32 rounded-full border-4 border-white shadow-sm bg-zinc-100 flex items-center justify-center text-zinc-400"
+                        className="w-36 h-36 rounded-full border-4 border-white shadow-sm bg-zinc-100 flex items-center justify-center text-zinc-400"
                         aria-hidden
                       >
                         <span className="material-symbols-outlined text-4xl">person</span>
@@ -609,18 +592,16 @@ export function ProfilePage({
                         )}
                       </div>
                     ) : (
-                      <h2 className="font-headline-md text-on-background text-2xl">
+                      <h2 className="font-headline-md text-on-background text-xl font-bold">
                         {nicknameValue.trim() || profile?.name || '사용자'}
                       </h2>
                     )}
                   </div>
                 </div>
 
-                <hr className="border-zinc-200" />
 
                 {/* About Me Section */}
                 <div className="flex flex-col gap-2">
-                  <h3 className="font-label-md text-zinc-500">자기소개</h3>
 
                   {isEditingProfile ? (
                     <textarea
@@ -630,7 +611,7 @@ export function ProfilePage({
                     />
                   ) : (
                     <p
-                      className={`font-body-md bg-zinc-50 p-3 rounded-lg text-sm ${
+                      className={`font-body-md text-sm leading-relaxed ${
                         aboutText.trim() ? 'text-on-background' : 'text-zinc-400'
                       }`}
                     >
@@ -639,14 +620,13 @@ export function ProfilePage({
                   )}
                 </div>
 
-                <hr className="border-zinc-200" />
 
                 {/* Basic Info Section */}
                 <div className="flex flex-col gap-3">
-                  <h3 className="font-label-md text-zinc-500 mb-0.5">기본 정보</h3>
+                  <h3 className="font-label-md text-sm font-bold text-primary-600 tracking-widest uppercase mb-0.5">기본 정보</h3>
                   <div className="flex flex-col gap-1">
-                    <div className="flex items-center justify-between py-1.5 border-b border-zinc-100 last:border-0">
-                      <span className="font-body-md text-zinc-500 text-sm">MBTI</span>
+                    <div className="flex items-center justify-between py-1">
+                      <span className="font-body-md text-zinc-700 text-sm flex items-center gap-1.5"><span className="material-symbols-outlined text-[16px] text-zinc-700">neurology</span>MBTI</span>
                       {isEditingProfile ? (
                         <input
                           type="text"
@@ -660,8 +640,8 @@ export function ProfilePage({
                         <ProfileDisplayValue value={mbtiValue} />
                       )}
                     </div>
-                    <div className="flex items-center justify-between py-1.5 border-b border-zinc-100 last:border-0">
-                      <span className="font-body-md text-zinc-500 text-sm">키 / 몸무게</span>
+                    <div className="flex items-center justify-between py-1">
+                      <span className="font-body-md text-zinc-700 text-sm flex items-center gap-1.5"><span className="material-symbols-outlined text-[16px] text-zinc-700">accessibility</span>신체 정보</span>
                       {isEditingProfile ? (
                         <div className="flex items-center gap-1.5 shrink-0">
                           <input
@@ -700,33 +680,23 @@ export function ProfilePage({
                   </div>
                 </div>
 
-                <hr className="border-zinc-200" />
 
                 {/* Career & Education Section */}
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-3">
-                    <h3 className="font-label-md text-zinc-500 mb-0.5">커리어 및 학력</h3>
+                    <h3 className="font-label-md text-sm font-bold text-primary-600 tracking-widest uppercase mb-0.5">소속</h3>
                     <div className="flex items-center gap-2">
-                      {isCareerVerified ? (
+                      {isCareerVerified && (
                         <span className="text-xs font-label-md text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1 whitespace-nowrap shrink-0">
                           <span className="material-symbols-outlined text-[16px]">verified</span>
                           인증 완료
                         </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={onCareerVerifyClick}
-                          className="text-xs font-label-md text-zinc-600 hover:text-primary-700 bg-zinc-50 hover:bg-primary-50 border border-zinc-200 hover:border-primary-200 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">gpp_maybe</span>
-                          미인증
-                        </button>
                       )}
                     </div>
                   </div>
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-3 py-1.5">
-                      <span className="material-symbols-outlined text-zinc-400 text-xl">work</span>
+                      <span className="material-symbols-outlined text-[16px] text-zinc-700">work</span>
                       <div className="flex flex-col flex-1">
                         {isEditingProfile ? (
                           <div className="flex flex-col gap-2">
@@ -764,7 +734,7 @@ export function ProfilePage({
                       </div>
                     </div>
                     <div className="flex items-center gap-3 py-1.5">
-                      <span className="material-symbols-outlined text-zinc-400 text-xl">school</span>
+                      <span className="material-symbols-outlined text-[16px] text-zinc-700">school</span>
                       <div className="flex flex-col flex-1">
                         {isEditingProfile ? (
                           <input
@@ -788,15 +758,14 @@ export function ProfilePage({
                   </div>
                 </div>
 
-                <hr className="border-zinc-200" />
 
                 {/* Lifestyle & Personal Section */}
                 <div className="flex flex-col gap-3">
-                  <h3 className="font-label-md text-zinc-500 mb-0.5">라이프스타일</h3>
+                  <h3 className="font-label-md text-sm font-bold text-primary-600 tracking-widest uppercase mb-0.5">라이프스타일</h3>
                   <div className="flex flex-col gap-2">
                     <div className="flex flex-col gap-2 py-1">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="font-body-md text-zinc-500 text-sm flex items-center gap-2"><span className="material-symbols-outlined text-lg">local_bar</span> 음주</span>
+                        <span className="font-body-md text-zinc-700 text-sm flex items-center gap-1.5"><span className="material-symbols-outlined text-[16px] text-zinc-700">local_bar</span>음주</span>
                         {!isEditingProfile && <ProfileDisplayValue value={drinkingValue} />}
                       </div>
                       {isEditingProfile && (
@@ -819,7 +788,7 @@ export function ProfilePage({
                     </div>
                     <div className="flex flex-col gap-2 py-1">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="font-body-md text-zinc-500 text-sm flex items-center gap-2"><span className="material-symbols-outlined text-lg">smoking_rooms</span> 흡연</span>
+                        <span className="font-body-md text-zinc-700 text-sm flex items-center gap-1.5"><span className="material-symbols-outlined text-[16px] text-zinc-700">smoking_rooms</span>흡연</span>
                         {!isEditingProfile && <ProfileDisplayValue value={smokingValue} />}
                       </div>
                       {isEditingProfile && (
@@ -842,7 +811,7 @@ export function ProfilePage({
                     </div>
                     <div className="flex flex-col gap-2 py-1">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="font-body-md text-zinc-500 text-sm flex items-center gap-2"><span className="material-symbols-outlined text-lg">church</span> 종교</span>
+                        <span className="font-body-md text-zinc-700 text-sm flex items-center gap-1.5"><span className="material-symbols-outlined text-[16px] text-zinc-700">church</span>종교</span>
                         {!isEditingProfile && <ProfileDisplayValue value={religionValue} />}
                       </div>
                       {isEditingProfile && (
@@ -864,7 +833,7 @@ export function ProfilePage({
                       )}
                     </div>
                   </div>
-                  <h4 className="font-label-md text-xs text-zinc-400 mt-3">선호 지역</h4>
+                  <h4 className="font-label-md text-sm font-bold text-primary-600 tracking-widest uppercase mt-3 mb-0.5">선호 지역</h4>
                   {isEditingProfile && (
                     <div className="grid grid-cols-1 gap-2 mt-1">
                       <div className="grid grid-cols-2 gap-2">
@@ -942,9 +911,9 @@ export function ProfilePage({
             {/* Right Column: Photo Gallery — 3×3 인스타 스타일 (대표 사진은 프로필 아바타에만) */}
             <section className="relative flex w-full min-w-0 flex-col gap-4 lg:flex-1">
               <div className={profileSectionHeaderClass}>
-                <h2 className={profileSectionTitleClass}>내 사진</h2>
-                <span className="shrink-0 text-xs font-body-md text-zinc-500 tabular-nums">
-                  {photos.length}/{PROFILE_IMAGE_MAX_COUNT}
+                <h2 className={profileSectionTitleClass}>Photos</h2>
+                <span className="shrink-0 text-xs font-body-md text-zinc-400 tabular-nums">
+                  {photos.length} / {PROFILE_IMAGE_MAX_COUNT}
                 </span>
               </div>
 
@@ -966,24 +935,22 @@ export function ProfilePage({
                           className="absolute inset-0 h-full w-full object-cover"
                         />
                         <div className="absolute inset-0 flex items-center justify-center bg-black/30 p-1.5 opacity-0 transition-opacity group-hover:opacity-100">
-                          <div className="flex w-full max-w-[120px] flex-col gap-1">
+                          <div className="flex w-[120px] flex-col gap-1.5">
                             <button
                               type="button"
                               disabled={isPhotoBusy}
                               onClick={() => handleSetRepresentativePhoto(photo.id)}
-                              className="flex w-full items-center justify-center gap-0.5 rounded bg-primary-600 py-1 font-label-md text-[10px] text-white hover:bg-primary-700 disabled:opacity-50"
+                              className="flex w-full h-10 items-center justify-center rounded-full bg-primary-600 font-label-md text-sm font-medium text-white hover:bg-primary-700 transition-all shadow-lg disabled:opacity-50"
                             >
-                              <span className="material-symbols-outlined text-[13px]">account_circle</span>
-                              프로필
+                              프로필 설정
                             </button>
                             <button
                               type="button"
                               disabled={isPhotoBusy}
                               onClick={() => handleDeletePhoto(photo.id)}
-                              className="flex w-full items-center justify-center gap-0.5 rounded bg-black/60 py-1 font-label-md text-[10px] text-white hover:bg-black/80 disabled:opacity-50"
+                              className="flex w-full h-10 items-center justify-center rounded-full bg-black/60 font-label-md text-sm text-white hover:bg-black/80 transition-all shadow-lg disabled:opacity-50"
                             >
-                              <span className="material-symbols-outlined text-[13px]">delete</span>
-                              삭제
+                              <Trash2 className="w-5 h-5" />
                             </button>
                           </div>
                         </div>
