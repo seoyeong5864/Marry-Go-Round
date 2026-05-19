@@ -401,8 +401,10 @@ export const submitVotingSelections = async (
       method: 'POST',
       body: JSON.stringify({ selectedUserIds: selectedIds, memo }),
     });
+    localStorage.setItem(`mgr_voted_${sessionId}`, 'true');
   } catch (error) {
     if (shouldUseFallback(error)) {
+      localStorage.setItem(`mgr_voted_${sessionId}`, 'true');
       return;
     }
 
@@ -527,6 +529,9 @@ export interface MySessionStatus {
   scheduledTime: string | null;
   scheduledDate: string | null;
   canEnterWaiting: boolean;
+  isRoundInProgress: boolean;
+  isCheckedIn: boolean;
+  voteClosedAt: string | null;
 }
 
 export const getMySessionStatus = async (): Promise<MySessionStatus> => {
@@ -541,7 +546,10 @@ export const getMySessionStatus = async (): Promise<MySessionStatus> => {
         sessionId: null,
         scheduledTime: null,
         scheduledDate: null,
-        canEnterWaiting: false
+        canEnterWaiting: false,
+        isRoundInProgress: false,
+        isCheckedIn: false,
+        voteClosedAt: null
       };
     }
     throw error;

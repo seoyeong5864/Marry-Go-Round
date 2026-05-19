@@ -57,10 +57,14 @@ export function SplitChatInterface() {
 
   const selectedUser = matchedUsers.find((user) => user.id === selectedUserId);
 
+  const setActiveChatRoomIdRef = useRef(notifications?.setActiveChatRoomId);
+  setActiveChatRoomIdRef.current = notifications?.setActiveChatRoomId;
+
   useEffect(() => {
-    notifications?.setActiveChatRoomId(selectedUser?.roomId ?? null);
-    return () => notifications?.setActiveChatRoomId(null);
-  }, [selectedUser?.roomId, notifications]);
+    const roomId = selectedUser?.roomId ?? null;
+    setActiveChatRoomIdRef.current?.(roomId);
+    return () => setActiveChatRoomIdRef.current?.(null);
+  }, [selectedUser?.roomId]);
 
   const handleExitClick = () => {
     setSelectedUserId(null);
