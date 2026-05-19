@@ -99,3 +99,35 @@ def parse_resident_number(text: str) -> tuple[str, str]:
 def mask_id_number(text: str) -> tuple[str, str]:
     """기존 API 호환: (birthday YYMMDD, sex '1'|'2')."""
     return parse_resident_number(text)
+
+
+# 앞 6자리(YYMMDD) + 구분 + 뒤 7자리 기준, 뒷자리 영역 비율
+_ID_BACK_START_RATIO = 6 / 13
+
+
+def id_number_back_mask_rect(
+    x1: int,
+    y1: int,
+    x2: int,
+    y2: int,
+    *,
+    raw_text: str = "",
+    padding_ratio: float = 0.05,
+) -> tuple[int, int, int, int]:
+    """
+    YOLO id_number 박스에서 주민번호 뒷 7자리에 해당하는 픽셀 영역 (x1,y1,x2,y2).
+    OCR 텍스트에 하이픈이 있으면 그 직후부터 마스킹, 없으면 6/13 비율을 쓴다.
+    """
+    width = max(x2 - x1, 1)
+    height = max(y2 - y1, 1)
+    normalized = re.sub(r"\s+", "", raw_text or "")
+
+    if "-" in normalized:
+        split_at = normalized.index("-") + 1
+        ratio = split_at / max(len(normalized), 1)
+    else:
+        ratio = _ID_BACK_START_RATIO
+
+    mask_x1 = x1 + int(width * min(max(ratio, 0.35), 0.85))
+    pad_y = int(height * padding_ratio)
+    return (mask_x1, y1 + pad_y, x2, y2 - pad_y)

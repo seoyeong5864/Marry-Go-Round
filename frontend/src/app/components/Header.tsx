@@ -2,7 +2,7 @@ import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { LoginModal } from './LoginModal';
 import { NotificationPanel } from './NotificationPanel';
-import { getUnreadNotificationCount } from '../../api/notification';
+import { useNotificationsOptional } from '../../notifications/NotificationContext';
 
 interface HeaderProps {
   isLoggedIn: boolean;
@@ -12,7 +12,6 @@ interface HeaderProps {
   onProfileClick?: () => void;
   onSignupClick?: () => void;
   onPasswordResetClick?: () => void;
-  notificationCount?: number;
   activeTab?: 'home' | 'chat' | 'profile';
   onNotificationNavigate?: (route: string) => void;
 }
@@ -25,14 +24,14 @@ export function Header({
   onProfileClick,
   onSignupClick,
   onPasswordResetClick,
-  notificationCount = 0,
   activeTab,
   onNotificationNavigate
 }: HeaderProps) {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [unreadNotificationCount, setUnreadNotificationCount] = useState(notificationCount);
   const notificationRef = useRef<HTMLDivElement>(null);
+  const notificationCtx = useNotificationsOptional();
+  const unreadNotificationCount = notificationCtx?.unreadCount ?? 0;
 
   const handleLoginClick = () => {
     if (isLoggedIn) {
@@ -68,21 +67,10 @@ export function Header({
   };
 
   useEffect(() => {
-    setUnreadNotificationCount(notificationCount);
-  }, [notificationCount]);
-
-  useEffect(() => {
-    if (!isLoggedIn) {
-      setUnreadNotificationCount(0);
-      return;
+    if (showNotifications) {
+      notificationCtx?.refresh();
     }
-
-    getUnreadNotificationCount()
-      .then(setUnreadNotificationCount)
-      .catch((error) => {
-        console.error('Failed to load unread notification count', error);
-      });
-  }, [isLoggedIn]);
+  }, [showNotifications, notificationCtx]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -101,50 +89,50 @@ export function Header({
   }, [showNotifications]);
 
   return (
-    <nav className="fixed top-0 w-full z-50 bg-white/70 backdrop-blur-xl border-b border-white/50 shadow-sm antialiased transition-all duration-300">
-      <div className="flex justify-between items-center max-w-container-max mx-auto px-6 h-16">
-        <button onClick={onHomeClick} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-          <img src="/logo.png" alt="Marry Go Round 로고" className="h-8 w-auto object-contain" />
-          <span className="text-xl font-bold tracking-tight text-primary-600 font-display-lg hidden md:block">Marry Go Round</span>
+    <nav className="fixed top-0 w-full z-50 bg-transparent antialiased transition-all duration-300">
+      <div className="flex justify-between items-center max-w-[1400px] mx-auto px-8 md:px-12 h-[88px] relative">
+        <button onClick={onHomeClick} className="flex items-center hover:opacity-80 transition-opacity z-10">
+          <img src="/main-logo.png" alt="Marry Go Round 로고" className="h-14 md:h-16 w-auto object-contain" />
         </button>
 
-        <div className="hidden md:flex items-center gap-8">
+        {/* 메뉴 영역: 화면 정중앙 고정 */}
+        <div className="hidden md:flex items-center gap-12 absolute left-1/2 -translate-x-1/2 whitespace-nowrap">
           <button
             onClick={onHomeClick}
-            className={`font-label-md transition-colors duration-200 ${activeTab === 'home' ? 'text-primary-600 font-semibold border-b-2 border-primary-600 pb-1' : 'text-zinc-500 hover:text-primary-500 hover:bg-zinc-50 rounded-md px-3 py-2 active:scale-95'}`}
+            className={`font-pretendard text-[18px] transition-colors duration-200 ${activeTab === 'home' ? 'text-[#8B0000] font-bold' : 'text-gray-500 hover:text-[#111111]'}`}
           >
             소개팅 참여
           </button>
           <button
             onClick={onChatClick}
-            className={`font-label-md transition-colors duration-200 ${activeTab === 'chat' ? 'text-primary-600 font-semibold border-b-2 border-primary-600 pb-1' : 'text-zinc-500 hover:text-primary-500 hover:bg-zinc-50 rounded-md px-3 py-2 active:scale-95'}`}
+            className={`font-pretendard text-[18px] transition-colors duration-200 ${activeTab === 'chat' ? 'text-[#8B0000] font-bold' : 'text-gray-500 hover:text-[#111111]'}`}
           >
             1:1 채팅
           </button>
           <button
             onClick={onProfileClick}
-            className={`font-label-md transition-colors duration-200 ${activeTab === 'profile' ? 'text-primary-600 font-semibold border-b-2 border-primary-600 pb-1' : 'text-zinc-500 hover:text-primary-500 hover:bg-zinc-50 rounded-md px-3 py-2 active:scale-95'}`}
+            className={`font-pretendard text-[18px] transition-colors duration-200 ${activeTab === 'profile' ? 'text-[#8B0000] font-bold' : 'text-gray-500 hover:text-[#111111]'}`}
           >
             마이페이지
           </button>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-6 z-10">
           {isLoggedIn && (
             <div className="relative" ref={notificationRef}>
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
                 className={`relative p-2 rounded-full transition-all ${
                   showNotifications
-                    ? 'text-primary-500 bg-primary-50'
-                    : 'text-zinc-500 hover:text-primary-500 hover:bg-zinc-50'
+                    ? 'text-[#8B0000] bg-red-50'
+                    : 'text-gray-500 hover:text-[#111111]'
                 }`}
                 aria-label="알림 보기"
               >
                 <Bell className="w-5 h-5" />
                 {unreadNotificationCount > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-primary-600 text-white rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center text-[10px] font-bold shadow-sm">
-                    {unreadNotificationCount}
+                  <span className="absolute -top-1 -right-1 bg-[#8B0000] text-white rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center text-[10px] font-bold shadow-sm">
+                    {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
                   </span>
                 )}
               </button>
@@ -153,7 +141,6 @@ export function Header({
                 <NotificationPanel
                   onClose={() => setShowNotifications(false)}
                   onNavigate={handleNotificationNavigate}
-                  onUnreadCountChange={setUnreadNotificationCount}
                 />
               )}
             </div>
@@ -161,15 +148,15 @@ export function Header({
 
           <button
             onClick={handleLoginClick}
-            className="text-zinc-500 hover:text-primary-500 transition-colors hover:bg-zinc-50 rounded-md px-4 py-2 font-medium font-label-md active:scale-95 duration-200"
+            className="text-gray-500 hover:text-[#111111] transition-colors font-pretendard text-[17px] font-medium"
           >
-            {isLoggedIn ? '로그아웃' : '로그인'}
+            {isLoggedIn ? 'Log out' : 'Log in'}
           </button>
 
           {!isLoggedIn && (
             <button
               onClick={handleSignupClick}
-              className="bg-primary-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-primary-700 transition-colors active:scale-95 duration-200 font-label-md hidden md:block shadow-sm"
+              className="bg-[#8B0000] text-white px-7 py-3 rounded-full font-pretendard text-[16px] font-medium hover:bg-[#600000] transition-colors active:scale-95 duration-200 hidden md:block shadow-sm"
             >
               시작하기
             </button>

@@ -4,6 +4,7 @@ import SockJS from 'sockjs-client';
 import { UserList } from './split-chat/UserList';
 import { ChatWindow } from './split-chat/ChatWindow';
 import { getChatRooms, MatchedUser } from '../../api/chat';
+import { useNotificationsOptional } from '../../notifications/NotificationContext';
 
 export function SplitChatInterface() {
   const [matchedUsers, setMatchedUsers] = useState<MatchedUser[]>([]);
@@ -11,6 +12,7 @@ export function SplitChatInterface() {
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
   const stompClientRef = useRef<Client | null>(null);
+  const notifications = useNotificationsOptional();
 
   // 앱 진입 시 WebSocket 연결
   useEffect(() => {
@@ -62,6 +64,11 @@ export function SplitChatInterface() {
   }, []);
 
   const selectedUser = matchedUsers.find((user) => user.id === selectedUserId);
+
+  useEffect(() => {
+    notifications?.setActiveChatRoomId(selectedUser?.roomId ?? null);
+    return () => notifications?.setActiveChatRoomId(null);
+  }, [selectedUser?.roomId, notifications]);
 
   const handleExitClick = () => {
     setSelectedUserId(null);

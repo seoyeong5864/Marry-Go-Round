@@ -28,7 +28,7 @@ class OllamaClient:
             "images": [image_base64],
             "format": "json",
             "stream": False,
-            "options": {"temperature": 0.2},
+            "options": {"temperature": 0.1},
         }
         url = f"{self._base_url}/api/generate"
 

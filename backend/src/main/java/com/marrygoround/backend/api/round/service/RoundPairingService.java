@@ -440,7 +440,25 @@ public class RoundPairingService {
             Connection connection = session.createConnection(connectionProperties);
             return connection.getToken();
 
-        } catch (OpenViduJavaClientException | OpenViduHttpException e) {
+        } catch (OpenViduHttpException e) {
+            if (e.getStatus() == 404) {
+                // OpenVidu 서버 재시작으로 세션이 사라진 경우 — 캐시 무효화 후 재생성
+                openViduSessionCache.remove(session.getSessionId());
+                io.openvidu.java.client.Session newSession = getOrCreateOpenViduSession(session.getSessionId());
+                try {
+                    ConnectionProperties retryProperties = new ConnectionProperties.Builder()
+                            .type(ConnectionType.WEBRTC)
+                            .role(OpenViduRole.PUBLISHER)
+                            .build();
+                    return newSession.createConnection(retryProperties).getToken();
+                } catch (OpenViduJavaClientException | OpenViduHttpException retryEx) {
+                    log.error("Failed to create OpenVidu token after session recreation", retryEx);
+                    throw new GlobalException(ResultCode.OPENVIDU_TOKEN_CREATE_FAILED);
+                }
+            }
+            log.error("Failed to create OpenVidu token", e);
+            throw new GlobalException(ResultCode.OPENVIDU_TOKEN_CREATE_FAILED);
+        } catch (OpenViduJavaClientException e) {
             log.error("Failed to create OpenVidu token", e);
             throw new GlobalException(ResultCode.OPENVIDU_TOKEN_CREATE_FAILED);
         }

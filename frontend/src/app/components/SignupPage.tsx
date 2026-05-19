@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { mapSignupPayload, registerUser, sendVerificationCode, verifyCode, verifyIdCard, checkDuplicate } from '../../api/auth';
+import { mapSignupPayload, registerUser, sendVerificationCode, verifyCode, verifyIdCard, pickMaskedImageBase64, checkDuplicate } from '../../api/auth';
 import { OcrResultModal } from './OcrResultModal';
 
 interface SignupPageProps {
@@ -29,6 +29,8 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
   const [timeLeft, setTimeLeft] = useState(300);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [idFile, setIdFile] = useState<File | null>(null);
+  const [idMaskedPreviewUrl, setIdMaskedPreviewUrl] = useState<string | null>(null);
+  const [idFilePreviewUrl, setIdFilePreviewUrl] = useState<string | null>(null);
   const [isAnalyzingId, setIsAnalyzingId] = useState(false);
   const [idAnalysisStatus, setIdAnalysisStatus] = useState<'SUCCESS' | 'INFO_MISMATCH' | 'OCR_FAILED' | null>(null);
   const [ocrModalOpen, setOcrModalOpen] = useState(false);
@@ -43,6 +45,13 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
   const [birthMonth, setBirthMonth] = useState('');
   const [birthDay, setBirthDay] = useState('');
   const birthMonthRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    return () => {
+      if (idFilePreviewUrl) {
+        URL.revokeObjectURL(idFilePreviewUrl);
+      }
+    };
+  }, [idFilePreviewUrl]);
   const birthDayRef = useRef<HTMLInputElement>(null);
 
   const handleChange = (field: string, value: string) => {
@@ -247,12 +256,24 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
     if (currentStep > 1) setCurrentStep((prev) => prev - 1);
   };
 
+  const setIdPreviewFromMaskedBase64 = (base64?: string) => {
+    if (base64) {
+      setIdMaskedPreviewUrl(`data:image/jpeg;base64,${base64}`);
+    } else {
+      setIdMaskedPreviewUrl(null);
+    }
+  };
+
   // 신분증 파일을 처리하고 백엔드 OCR API에 인증을 요청하는 함수
   const processIdFile = async (file: File) => {
     setIdFile(file);
+    setIdMaskedPreviewUrl(null);
+    setIdFilePreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(file);
+    });
     setIsAnalyzingId(true);
     try {
-      // [수정] 백엔드 최신 스펙: 이미지와 함께 이메일, 이름, 생일, 성별 정보를 전송합니다.
       const res = await verifyIdCard({
         email: formData.email,
         name: formData.fullName,
@@ -261,6 +282,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
         idCardImage: file
       });
 
+      setIdPreviewFromMaskedBase64(pickMaskedImageBase64(res));
       setIdAnalysisStatus(res.status);
       setOcrModalOpen(true);
     } catch (err) {
@@ -268,6 +290,11 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
       setIdAnalysisStatus('OCR_FAILED');
       setOcrModalOpen(true);
       setIdFile(null);
+      setIdMaskedPreviewUrl(null);
+      setIdFilePreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
     } finally {
       setIsAnalyzingId(false);
     }
@@ -661,7 +688,11 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                         ) : (
                           <div className="flex flex-col items-center">
                             <div className="relative w-full max-w-xs aspect-[1.6] rounded-lg overflow-hidden mb-4 shadow-sm border border-zinc-200">
-                              <img src={URL.createObjectURL(idFile)} alt="신분증 미리보기" className="w-full h-full object-cover" />
+                              <img
+                                src={idMaskedPreviewUrl ?? idFilePreviewUrl ?? ''}
+                                alt="신분증 미리보기 (주민번호 뒷자리 마스킹)"
+                                className="w-full h-full object-cover"
+                              />
                               <div className={`absolute inset-0 ${idAnalysisStatus === 'SUCCESS' ? 'bg-green-500/20' : 'bg-red-500/20'} flex items-center justify-center backdrop-blur-[1px]`}>
                                 <div className="bg-white rounded-full p-1 shadow-md">
                                   <span className={`material-symbols-outlined ${idAnalysisStatus === 'SUCCESS' ? 'text-green-600' : 'text-red-500'} text-4xl block`}>

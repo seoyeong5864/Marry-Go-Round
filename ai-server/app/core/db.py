@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS user_image_tags (
   user_id       UUID NOT NULL,
   image_url     VARCHAR(512) NOT NULL,
   tags          JSONB NOT NULL DEFAULT '[]'::jsonb,
+  tags_detail   JSONB NOT NULL DEFAULT '[]'::jsonb,
   status        VARCHAR(20) NOT NULL,
   error_message TEXT,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -59,8 +60,15 @@ async def create_pool(settings: Settings) -> asyncpg.Pool | None:
     return pool
 
 
+_ALTER_TAGS_DETAIL = """
+ALTER TABLE user_image_tags
+  ADD COLUMN IF NOT EXISTS tags_detail JSONB NOT NULL DEFAULT '[]'::jsonb;
+"""
+
+
 async def ensure_schema(pool: asyncpg.Pool) -> None:
     async with pool.acquire() as conn:
         await conn.execute(_CREATE_TABLE)
+        await conn.execute(_ALTER_TAGS_DETAIL)
         await conn.execute(_CREATE_INDEX)
         await conn.execute(_CREATE_MATCHING_IDEMPOTENCY)

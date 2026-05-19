@@ -80,17 +80,11 @@ const fallbackSession: FeaturedSession = {
   title: '새로운 인연을 만나보세요.',
   description:
     '끝없는 스와이프 대신, 정해진 시간에 시작되는 온라인 소개팅에 참여해보세요. 몇 가지 질문을 바탕으로 어울리는 상대와 짧지만 의미 있는 대화를 나눌 수 있습니다.',
-  startsAt: '오늘 밤 8시 시작',
+  startsAt: '',
   statusLabel: '참여 가능',
   seatsNotice: '참여 인원이 제한되어 있어요',
   isRegistered: false,
-  instructions: [
-    '세션 시작 10분 전부터 입장할 수 있습니다.',
-    '시작 시간이 지나면 입장이 제한될 수 있습니다.',
-    '입장 전에 카메라와 마이크 상태를 한 번 더 확인해주세요.',
-    '한 사람과 약 5분 동안 대화를 나눕니다.',
-    '대화 후 기억하고 싶은 점을 간단히 메모해보세요.',
-  ],
+  instructions: [],
 };
 
 const fallbackWaitingRoomSession: WaitingRoomSession = {
@@ -263,12 +257,8 @@ const shouldUseFallback = (error: unknown) => {
 
 export const getFeaturedSession = async (): Promise<FeaturedSession> => {
   try {
-    // [임시 차단] 백엔드에 /api/sessions/featured API가 아직 없으므로 404 에러 및 무한 루프 방지를 위해 실제 요청을 주석 처리합니다.
-    // const session = await apiRequest<FeaturedSession>('/api/sessions/featured');
-    // return normalizeSession(session);
-    
-    // 임시로 바로 fallback 데이터를 리턴하도록 우회합니다.
-    return normalizeSession(fallbackSession);
+    const session = await apiRequest<FeaturedSession>('/api/sessions/featured');
+    return normalizeSession(session);
   } catch (error) {
     if (shouldUseFallback(error)) {
       return fallbackSession;
@@ -435,17 +425,6 @@ export const saveVotingMemo = async (sessionId: string, memo: string): Promise<v
   }
 };
 
-// 백엔드 명세에 맞춘 응답 타입 정의
-export interface CurrentRoundResponse {
-  currentRound: number;
-  totalRounds: number;
-  roundStatus: string;       // 예: "IN_PROGRESS"
-  remainSeconds: number;     // 남은 시간
-  opponentUserId: string;    // 상대방 ID (이걸로 프로필 조회 필요)
-  entryAllowed: boolean;
-  roomType: string;
-}
-
 // 1. 현재 라운드 정보 조회 (타이머 & 상대방 ID 확인)
 export const getCurrentRoundInfo = async (sessionId: string): Promise<CurrentRoundResponse> => {
   try {
@@ -561,6 +540,7 @@ export const getMySessionStatus = async (): Promise<MySessionStatus> => {
         status: null,
         sessionId: null,
         scheduledTime: null,
+        scheduledDate: null,
         canEnterWaiting: false
       };
     }

@@ -47,6 +47,7 @@ class TagResponse(BaseModel):
                     "image_id": str(_TAG_EXAMPLE_IMAGE),
                     "user_id": str(_TAG_EXAMPLE_USER),
                     "tags": ["감성카페", "반려동물"],
+                    "tags_detail": ["로스터리카페", "강아지"],
                     "elapsed_ms": 12345,
                 }
             ]
@@ -55,5 +56,14 @@ class TagResponse(BaseModel):
 
     image_id: UUID = Field(..., examples=[_TAG_EXAMPLE_IMAGE])
     user_id: UUID = Field(..., examples=[_TAG_EXAMPLE_USER])
-    tags: list[str] = Field(..., examples=[["감성카페", "반려동물"]])
+    tags: list[str] = Field(
+        ...,
+        description="상위 카테고리(12종, 매칭용). 하위 태그에서 자동 매핑.",
+        examples=[["감성카페", "반려동물"]],
+    )
+    tags_detail: list[str] = Field(
+        default_factory=list,
+        description="하위 태그(36종 화이트리스트). 최대 2개.",
+        examples=[["로스터리카페", "강아지"]],
+    )
     elapsed_ms: int = Field(..., examples=[12345])

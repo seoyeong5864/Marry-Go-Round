@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from app.services.tag_service import CATEGORIES
+from app.domain.tag_taxonomy import PARENT_CATEGORIES as CATEGORIES
 
 
 def jaccard(a: set[str], b: set[str]) -> float:

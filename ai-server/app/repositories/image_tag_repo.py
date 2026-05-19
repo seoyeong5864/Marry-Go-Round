@@ -29,13 +29,14 @@ async def upsert_pending(
     await conn.execute(
         """
         INSERT INTO user_image_tags (
-          image_id, user_id, image_url, tags, status, error_message, updated_at
+          image_id, user_id, image_url, tags, tags_detail, status, error_message, updated_at
         )
-        VALUES ($1, $2, $3, '[]'::jsonb, $4, NULL, now())
+        VALUES ($1, $2, $3, '[]'::jsonb, '[]'::jsonb, $4, NULL, now())
         ON CONFLICT (image_id) DO UPDATE SET
           user_id = EXCLUDED.user_id,
           image_url = EXCLUDED.image_url,
           tags = '[]'::jsonb,
+          tags_detail = '[]'::jsonb,
           status = EXCLUDED.status,
           error_message = NULL,
           updated_at = now()
@@ -54,18 +55,21 @@ async def upsert_completed(
     user_id: UUID,
     image_url: str,
     tags: list[str],
+    tags_detail: list[str] | None = None,
 ) -> None:
     tags_json = json.dumps(tags, ensure_ascii=False)
+    detail_json = json.dumps(tags_detail or [], ensure_ascii=False)
     await conn.execute(
         """
         INSERT INTO user_image_tags (
-          image_id, user_id, image_url, tags, status, error_message, updated_at
+          image_id, user_id, image_url, tags, tags_detail, status, error_message, updated_at
         )
-        VALUES ($1, $2, $3, $4::jsonb, $5, NULL, now())
+        VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, NULL, now())
         ON CONFLICT (image_id) DO UPDATE SET
           user_id = EXCLUDED.user_id,
           image_url = EXCLUDED.image_url,
           tags = EXCLUDED.tags,
+          tags_detail = EXCLUDED.tags_detail,
           status = EXCLUDED.status,
           error_message = NULL,
           updated_at = now()
@@ -74,6 +78,7 @@ async def upsert_completed(
         user_id,
         image_url,
         tags_json,
+        detail_json,
         STATUS_COMPLETED,
     )
 
@@ -89,13 +94,14 @@ async def upsert_failed(
     await conn.execute(
         """
         INSERT INTO user_image_tags (
-          image_id, user_id, image_url, tags, status, error_message, updated_at
+          image_id, user_id, image_url, tags, tags_detail, status, error_message, updated_at
         )
-        VALUES ($1, $2, $3, '[]'::jsonb, $4, $5, now())
+        VALUES ($1, $2, $3, '[]'::jsonb, '[]'::jsonb, $4, $5, now())
         ON CONFLICT (image_id) DO UPDATE SET
           user_id = EXCLUDED.user_id,
           image_url = EXCLUDED.image_url,
           tags = '[]'::jsonb,
+          tags_detail = '[]'::jsonb,
           status = EXCLUDED.status,
           error_message = EXCLUDED.error_message,
           updated_at = now()

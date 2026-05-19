@@ -37,10 +37,10 @@ async def run_tag_pipeline_with_db(
     user_id: UUID,
     image_url: str,
     for_worker: bool,
-) -> tuple[list[str], int] | None:
+) -> tuple[list[str], list[str], int] | None:
     """PENDING → 분석 → COMPLETED 또는 FAILED.
-    - HTTP(for_worker=False): 성공 시 (tags, ms), 실패 시 upsert_failed 후 예외 재전파.
-    - 워커(for_worker=True): 성공 시 (tags, ms), 데이터 오류 시 FAILED 기록 후 None, 일시적 Vlm만 TransientTagError.
+    - HTTP(for_worker=False): 성공 시 (tags, tags_detail, ms), 실패 시 upsert_failed 후 예외 재전파.
+    - 워커(for_worker=True): 성공 시 (tags, tags_detail, ms), 데이터 오류 시 FAILED 기록 후 None, 일시적 Vlm만 TransientTagError.
     """
     await image_tag_repo.upsert_pending(
         conn,
@@ -50,7 +50,7 @@ async def run_tag_pipeline_with_db(
     )
     service = TagService(settings)
     try:
-        tags, elapsed_ms = await service.analyze(image_url)
+        tags, tags_detail, elapsed_ms = await service.analyze(image_url)
     except ImageLoadError as e:
         await image_tag_repo.upsert_failed(
             conn,
@@ -88,5 +88,6 @@ async def run_tag_pipeline_with_db(
         user_id=user_id,
         image_url=image_url,
         tags=tags,
+        tags_detail=tags_detail,
     )
-    return tags, elapsed_ms
+    return tags, tags_detail, elapsed_ms
