@@ -10,6 +10,7 @@ import {
   MatchedUser,
   MessagesPage,
 } from '../../../api/chat';
+import { recordOutgoingChatMessage } from '../../../notifications/chatNotificationSync';
 
 interface ChatWindowProps {
   selectedUser?: MatchedUser;
@@ -181,6 +182,7 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
 
     setInputValue('');
     setMessages((prev) => [...prev, tempMessage]);
+    recordOutgoingChatMessage(selectedUser.roomId, messageText);
 
     client.publish({
       destination: `/pub/chatrooms/${selectedUser.roomId}/messages`,
