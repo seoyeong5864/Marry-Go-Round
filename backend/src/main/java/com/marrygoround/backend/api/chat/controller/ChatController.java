@@ -1,4 +1,4 @@
-// 채팅 메시지 송수신 WebSocket 컨트롤러
+// 채팅 REST API 컨트롤러
 package com.marrygoround.backend.api.chat.controller;
 
 import com.marrygoround.backend.api.chat.dto.request.ChatMessageRequestDto;
@@ -14,13 +14,11 @@ import com.marrygoround.backend.global.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
-import java.security.Principal;
 import java.util.Map;
 import java.util.UUID;
 
@@ -32,14 +30,6 @@ public class ChatController {
     private final ChatService chatService;
     private final ChatRoomCreationService chatRoomCreationService;
     private final SimpMessagingTemplate messagingTemplate;
-
-    // WebSocket 메시지 핸들러
-    @MessageMapping("/chat/message")
-    public void sendMessage(ChatMessageRequestDto request, Principal principal) {
-        UUID senderId = UUID.fromString(principal.getName());
-        ChatMessageResponseDto response = chatService.sendMessage(senderId, request);
-        messagingTemplate.convertAndSend("/sub/chat/room/" + request.getChatRoomId(), response);
-    }
 
     @Operation(summary = "채팅방 목록 조회", description = "로그인한 사용자의 채팅방 목록을 커서 기반 페이지네이션으로 조회합니다.")
     @GetMapping("/chat-rooms")
@@ -89,10 +79,11 @@ public class ChatController {
     @PostMapping("/chat-rooms/{chatRoomId}/messages")
     @ResponseBody
     public ResponseEntity<CommonResponse<ChatMessageResponseDto>> sendMessageRest(
+            @PathVariable UUID chatRoomId,
             @RequestBody ChatMessageRequestDto request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        ChatMessageResponseDto response = chatService.sendMessage(userDetails.getUserId(), request);
-        messagingTemplate.convertAndSend("/sub/chat/room/" + request.getChatRoomId(), response);
+        ChatMessageResponseDto response = chatService.sendMessage(userDetails.getUserId(), chatRoomId, request);
+        messagingTemplate.convertAndSend("/sub/chat/room/" + chatRoomId, response);
         return ResponseEntity.ok(CommonResponse.success(response));
     }
 }

@@ -185,9 +185,13 @@ public class ChatServiceImpl implements ChatService {
 
     @Override
     @Transactional
-    public ChatMessageResponseDto sendMessage(UUID senderId, ChatMessageRequestDto request) {
-        ChatRoom chatRoom = chatRoomRepository.findById(request.getChatRoomId())
+    public ChatMessageResponseDto sendMessage(UUID senderId, UUID chatRoomId, ChatMessageRequestDto request) {
+        ChatRoom chatRoom = chatRoomRepository.findById(chatRoomId)
                 .orElseThrow(() -> new GlobalException(ResultCode.CHAT_ROOM_NOT_FOUND));
+
+        if (!chatRoom.getUserAId().equals(senderId) && !chatRoom.getUserBId().equals(senderId)) {
+            throw new GlobalException(ResultCode.CHAT_ROOM_FORBIDDEN);
+        }
 
         ChatMessage message = ChatMessage.builder()
                 .chatRoomId(chatRoom.getId())

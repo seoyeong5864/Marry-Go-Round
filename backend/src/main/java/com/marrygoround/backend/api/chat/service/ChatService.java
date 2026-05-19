@@ -9,7 +9,7 @@ import com.marrygoround.backend.api.chat.dto.response.ChatRoomListResponseDto;
 import java.util.UUID;
 
 public interface ChatService {
-    ChatMessageResponseDto sendMessage(UUID senderId, ChatMessageRequestDto request);
+    ChatMessageResponseDto sendMessage(UUID senderId, UUID chatRoomId, ChatMessageRequestDto request);
     ChatReadResponseDto readMessages(UUID userId, UUID chatRoomId);
     ChatMessageListResponseDto getMessages(UUID userId, UUID chatRoomId, String cursor, int size);
     ChatRoomListResponseDto getChatRooms(UUID userId, String cursor, int size);
