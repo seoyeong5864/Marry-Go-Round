@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public interface UserService {
 
-    Map<String, Object> checkDuplicate(String type, String value);
+    Map<String, Object> checkDuplicate(String type, String value, UUID excludeUserId);
 
     UserProfileResponseDto getMyProfile(UUID userId);
 
