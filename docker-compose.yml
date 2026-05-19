@@ -284,6 +284,8 @@ services:
       - "3478:3478/udp"
       - "${OPENVIDU_KMS_MIN_PORT:-40000}-${OPENVIDU_KMS_MAX_PORT:-40200}:${OPENVIDU_KMS_MIN_PORT:-40000}-${OPENVIDU_KMS_MAX_PORT:-40200}/tcp"
       - "${OPENVIDU_KMS_MIN_PORT:-40000}-${OPENVIDU_KMS_MAX_PORT:-40200}:${OPENVIDU_KMS_MIN_PORT:-40000}-${OPENVIDU_KMS_MAX_PORT:-40200}/udp"
+    volumes:
+      - ./infra/openvidu/kms.sh:/kms.sh:ro
     environment:
       TZ: Asia/Seoul
       KMS_MIN_PORT: ${OPENVIDU_KMS_MIN_PORT:-40000}
@@ -291,8 +293,9 @@ services:
       OPENVIDU_SECRET: ${OPENVIDU_SECRET}
       # 브라우저 토큰 주소. 배포: marrygoround.co.kr + HTTPS_PORT=443 (nginx 프록시)
       DOMAIN_OR_PUBLIC_IP: ${OPENVIDU_PUBLIC_DOMAIN:-localhost}
-      # Kurento ICE 후보(숫자 IP). 미설정 시 Docker 브리지(172.x)가 노출되어 WebRTC FAILED
+      # Kurento ICE 후보(숫자 IP). infra/openvidu/kms.sh 가 WebRtcEndpoint.conf.ini 에 기록
       KMS_EXTERNAL_IPV4: ${OPENVIDU_KMS_EXTERNAL_IPV4:-}
+      COTURN_IP: ${OPENVIDU_KMS_EXTERNAL_IPV4:-}
       HTTPS_PORT: ${OPENVIDU_HTTPS_PORT:-4443}
       CERTIFICATE_TYPE: ${OPENVIDU_CERTIFICATE_TYPE:-selfsigned}
       # 토큰 스킴을 wss 로 (실제 listen 은 nginx 앞 평문 HTTP)
