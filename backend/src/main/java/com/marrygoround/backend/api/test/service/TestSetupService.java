@@ -39,7 +39,7 @@ public class TestSetupService {
     private final JwtProvider jwtProvider;
 
     // AI 응답으로 생성된 READY 세션을 즉시 시작하고 참가자별 accessToken을 반환한다.
-    public TestSetupResponseDto setup(UUID sessionId, int roundDurationMin, int totalRounds, LocalDateTime scheduledAt, int waitingRoomMinutes) {
+    public TestSetupResponseDto setup(UUID sessionId, int roundDurationSec, int totalRounds, LocalDateTime scheduledAt, int waitingRoomSeconds, int interRoundBreakSeconds) {
         Session session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new GlobalException(ResultCode.SESSION_NOT_FOUND));
 
@@ -48,11 +48,12 @@ public class TestSetupService {
         }
 
         // 페어링 초기화 전에 라운드 설정을 덮어써야 totalRounds가 Redis에 올바르게 반영된다.
-        session.configureTestDuration(roundDurationMin, totalRounds);
-        session.configureWaitingRoomOpenMin(waitingRoomMinutes);
+        session.configureTestDuration(roundDurationSec, totalRounds);
+        session.configureWaitingRoomOpenSec(waitingRoomSeconds);
+        session.configureInterRoundBreakSec(interRoundBreakSeconds);
         roundPairingService.initializePairingsFromParticipants(session);
-        // scheduledAt = 대기방 오픈 시각 + waitingRoomMinutes → 실제 라운드 시작 시각
-        session.startSessionAt((scheduledAt != null ? scheduledAt : LocalDateTime.now()).plusMinutes(waitingRoomMinutes));
+        // scheduledAt = 대기방 오픈 시각 + waitingRoomSeconds → 실제 라운드 시작 시각
+        session.startSessionAt((scheduledAt != null ? scheduledAt : LocalDateTime.now()).plusSeconds(waitingRoomSeconds));
 
         List<SessionParticipant> participantsInSession = participantRepository.findBySessionId(sessionId);
         List<UUID> userIds = participantsInSession.stream()
@@ -76,11 +77,23 @@ public class TestSetupService {
 
         return TestSetupResponseDto.builder()
                 .sessionId(sessionId)
-                .roundDurationMin(roundDurationMin)
+                .roundDurationSec(roundDurationSec)
                 .totalRounds(totalRounds)
                 .scheduledAt(session.getScheduledAt())
                 .participants(participants)
                 .build();
+    }
+
+    // 투표 마감 시각을 현재 기준으로 지정한 분 후로 덮어쓴다.
+    public void setupVote(UUID sessionId, int voteDurationMinutes) {
+        Session session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new GlobalException(ResultCode.SESSION_NOT_FOUND));
+
+        if (session.getStatus() != SessionStatus.END) {
+            throw new GlobalException(ResultCode.INVALID_INPUT);
+        }
+
+        session.configureVoteClosedAt(voteDurationMinutes);
     }
 
     // processBatch()를 즉시 실행해 RabbitMQ로 AI 매칭 요청을 발행한다.

@@ -5,6 +5,7 @@ import com.marrygoround.backend.api.round.dto.RoundPairingInfo;
 import com.marrygoround.backend.api.round.dto.SessionEntryTokenResponse;
 import com.marrygoround.backend.api.round.repository.RoundPairingRedisRepository;
 import com.marrygoround.backend.api.session.entity.SessionParticipant;
+import com.marrygoround.backend.api.session.repository.SessionCheckInRedisRepository;
 import com.marrygoround.backend.api.session.repository.SessionParticipantRepository;
 import com.marrygoround.backend.api.session.repository.SessionRepository;
 import com.marrygoround.backend.api.user.entity.Gender;
@@ -26,6 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -47,6 +49,7 @@ public class RoundPairingService {
     private final RoundPairingRedisRepository redisRepository;
     private final SessionRepository sessionRepository;
     private final SessionParticipantRepository participantRepository;
+    private final SessionCheckInRedisRepository sessionCheckInRedisRepository;
     private final UserRepository userRepository;
 
     // OpenVidu 세션 로컬 캐시 — 409(이미 존재) 시 전체 세션 스캔을 방지
@@ -212,9 +215,18 @@ public class RoundPairingService {
                 .orElseThrow(() -> new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED));
 
         LocalDateTime now = LocalDateTime.now();
+        boolean checkedIn = sessionCheckInRedisRepository.isCheckedIn(sessionId, userId);
 
         // 라운드 진행 구간을 대기방보다 먼저 판별 (라운드 시작 직전·직후 경계에서 WAITING 토큰이 나가는 것 방지)
         if (session.isRoundInProgressAt(now)) {
+            boolean withinBuffer = now.isBefore(session.getScheduledAt().plusMinutes(5));
+            if (!checkedIn) {
+                if (!withinBuffer) {
+                    throw new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED);
+                }
+                markCheckedIn(sessionId, userId, session, now);
+            }
+
             int currentRound = session.calculateCurrentRound(now);
             RoundPairingInfo pairingInfo = getOrInitializePairing(session, currentRound, userId);
             io.openvidu.java.client.Session openViduSession = getOrCreateOpenViduSession(pairingInfo.getOpenViduSessionId());
@@ -232,6 +244,7 @@ public class RoundPairingService {
         }
 
         if (session.isWaitingRoomActiveAt(now)) {
+            markCheckedIn(sessionId, userId, session, now);
             String waitingRoomSessionId = buildWaitingRoomSessionId(sessionId.toString(), userId.toString());
             io.openvidu.java.client.Session openViduSession = getOrCreateOpenViduSession(waitingRoomSessionId);
             String token = createConnectionToken(openViduSession);
@@ -248,6 +261,13 @@ public class RoundPairingService {
         }
 
         throw new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED);
+    }
+
+    private void markCheckedIn(UUID sessionId, UUID userId,
+                               com.marrygoround.backend.api.session.entity.Session session,
+                               LocalDateTime now) {
+        Duration ttl = Duration.between(now, session.getMemoExpireAt());
+        sessionCheckInRedisRepository.markCheckedIn(sessionId, userId, ttl);
     }
 
     /**

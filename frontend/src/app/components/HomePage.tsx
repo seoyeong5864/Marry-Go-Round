@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { FeaturedSession, getFeaturedSession, getMySessionStatus, MySessionStatus, applyForSession, cancelSessionApplication } from '../../api/session';
+import { getMySessionStatus, MySessionStatus, applyForSession, cancelSessionApplication } from '../../api/session';
 
 const formatVoteCountdown = (seconds: number): string => {
   const m = Math.floor(seconds / 60);
@@ -19,13 +19,13 @@ const formatScheduleShort = (scheduledDate: string | null, scheduledTime: string
 };
 
 interface HomePageProps {
-  onJoin: (sessionId?: string) => void;
+  onJoin: (sessionId?: string, entryRoute?: 'waiting-room' | 'video-call') => void;
   onVote: (sessionId?: string) => void;
 }
 
 export function HomePage({ onJoin, onVote }: HomePageProps) {
   const navigate = useNavigate();
-  const [session, setSession] = useState<FeaturedSession | null>(null);
+  const session: { title?: string } = {};
   const [sessionStatus, setSessionStatus] = useState<MySessionStatus | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
   const [isApplying, setIsApplying] = useState(false);
@@ -34,8 +34,8 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
   const [voteRemainSeconds, setVoteRemainSeconds] = useState(0);
 
   const hasVoted = !!(
-    sessionStatus?.sessionId &&
-    localStorage.getItem(`mgr_voted_${sessionStatus.sessionId}`) === 'true'
+    sessionStatus?.hasVoted ||
+    (sessionStatus?.sessionId && localStorage.getItem(`mgr_voted_${sessionStatus.sessionId}`) === 'true')
   );
 
   const voteDeadline = sessionStatus?.voteClosedAt ? new Date(sessionStatus.voteClosedAt) : null;
@@ -57,11 +57,7 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
       try {
         setIsLoadingSession(true);
         // 병렬로 API 호출
-        const [featuredData, statusData] = await Promise.all([
-          getFeaturedSession(),
-          getMySessionStatus()
-        ]);
-        setSession(featuredData);
+        const statusData = await getMySessionStatus();
         setSessionStatus(statusData);
       } catch (error) {
         console.error('Failed to load session data', error);
@@ -105,7 +101,10 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
     }
 
     if (action === 'JOIN') {
-      onJoin(sessionStatus.sessionId || undefined);
+      onJoin(
+        sessionStatus.sessionId || undefined,
+        sessionStatus.isRoundInProgress ? 'video-call' : 'waiting-room',
+      );
     }
     if (action === 'VOTE') {
       onVote(sessionStatus.sessionId || undefined);
@@ -151,7 +150,7 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
     }
     if (status === 'ATTENDED') {
       if (voteDeadlinePassed) return { text: '소개팅 참여 신청하기', disabled: false, action: 'APPLY' };
-      if (showVoteTimer) return { text: '', disabled: true, action: 'NONE' };
+      if (showVoteTimer) return { text: `투표 마감까지 ${formatVoteCountdown(voteRemainSeconds)}`, disabled: true, action: 'NONE' };
       return { text: '마음 전하기', disabled: false, action: 'VOTE' };
     }
     if (status === 'UNMATCHED') return { text: '소개팅 참여 신청하기', disabled: false, action: 'APPLY' };
@@ -185,7 +184,7 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
       return '다시 만나고 싶은 사람에게 마음을 남겨보세요';
     }
     if (status === 'UNMATCHED') return '아쉽지만 이번엔 인연이 닿지 않았어요';
-    return session?.startsAt ? formatStartsAt(session.startsAt) : '';
+    return '';
   };
 
   const buttonProps = getButtonProps();
@@ -199,9 +198,7 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
   ];
 
   // Fallback instructions if none provided by API
-  const displayInstructions = session?.instructions?.length
-    ? session.instructions.map(text => ({ icon: 'info', text }))
-    : defaultInstructions;
+  const displayInstructions = defaultInstructions;
 
   return (
     <>
@@ -253,31 +250,23 @@ export function HomePage({ onJoin, onVote }: HomePageProps) {
 
               {/* 감성적인 회색 메타 텍스트 (font-gowun) */}
               {getStatusLabel() && (
-                <div className="w-full text-center md:text-right mb-5">
+                <div className="w-full text-center mb-5">
                   <span className="font-gowun text-[18px] md:text-[20px] text-gray-600 font-medium tracking-[-0.02em]">
                     {getStatusLabel()}
                   </span>
                 </div>
               )}
 
-              {showVoteTimer ? (
-                <div className="flex flex-col items-center md:items-end gap-1 min-w-[260px]">
-                  <p className="font-pretendard text-[22px] font-bold text-[#8B0000] tabular-nums">
-                    투표 완료까지 {formatVoteCountdown(voteRemainSeconds)}
-                  </p>
-                </div>
-              ) : (
-                <button
-                  onClick={() => handleAction(buttonProps.action)}
-                  disabled={buttonProps.disabled}
-                  className={`flex items-center justify-center h-[64px] px-12 rounded-full font-pretendard font-medium text-[17px] transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed min-w-[260px] w-full md:w-auto shadow-md hover:shadow-lg hover:-translate-y-0.5 ${buttonProps.action === 'CANCEL'
-                    ? 'bg-white text-[#8B0000] border border-[#8B0000]/30 hover:bg-red-50'
-                    : 'bg-[#8B0000] text-white hover:bg-[#600000]'
-                    }`}
-                >
-                  {buttonProps.text}
-                </button>
-              )}
+              <button
+                onClick={() => handleAction(buttonProps.action)}
+                disabled={buttonProps.disabled}
+                className={`flex items-center justify-center h-[64px] px-12 rounded-full font-pretendard font-medium text-[17px] transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed min-w-[260px] w-full md:w-auto shadow-md hover:shadow-lg hover:-translate-y-0.5 ${buttonProps.action === 'CANCEL'
+                  ? 'bg-white text-[#8B0000] border border-[#8B0000]/30 hover:bg-red-50'
+                  : 'bg-[#8B0000] text-white hover:bg-[#600000]'
+                  }`}
+              >
+                {buttonProps.text}
+              </button>
             </div>
           </div>
         </div>

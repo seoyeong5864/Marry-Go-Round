@@ -24,6 +24,7 @@ interface VoteScreenProps {
 }
 
 const MAX_SELECTIONS = 2;
+const MAX_LOAD_RETRIES = 10;
 
 const getVoteData = (sessionId: string) => {
   return apiRequest<VoteScreenData>(`/api/sessions/${sessionId}/vote`);
@@ -79,12 +80,11 @@ export function VoteScreen({ sessionId: sessionIdProp }: VoteScreenProps) {
     }
 
     let isMounted = true;
+    let retryTimer: number | undefined;
+    let retryCount = 0;
 
     const loadVoteData = async () => {
       try {
-        setIsLoading(true);
-        setErrorMessage('');
-
         const data = await getVoteData(sessionId);
 
         if (!isMounted) return;
@@ -93,20 +93,31 @@ export function VoteScreen({ sessionId: sessionIdProp }: VoteScreenProps) {
         setMemo(data.memo ?? '');
         setVoteDeadline(data.voteDeadline ?? '');
         setRemainingSeconds(getRemainingSeconds(data.voteDeadline));
+        setIsLoading(false);
       } catch (error) {
         console.error('Failed to load vote data', error);
-        if (isMounted) {
+        if (!isMounted) return;
+        if (retryCount < MAX_LOAD_RETRIES) {
+          retryCount += 1;
+          retryTimer = window.setTimeout(loadVoteData, 1000);
+          return;
+        }
+        {
+          setIsLoading(false);
           setErrorMessage('투표 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
         }
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (isMounted && retryCount > MAX_LOAD_RETRIES) setIsLoading(false);
       }
     };
 
+    setIsLoading(true);
+    setErrorMessage('');
     loadVoteData();
 
     return () => {
       isMounted = false;
+      if (retryTimer) window.clearTimeout(retryTimer);
     };
   }, [sessionId]);
 

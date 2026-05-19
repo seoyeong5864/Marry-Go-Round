@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { OpenVidu, Publisher } from 'openvidu-browser';
 
-import { getCurrentRound, getOpenViduToken, getSessionMemo, updateSessionMemo } from '../../api/session';
+import { getOpenViduToken, getCurrentRound, getSessionMemo, updateSessionMemo } from '../../api/session';
 import {
   fastForwardDurationSeconds,
   isFastForwardMockMode,
@@ -22,8 +22,6 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
   const isMemoLoaded = useRef(false);
   const isEnteringVideoCall = useRef(false);
 
-  // OpenVidu Token State
-  const [openViduToken, setOpenViduToken] = useState<string | null>(null);
   const [isTokenLoading, setIsTokenLoading] = useState(true);
 
   // 🚀 남은 시간(초)을 관리하는 상태
@@ -47,7 +45,6 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
     const fetchToken = async () => {
       if (isFastForwardMockMode) {
         setIsTokenLoading(false);
-        setOpenViduToken(null);
         setRemainSeconds(fastForwardDurationSeconds);
         return;
       }
@@ -55,8 +52,19 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
       try {
         setIsTokenLoading(true);
         const data = await getOpenViduToken(sessionId);
-        setOpenViduToken(data.openViduToken);
-        
+
+        if (data.roomType === 'ROUND') {
+          isEnteringVideoCall.current = true;
+          navigate(`/video-call/${sessionId}`, { replace: true });
+          return;
+        }
+
+        if (data.roomType !== 'WAITING') {
+          alert('지금은 대기방에 입장할 수 없습니다.');
+          navigate('/lobby', { replace: true });
+          return;
+        }
+
         // 🚀 [수정] 백엔드가 내려준 진짜 남은 시간(대기방 10분 or 라운드간 1분)으로 세팅
         if (isFastForwardMockMode) {
           setRemainSeconds(fastForwardDurationSeconds);
@@ -77,51 +85,32 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
     fetchToken();
   }, [sessionId, navigate]);
 
-  // 🚀 계산된 남은 시간부터 1초씩 깎아내려가는 클라이언트 타이머
+  // 서버 폴링으로 라운드 시작/종료를 감지 — 로컬 타이머 드리프트 보정
   useEffect(() => {
-    if (remainSeconds === null || remainSeconds <= 0) return;
+    if (!sessionId || isTokenLoading) return;
 
-    const interval = setInterval(() => {
-      setRemainSeconds((prev) => {
-        if (prev === null) return null;
-        if (prev <= 1) {
+    const interval = setInterval(async () => {
+      try {
+        const res = await getCurrentRound(sessionId);
+        setRemainSeconds(res.remainSeconds);
+
+        if (res.roomType === 'ROUND') {
           clearInterval(interval);
-          return 0;
+          if (isEnteringVideoCall.current) return;
+          isEnteringVideoCall.current = true;
+          await updateSessionMemo(sessionId, memo).catch(() => {});
+          navigate(`/video-call/${sessionId}`, { replace: true });
+        } else if (res.roundStatus === 'END') {
+          clearInterval(interval);
+          navigate(`/voting/${sessionId}`, { replace: true });
         }
-        return prev - 1;
-      });
+      } catch {
+        // 폴링 오류는 무시하고 계속 대기
+      }
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [remainSeconds]);
-
-  // 🚀 0초가 되면 라운드가 실제로 시작됐을 때만 화상 통화로 이동 (라운드 간 대기는 대기방 유지)
-  useEffect(() => {
-    if (remainSeconds !== 0 || !sessionId) return;
-    if (isEnteringVideoCall.current) return;
-    isEnteringVideoCall.current = true;
-
-    const enterVideoCallWhenRoundStarts = async () => {
-      try {
-        await updateSessionMemo(sessionId, memo);
-        const round = await getCurrentRound(sessionId);
-        if (round.roomType === 'ROUND') {
-          navigate(`/video-call/${sessionId}`);
-          return;
-        }
-        isEnteringVideoCall.current = false;
-        const token = await getOpenViduToken(sessionId);
-        if (token.remainSeconds > 0) {
-          setRemainSeconds(token.remainSeconds);
-        }
-      } catch (error) {
-        console.error('라운드 시작 확인 실패:', error);
-        isEnteringVideoCall.current = false;
-      }
-    };
-
-    enterVideoCallWhenRoundStarts();
-  }, [memo, remainSeconds, sessionId, navigate]);
+  }, [sessionId, isTokenLoading, memo, navigate]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -206,7 +195,7 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
 
   if (isTokenLoading) {
     return (
-      <div className="h-[calc(100vh-64px)] w-full flex items-center justify-center font-sans bg-zinc-50">
+      <div className="h-screen w-full flex items-center justify-center font-sans bg-zinc-50">
         <div className="flex flex-col items-center gap-4 text-zinc-500">
           <span className="material-symbols-outlined text-[60px] animate-pulse">cloud_sync</span>
           <p className="text-lg font-medium">화상 서버에 연결 중입니다...</p>
@@ -216,7 +205,7 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
   }
 
   return (
-    <div className="h-[calc(100vh-64px)] w-full flex overflow-hidden font-sans" onClick={onClose ? undefined : undefined}>
+    <div className="h-screen w-full flex overflow-hidden font-sans" onClick={onClose ? undefined : undefined}>
 
       {/* ─── Camera Preview Area ─── */}
       <div className="flex-1 flex flex-col px-8 py-6 min-w-0 overflow-hidden">
