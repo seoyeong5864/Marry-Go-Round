@@ -78,24 +78,52 @@ public class TestSetupController {
 
                     주의:
                     - sessionId는 READY 상태인 세션이어야 합니다.
-                    - roundDurationMin과 totalRounds는 AI가 생성한 기본값(10분/4라운드)을 덮어씁니다.
+                    - roundDurationSec과 totalRounds는 AI가 생성한 기본값(600초/4라운드)을 덮어씁니다.
                     """
     )
     @PostMapping("/session/setup")
     public ResponseEntity<CommonResponse<TestSetupResponseDto>> setup(
             @Parameter(description = "시작할 세션 ID", required = true)
             @RequestParam UUID sessionId,
-            @Parameter(description = "테스트 라운드 진행 시간(분)", example = "1")
-            @RequestParam(defaultValue = "1") int roundDurationMin,
+            @Parameter(description = "테스트 라운드 진행 시간(초)", example = "30")
+            @RequestParam(defaultValue = "30") int roundDurationSec,
             @Parameter(description = "테스트 총 라운드 수", example = "4")
             @RequestParam(defaultValue = "4") int totalRounds,
             @Parameter(description = "대기방 오픈 시각 (ISO 8601, 미입력 시 즉시 오픈)", example = "2026-05-19T15:30:00")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime scheduledAt,
-            @Parameter(description = "대기방 지속 시간(분) — 이 시간 후 1회차 라운드가 시작됩니다", example = "2")
-            @RequestParam(defaultValue = "10") int waitingRoomMinutes
+            @Parameter(description = "대기방 지속 시간(초) — 이 시간 후 1회차 라운드가 시작됩니다", example = "10")
+            @RequestParam(defaultValue = "10") int waitingRoomSeconds,
+            @Parameter(description = "라운드 사이 대기 시간(초)", example = "10")
+            @RequestParam(defaultValue = "10") int interRoundBreakSeconds
     ) {
         return ResponseEntity.ok(CommonResponse.success(
-                testSetupService.setup(sessionId, roundDurationMin, totalRounds, scheduledAt, waitingRoomMinutes)
+                testSetupService.setup(sessionId, roundDurationSec, totalRounds, scheduledAt, waitingRoomSeconds, interRoundBreakSeconds)
         ));
+    }
+
+    @Operation(
+            summary = "[테스트] 투표 마감 시각 즉시 설정",
+            description = """
+                    local 환경에서만 사용하는 테스트 API입니다.
+
+                    세션이 END 상태일 때 투표 마감 시각을 현재 시점 기준으로 재설정합니다.
+                    설정된 시각이 지나면 투표가 불가능해지며, `GET /api/sessions/my`의 voteClosedAt에도 반영됩니다.
+
+                    테스트 순서:
+                    1. `POST /api/test/session/setup`으로 세션을 시작합니다.
+                    2. 모든 라운드가 끝나면 세션이 END 상태가 됩니다.
+                    3. 이 API를 호출하면 투표 마감 시각이 지금으로부터 voteDurationMinutes 분 후로 설정됩니다.
+                    4. 해당 시간이 지나면 투표 API 호출 시 VOTE_NOT_AVAILABLE 에러가 반환됩니다.
+                    """
+    )
+    @PostMapping("/session/vote-setup")
+    public ResponseEntity<CommonResponse<Void>> voteSetup(
+            @Parameter(description = "투표를 설정할 세션 ID", required = true)
+            @RequestParam UUID sessionId,
+            @Parameter(description = "지금부터 투표 가능한 시간(분)", example = "2")
+            @RequestParam(defaultValue = "2") int voteDurationMinutes
+    ) {
+        testSetupService.setupVote(sessionId, voteDurationMinutes);
+        return ResponseEntity.ok(CommonResponse.success(null));
     }
 }

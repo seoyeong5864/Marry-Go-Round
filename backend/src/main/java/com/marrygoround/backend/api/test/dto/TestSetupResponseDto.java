@@ -12,7 +12,7 @@ import java.util.UUID;
 public class TestSetupResponseDto {
 
     private UUID sessionId;
-    private int roundDurationMin;
+    private int roundDurationSec;
     private int totalRounds;
     private LocalDateTime scheduledAt;
     private List<ParticipantInfo> participants;
