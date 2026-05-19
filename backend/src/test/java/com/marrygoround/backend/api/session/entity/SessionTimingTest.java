@@ -56,7 +56,7 @@ class SessionTimingTest {
     private Session createSession() {
         return Session.builder()
                 .totalRounds(3)
-                .roundDurationMin(10)
+                .roundDurationSec(600)
                 .status(SessionStatus.READY)
                 .scheduledAt(SCHEDULED_AT)
                 .build();
