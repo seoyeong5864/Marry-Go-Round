@@ -66,11 +66,14 @@ export function Header({
     if (route === 'home') onHomeClick?.();
   };
 
+  const refreshNotificationsRef = useRef(notificationCtx?.refresh);
+  refreshNotificationsRef.current = notificationCtx?.refresh;
+
   useEffect(() => {
     if (showNotifications) {
-      notificationCtx?.refresh();
+      refreshNotificationsRef.current?.();
     }
-  }, [showNotifications, notificationCtx]);
+  }, [showNotifications]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
