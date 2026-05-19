@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Header } from './Header';
 import { getMyProfile, updateMyProfile, ProfileImage, UpdateProfilePayload, UserProfile } from '../../api/profile';
 import {
   deleteProfileImage,
@@ -493,21 +492,9 @@ export function ProfilePage({
   const isCareerVerified = careerVerified || profile?.employmentVerified;
 
   return (
-    <div className="min-h-screen flex flex-col text-on-background font-body-md bg-background antialiased">
-      <Header
-        isLoggedIn={isLoggedIn}
-        onLoginToggle={onLoginToggle}
-        onChatClick={onChatClick}
-        onHomeClick={onHomeClick}
-        onProfileClick={onProfileClick}
-        onSignupClick={onSignupClick}
-        onPasswordResetClick={onPasswordResetClick}
-        activeTab="profile"
-        onNotificationNavigate={onNotificationNavigate}
-      />
-
+    <div className="h-[calc(100vh-88px)] mt-[88px] overflow-y-auto flex flex-col text-on-background font-body-md bg-background antialiased">
       {/* Main Content Canvas */}
-      <main className="mx-auto flex w-full max-w-[90rem] flex-grow flex-col gap-8 px-4 py-10 pt-24 lg:flex-row lg:items-start lg:gap-10 lg:px-6">
+      <main className="mx-auto flex w-full max-w-[90rem] flex-grow flex-col gap-8 px-4 py-10 lg:flex-row lg:items-start lg:gap-10 lg:px-6">
         {isLoading ? (
           <div className="w-full flex justify-center items-center h-64">
             <div className="flex flex-col items-center gap-4">
