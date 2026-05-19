@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Routes, Route, useNavigate, Navigate, useLocation, Outlet } from 'react-router';
 import { Header } from './components/Header';
+import { NotificationProvider } from '../notifications/NotificationContext';
+import { NotificationListeners } from '../notifications/NotificationListeners';
+import { getActiveSessionId, setActiveSessionId } from '../notifications/notificationStore';
 import { ChatListPage } from './components/ChatListPage';
 import { ChatInterface } from './components/ChatInterface';
 import { ProfilePage } from './components/ProfilePage';
@@ -19,8 +22,10 @@ import { SignupSuccessPage } from './components/SignupSuccessPage';
 function AuthLayout({
   isLoggedIn,
   handleLoginToggle,
-  notificationCount
-}: any) {
+}: {
+  isLoggedIn: boolean;
+  handleLoginToggle: () => void;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -36,13 +41,21 @@ function AuthLayout({
   };
 
   const handleNotificationNavigate = (route: string) => {
+    const sessionId = getActiveSessionId();
     if (route === 'splitChat') navigate('/split-chat');
     else if (route === 'profile') navigate('/profile');
-    else navigate('/lobby');
+    else if (route === 'waitingRoom') {
+      navigate(sessionId ? `/waiting-room/${sessionId}` : '/lobby');
+    } else if (route === 'videoCall') {
+      navigate(sessionId ? `/video-call/${sessionId}` : '/lobby');
+    } else if (route === 'voting') {
+      navigate(sessionId ? `/voting/${sessionId}` : '/lobby');
+    } else navigate('/lobby');
   };
 
   return (
     <div className="bg-[#FCFCFC] text-[#111111] font-pretendard min-h-screen flex flex-col pb-safe relative selection:bg-[#8B0000] selection:text-white">
+      <NotificationListeners enabled={isLoggedIn} />
       <Header
         isLoggedIn={isLoggedIn}
         onLoginToggle={handleLoginToggle}
@@ -51,7 +64,6 @@ function AuthLayout({
         onProfileClick={() => navigate('/profile')}
         onSignupClick={() => navigate('/register')}
         onPasswordResetClick={() => navigate('/password-reset')}
-        notificationCount={notificationCount}
         activeTab={getActiveTab()}
         onNotificationNavigate={handleNotificationNavigate}
       />
@@ -70,7 +82,6 @@ export default function App() {
 
   const handleLoginToggle = () => {
     if (isLoggedIn) {
-      // 로그아웃 시 localStorage 토큰 삭제
       localStorage.removeItem('accessToken');
       localStorage.removeItem('tokenType');
       localStorage.removeItem('userId');
@@ -84,8 +95,8 @@ export default function App() {
   };
 
   return (
+    <NotificationProvider enabled={isLoggedIn}>
     <Routes>
-      {/* Public Routes */}
       <Route path="/" element={
         isLoggedIn ? <Navigate to="/lobby" replace /> :
           <LandingPage onLogin={() => navigate('/login')} onSignupClick={() => navigate('/register')} />
@@ -125,10 +136,19 @@ export default function App() {
         />
       } />
 
-      {/* Authenticated Routes with Header Layout */}
-      <Route element={<AuthLayout isLoggedIn={isLoggedIn} handleLoginToggle={handleLoginToggle} notificationCount={3} />}>
-        <Route path="/lobby" element={<HomePage onJoin={(id) => id ? navigate('/waiting-room/' + id) : navigate('/waiting-room')} onVote={(id) => id ? navigate('/voting/' + id) : navigate('/voting')} />} />
-
+      <Route element={<AuthLayout isLoggedIn={isLoggedIn} handleLoginToggle={handleLoginToggle} />}>
+        <Route path="/lobby" element={
+          <HomePage
+            onJoin={(id) => {
+              if (id) setActiveSessionId(id);
+              navigate(id ? `/waiting-room/${id}` : '/waiting-room');
+            }}
+            onVote={(id) => {
+              if (id) setActiveSessionId(id);
+              navigate(id ? `/voting/${id}` : '/voting');
+            }}
+          />
+        } />
         <Route path="/chats" element={
           <ChatListPage
             onSelectChat={handleSelectChat}
@@ -139,7 +159,6 @@ export default function App() {
             onPasswordResetClick={() => navigate('/password-reset')}
             isLoggedIn={isLoggedIn}
             onLoginToggle={handleLoginToggle}
-            notificationCount={3}
             onNotificationNavigate={(route) => navigate('/' + route)}
           />
         } />
@@ -161,7 +180,6 @@ export default function App() {
             onPasswordResetClick={() => navigate('/password-reset')}
             isLoggedIn={isLoggedIn}
             onLoginToggle={handleLoginToggle}
-            notificationCount={3}
             onNotificationNavigate={(route) => navigate('/' + route)}
           />
         } />
@@ -184,8 +202,8 @@ export default function App() {
         <Route path="/voting/:sessionId?" element={<VoteScreen />} />
       </Route>
 
-      {/* 404 Catch-All Route */}
       <Route path="*" element={<Navigate to={isLoggedIn ? "/lobby" : "/login"} replace />} />
     </Routes>
+    </NotificationProvider>
   );
 }

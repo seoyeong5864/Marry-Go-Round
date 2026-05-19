@@ -1,12 +1,7 @@
 import { Bell, CheckCircle, Heart, MessageCircle, Video, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import {
-  getNotifications,
-  markAllNotificationsAsRead,
-  markNotificationAsRead,
-  NotificationItem,
-  NotificationType,
-} from '../../api/notification';
+import { useEffect } from 'react';
+import { NotificationItem, NotificationType } from '../../api/notification';
+import { useNotificationsOptional } from '../../notifications/NotificationContext';
 
 interface NotificationPanelProps {
   onClose: () => void;
@@ -15,25 +10,13 @@ interface NotificationPanelProps {
 }
 
 export function NotificationPanel({ onClose, onNavigate, onUnreadCountChange }: NotificationPanelProps) {
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const notificationCtx = useNotificationsOptional();
+  const notifications = notificationCtx?.notifications ?? [];
+  const isLoading = !notificationCtx;
 
   useEffect(() => {
-    const loadNotifications = async () => {
-      try {
-        setIsLoading(true);
-        const data = await getNotifications();
-        setNotifications(data);
-        onUnreadCountChange?.(data.filter((notification) => !notification.isRead).length);
-      } catch (error) {
-        console.error('Failed to load notifications', error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadNotifications();
-  }, [onUnreadCountChange]);
+    onUnreadCountChange?.(notificationCtx?.unreadCount ?? 0);
+  }, [notificationCtx?.unreadCount, onUnreadCountChange]);
 
   const getIcon = (type: NotificationType) => {
     switch (type) {
@@ -50,19 +33,8 @@ export function NotificationPanel({ onClose, onNavigate, onUnreadCountChange }: 
     }
   };
 
-  const handleNotificationClick = async (notification: NotificationItem) => {
-    setNotifications((prev) =>
-      prev.map((item) =>
-        item.id === notification.id ? { ...item, isRead: true } : item
-      )
-    );
-    onUnreadCountChange?.(
-      notifications.filter((item) => item.id !== notification.id && !item.isRead).length,
-    );
-
-    markNotificationAsRead(notification.id).catch((error) => {
-      console.error('Failed to mark notification as read', error);
-    });
+  const handleNotificationClick = (notification: NotificationItem) => {
+    notificationCtx?.markAsRead(notification.id);
 
     if (notification.actionRoute) {
       onNavigate(notification.actionRoute);
@@ -71,17 +43,10 @@ export function NotificationPanel({ onClose, onNavigate, onUnreadCountChange }: 
     onClose();
   };
 
-  const unreadCount = notifications.filter((notification) => !notification.isRead).length;
+  const unreadCount = notificationCtx?.unreadCount ?? 0;
 
-  const handleMarkAllRead = async () => {
-    setNotifications((prev) => prev.map((notification) => ({ ...notification, isRead: true })));
-    onUnreadCountChange?.(0);
-
-    try {
-      await markAllNotificationsAsRead();
-    } catch (error) {
-      console.error('Failed to mark all notifications as read', error);
-    }
+  const handleMarkAllRead = () => {
+    notificationCtx?.markAllAsRead();
   };
 
   return (
@@ -92,9 +57,7 @@ export function NotificationPanel({ onClose, onNavigate, onUnreadCountChange }: 
         <div>
           <h3 className="text-gray-900">알림</h3>
           {unreadCount > 0 && (
-            <p className="text-sm text-gray-500 mt-1">
-              읽지 않은 알림 {unreadCount}개
-            </p>
+            <p className="text-sm text-gray-500 mt-1">읽지 않은 알림 {unreadCount}개</p>
           )}
         </div>
         <div className="flex items-center gap-1">

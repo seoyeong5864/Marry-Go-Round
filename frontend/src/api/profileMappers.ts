@@ -80,7 +80,7 @@ export function formatPhysicalDisplay(
   const parts: string[] = [];
   if (height != null && height > 0) parts.push(`${height} cm`);
   if (weight != null && weight > 0) parts.push(`${weight} kg`);
-  return parts.join(' • ');
+  return parts.join(' / ');
 }
 
 /** UI 표시용 "서울 강남구 전체" → DB 컬럼(최대 10자) */

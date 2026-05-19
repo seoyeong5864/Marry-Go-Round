@@ -25,10 +25,10 @@ public class UserServiceImpl implements UserService {
     private final UserImageRepository userImageRepository;
 
     @Override
-    public Map<String, Object> checkDuplicate(String type, String value) {
+    public Map<String, Object> checkDuplicate(String type, String value, UUID excludeUserId) {
         boolean available = switch (type) {
             case "email" -> isAvailableEmail(value);
-            case "nickname" -> isAvailableNickname(value);
+            case "nickname" -> isAvailableNickname(value, excludeUserId);
             default -> throw new GlobalException(ResultCode.INVALID_INPUT);
         };
 
@@ -46,6 +46,13 @@ public class UserServiceImpl implements UserService {
     public void updateProfile(UUID userId, UpdateProfileRequestDto request) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new GlobalException(ResultCode.USER_NOT_FOUND));
+
+        String newNickname = request.getNickname();
+        if (newNickname != null && !newNickname.equals(user.getNickname())) {
+            if (userRepository.existsByNicknameAndIdNot(newNickname, userId)) {
+                throw new GlobalException(ResultCode.NICKNAME_ALREADY_EXISTS);
+            }
+        }
 
         user.updateProfile(
                 request.getNickname(), request.getAvailableTime(), request.getMbti(),
@@ -83,7 +90,10 @@ public class UserServiceImpl implements UserService {
         return !userRepository.existsByEmail(email);
     }
 
-    private boolean isAvailableNickname(String nickname) {
+    private boolean isAvailableNickname(String nickname, UUID excludeUserId) {
+        if (excludeUserId != null) {
+            return !userRepository.existsByNicknameAndIdNot(nickname, excludeUserId);
+        }
         return !userRepository.existsByNickname(nickname);
     }
 }
