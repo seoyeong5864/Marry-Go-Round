@@ -502,7 +502,6 @@ export function ProfilePage({
         onProfileClick={onProfileClick}
         onSignupClick={onSignupClick}
         onPasswordResetClick={onPasswordResetClick}
-        notificationCount={notificationCount}
         activeTab="profile"
         onNotificationNavigate={onNotificationNavigate}
       />
