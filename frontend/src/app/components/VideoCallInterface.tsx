@@ -4,6 +4,7 @@ import { OpenVidu, Session as OVSession, Publisher, Subscriber } from 'openvidu-
 // 🚀 [추가] api.ts 파일 경로에 맞게 수정해주세요!
 import { getOpenViduToken, getCurrentRound, getSessionMemo, updateSessionMemo } from '../../api/session';
 import { useUserProfileModal, UserProfileModal } from './UserProfileModal';
+import { getUserProfile } from '../../api/profile';
 import {
   fastForwardDurationSeconds,
   fastForwardMaxRounds,
@@ -35,15 +36,12 @@ function OpenViduVideo({ streamManager }: { streamManager: Publisher | Subscribe
 }
 
 // ─── Mock Data (나중에 프로필 API 연동 시 교체) ────────────────
-const partnerImage =
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuAzibU0b9Gd_S0SwZ91c4whslhgzkjM4p2pPmUq-nXyWvz0cszPM3sSUup0KM4VkVBHldZ2tLcDCBs4765xkF7nW41MAlFD7nAsImyU-dfp2RJ1HX9PHwQnP676KdrHNSXAVafQXUFW6Rwi9vdPWhzSUzC8UKse-hgpWbjij3MGF85RyX6q9M5GbuHHMQC3bLZ8UevoxMT_iWl3VQm0FPjvUcamMiWmJndWr2GSPtJ3vVERhSTOZDPp29lRyuTNxYKBCWCvEAGYJ2s7';
-
 const mockPartner = {
-  name: '지은', age: 28, nickname: 'jieun_28', birthday: '1997.04.12',
-  mbti: 'ENFP', physical: '163cm', job: '마케터',
-  interests: ['음악', '전시', '카페', '여행'],
-  imageUrl: partnerImage,
-  intro: '대화를 진심으로 나누는 마케터입니다. 주말에는 예쁜 카페를 찾아다니거나 전시회를 보는 것을 좋아해요.',
+  name: '상대방 정보 없음', age: 0, nickname: '정보 없음', birthday: '',
+  mbti: '', physical: '', job: '',
+  interests: [],
+  imageUrl: '',
+  intro: '상대방 정보를 불러올 수 없거나 아직 준비되지 않았습니다.',
 };
 
 // ─── Heart Hourglass SVG ─────────────────────────────────────
@@ -287,6 +285,30 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
     return () => clearTimeout(handler);
   }, [memo, sessionId]);
 
+  // 🚀 [추가] 상대방 UUID가 갱신되면 실제 프로필 정보를 조회하여 UI 이미지/닉네임 자동 연동
+  useEffect(() => {
+    if (!opponentUserId) return;
+    getUserProfile(opponentUserId)
+      .then((profile) => {
+        const repImage = profile.images?.find(img => img.isRepresentative)?.imageUrl || profile.images?.[0]?.imageUrl || '';
+        setPartner({
+          name: profile.nickname,
+          age: profile.birth ? new Date().getFullYear() - parseInt(profile.birth.split('-')[0], 10) : 28,
+          nickname: profile.nickname,
+          birthday: profile.birth || '1997.04.12',
+          mbti: profile.mbti || 'ENFP',
+          physical: profile.height ? `${profile.height}cm` : '163cm',
+          job: profile.jobCategory || '마케터',
+          interests: [],
+          imageUrl: repImage,
+          intro: profile.bio || '',
+        });
+      })
+      .catch((err) => {
+        console.warn("상대방 프로필 로드 실패, 기본값 유지:", err);
+      });
+  }, [opponentUserId]);
+
   const fmt = (s: number) =>
     `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 
@@ -316,9 +338,13 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
                 else alert('상대방 정보가 아직 준비되지 않았습니다.');
               }}
               title="프로필 보기"
-              className={`absolute top-3 left-3 z-20 w-10 h-10 rounded-full border-2 overflow-hidden shadow-lg transition-all duration-200 active:scale-90 hover:scale-105 ${isOpen ? 'border-primary-400 ring-2 ring-primary-300' : 'border-white/80'}`}
+              className={`absolute top-3 left-3 z-20 w-10 h-10 rounded-full border-2 overflow-hidden shadow-lg bg-zinc-200 flex items-center justify-center transition-all duration-200 active:scale-90 hover:scale-105 ${isOpen ? 'border-primary-400 ring-2 ring-primary-300' : 'border-white/80'}`}
             >
-              <img src={partner.imageUrl} alt="프로필" className="w-full h-full object-cover object-top" />
+              {partner.imageUrl ? (
+                <img src={partner.imageUrl} alt="프로필" className="w-full h-full object-cover object-top" />
+              ) : (
+                <span className="material-symbols-outlined text-[24px] text-zinc-500">person</span>
+              )}
             </button>
             <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5 bg-black/60 backdrop-blur-sm px-2.5 py-1 rounded-full text-[11px] font-semibold text-white">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />

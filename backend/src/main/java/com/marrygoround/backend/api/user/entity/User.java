@@ -86,16 +86,12 @@ public class User extends BaseEntity {
     private UserStatus status = UserStatus.ACTIVE;
 
     public void updateProfile(String nickname, AvailableTime availableTime, String mbti,
-                              String preferredRegion1, String preferredRegion2, String preferredRegion3,
                               String bio, Integer height, Integer weight, Drinking drinking,
                               Boolean smoking, Religion religion, String company,
                               String jobCategory, String university) {
         if (nickname != null) this.nickname = nickname;
         if (availableTime != null) this.availableTime = availableTime;
         if (mbti != null) this.mbti = mbti;
-        if (preferredRegion1 != null) this.preferredRegion1 = preferredRegion1;
-        if (preferredRegion2 != null) this.preferredRegion2 = preferredRegion2;
-        if (preferredRegion3 != null) this.preferredRegion3 = preferredRegion3;
         if (bio != null) this.bio = bio;
         if (height != null) this.height = height;
         if (weight != null) this.weight = weight;
@@ -105,5 +101,12 @@ public class User extends BaseEntity {
         if (company != null) this.company = company;
         if (jobCategory != null) this.jobCategory = jobCategory;
         if (university != null) this.university = university;
+    }
+
+    /** 선호 지역 목록 전체 교체 (null 허용 — 삭제 반영) */
+    public void replacePreferredRegions(String preferredRegion1, String preferredRegion2, String preferredRegion3) {
+        this.preferredRegion1 = preferredRegion1;
+        this.preferredRegion2 = preferredRegion2;
+        this.preferredRegion3 = preferredRegion3;
     }
 }

@@ -14,9 +14,10 @@ type Candidate = VoteCandidate;
 const candidates: Candidate[] = [
   {
     id: 1,
+    userId: '00000000-0000-0000-0000-000000000001',
     name: 'Ji-eun',
     image:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuAzibU0b9Gd_S0SwZ91c4whslhgzkjM4p2pPmUq-nXyWvz0cszPM3sSUup0KM4VkVBHldZ2tLcDCBs4765xkF7nW41MAlFD7nAsImyU-dfp2RJ1HX9PHwQnP676KdrHNSXAVafQXUFW6Rwi9vdPWhzSUzC8UKse-hgpWbjij3MGF85RyX6q9M5GbuHHMQC3bLZ8UevoxMT_iWl3VQm0FPjvUcamMiWmJndWr2GSPtJ3vVERhSTOZDPp29lRyuTNxYKBCWCvEAGYJ2s7',
+      'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=600&q=80',
     nickname: 'jieun_26',
     birthday: '1998.04.12',
     age: 26,
@@ -35,6 +36,7 @@ const candidates: Candidate[] = [
   },
   {
     id: 2,
+    userId: '00000000-0000-0000-0000-000000000002',
     name: 'Min-ju',
     image:
       'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=600&q=80',
@@ -56,6 +58,7 @@ const candidates: Candidate[] = [
   },
   {
     id: 3,
+    userId: '00000000-0000-0000-0000-000000000003',
     name: 'Seo-yeon',
     image:
       'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=600&q=80',
@@ -77,6 +80,7 @@ const candidates: Candidate[] = [
   },
   {
     id: 4,
+    userId: '00000000-0000-0000-0000-000000000004',
     name: 'Do-yoon',
     image:
       'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=600&q=80',
@@ -205,7 +209,8 @@ export function VotingInterface({ onSubmit, onCancel }: VotingInterfaceProps) {
               return (
                 <article
                   key={candidate.id}
-                  className={`flex min-h-0 flex-col items-center justify-center rounded-xl border bg-white/90 px-6 py-5 shadow-[0_18px_50px_rgba(31,41,55,0.06)] transition-all ${
+                  onClick={() => openProfile(candidate.userId)}
+                  className={`flex min-h-0 cursor-pointer flex-col items-center justify-center rounded-xl border bg-white/90 px-6 py-5 shadow-[0_18px_50px_rgba(31,41,55,0.06)] transition-all ${
                     isSelected
                       ? 'border-primary-300 ring-2 ring-primary-200'
                       : isDisabled
@@ -215,7 +220,6 @@ export function VotingInterface({ onSubmit, onCancel }: VotingInterfaceProps) {
                 >
                   <button
                     type="button"
-                    onClick={() => openProfile(candidate.id.toString())}
                     className="rounded-full transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:ring-offset-2"
                     aria-label={`${candidate.name} 프로필 보기`}
                   >
@@ -232,7 +236,10 @@ export function VotingInterface({ onSubmit, onCancel }: VotingInterfaceProps) {
 
                   <button
                     type="button"
-                    onClick={() => handleSelect(candidate.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSelect(candidate.id);
+                    }}
                     disabled={isDisabled}
                     className={`mt-5 h-10 min-w-[132px] rounded-full border px-7 font-label-md text-sm transition-all ${
                       isSelected
