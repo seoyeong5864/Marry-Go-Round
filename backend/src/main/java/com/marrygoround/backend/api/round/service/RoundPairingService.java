@@ -495,7 +495,7 @@ public class RoundPairingService {
         if (e instanceof OpenViduHttpException httpEx) {
             log.error(
                     "Failed to {}: sessionId={}, httpStatus={}, message={}. "
-                            + "401이면 OPENVIDU_SECRET 불일치, 연결 오류면 openvidu 컨테이너·OPENVIDU_URL(https://openvidu:4443) 확인",
+                            + "401이면 OPENVIDU_SECRET 불일치, SSL(35)이면 OPENVIDU_URL을 http://openvidu:443(배포)로 확인",
                     action,
                     openViduSessionId,
                     httpEx.getStatus(),

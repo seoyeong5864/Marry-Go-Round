@@ -47,8 +47,8 @@ services:
       AI_SERVER_BASE_URL: ${AI_SERVER_BASE_URL}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       # Spring → OpenVidu REST (Docker 내부). 브라우저 주소는 openvidu 서비스 DOMAIN_OR_PUBLIC_IP.
-      # OPENVIDU_URL 포트는 openvidu 컨테이너 listen 포트(= OPENVIDU_HTTPS_PORT)와 같아야 함
-      OPENVIDU_URL: ${OPENVIDU_URL:-https://openvidu:443}
+      # OPENVIDU_URL: 포트=OPENVIDU_HTTPS_PORT. 배포 443은 평문 http://, 로컬 4443은 https://
+      OPENVIDU_URL: ${OPENVIDU_URL:-http://openvidu:443}
       OPENVIDU_SECRET: ${OPENVIDU_SECRET}
       SMTP_HOST: ${SMTP_HOST}
       SMTP_PORT: ${SMTP_PORT}
