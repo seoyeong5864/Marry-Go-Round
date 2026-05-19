@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { OpenVidu, Publisher } from 'openvidu-browser';
 
-import { getOpenViduToken, getSessionMemo, updateSessionMemo } from '../../api/session';
+import { getCurrentRound, getOpenViduToken, getSessionMemo, updateSessionMemo } from '../../api/session';
 import {
   fastForwardDurationSeconds,
   isFastForwardMockMode,
@@ -95,16 +95,32 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
     return () => clearInterval(interval);
   }, [remainSeconds]);
 
-  // 🚀 0초가 되면 안전하게 라우팅 (렌더링 도중 호출 방지)
+  // 🚀 0초가 되면 라운드가 실제로 시작됐을 때만 화상 통화로 이동 (라운드 간 대기는 대기방 유지)
   useEffect(() => {
-    if (remainSeconds === 0 && sessionId) {
-      if (isEnteringVideoCall.current) return;
-      isEnteringVideoCall.current = true;
+    if (remainSeconds !== 0 || !sessionId) return;
+    if (isEnteringVideoCall.current) return;
+    isEnteringVideoCall.current = true;
 
-      updateSessionMemo(sessionId, memo)
-        .catch((error) => console.error('대기방 메모 최종 저장 실패:', error))
-        .finally(() => navigate(`/video-call/${sessionId}`));
-    }
+    const enterVideoCallWhenRoundStarts = async () => {
+      try {
+        await updateSessionMemo(sessionId, memo);
+        const round = await getCurrentRound(sessionId);
+        if (round.roomType === 'ROUND') {
+          navigate(`/video-call/${sessionId}`);
+          return;
+        }
+        isEnteringVideoCall.current = false;
+        const token = await getOpenViduToken(sessionId);
+        if (token.remainSeconds > 0) {
+          setRemainSeconds(token.remainSeconds);
+        }
+      } catch (error) {
+        console.error('라운드 시작 확인 실패:', error);
+        isEnteringVideoCall.current = false;
+      }
+    };
+
+    enterVideoCallWhenRoundStarts();
   }, [memo, remainSeconds, sessionId, navigate]);
 
   useEffect(() => {

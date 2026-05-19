@@ -200,6 +200,11 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
 
         // 1. API 찔러서 토큰 받아오기!
         const tokenRes = await getOpenViduToken(sessionId);
+        if (tokenRes.roomType !== 'ROUND') {
+          console.warn('라운드 방이 아닙니다. 대기방으로 이동합니다.', tokenRes.roomType);
+          navigate(`/waiting-room/${sessionId}`, { replace: true });
+          return;
+        }
         setTimeRemaining(tokenRes.remainSeconds);
         if (tokenRes.partnerUserId) {
           setPartnerUserId(tokenRes.partnerUserId);
