@@ -34,6 +34,7 @@ public class WebSocketController {
         log.info("[WS] sendMessage 진입");
         log.info("[WS] chatRoomId={}", chatRoomId);
         log.info("[WS] content={}", request.getContent());
+        log.info("[WS] clientMessageId={}", request.getClientMessageId());
         log.info("[WS] principal={}", principal);
 
         if (principal == null) {
