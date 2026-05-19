@@ -1,25 +1,28 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, RefObject } from 'react';
+import { Client } from '@stomp/stompjs';
 import { X, Flag, Check, CheckCheck, Clock, AlertCircle } from 'lucide-react';
 import { UserProfilePanel } from './UserProfilePanel';
 import { ReportBlockModal } from './ReportBlockModal';
 import {
   ChatMessage,
   getChatMessages,
+  getMyUserId,
   markChatRoomAsRead,
   MatchedUser,
-  sendChatMessage,
   MessagesPage,
 } from '../../../api/chat';
 
 interface ChatWindowProps {
   selectedUser?: MatchedUser;
+  stompClient: RefObject<Client | null>;
+  isConnected: boolean;
   onExit: () => void;
 }
 
-export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
+export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: ChatWindowProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
+  const [isTyping] = useState(false);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -57,6 +60,34 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
 
     loadMessages();
   }, [selectedUser]);
+
+  // 채팅방 입장 시 구독, 퇴장/변경 시 구독 해제
+  useEffect(() => {
+    const roomId = selectedUser?.roomId;
+    if (!roomId || !isConnected) return;
+
+    const client = stompClient.current;
+    if (!client) return;
+
+    const subscription = client.subscribe(`/sub/chat/room/${roomId}`, (frame) => {
+      const msg = JSON.parse(frame.body);
+      const myUserId = getMyUserId();
+      const date = new Date(msg.sentAt);
+      const newMessage: ChatMessage = {
+        id: msg.messageId,
+        text: msg.content,
+        sender: String(msg.senderId) === myUserId ? 'me' : 'other',
+        timestamp: date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }),
+        date: msg.sentAt.slice(0, 10),
+        status: msg.readAt ? 'read' : 'sent',
+      };
+      setMessages((prev) => [...prev, newMessage]);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [selectedUser?.roomId, isConnected]);
 
   // 위로 스크롤 시 이전 메시지 로드
   useEffect(() => {
@@ -107,37 +138,22 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
-  const handleSend = async () => {
-    if (inputValue.trim() && selectedUser) {
-      const messageText = inputValue.trim();
-      const tempMessage: ChatMessage = {
-        id: Date.now(),
-        text: messageText,
-        sender: 'me',
-        timestamp: '방금',
-        date: new Date().toISOString().slice(0, 10),
-        status: 'sending',
-      };
+  const handleSend = () => {
+    const client = stompClient.current;
+    if (!inputValue.trim() || !selectedUser) return;
 
-      setMessages((prev) => [...prev, tempMessage]);
-      setInputValue('');
-
-      try {
-        const sentMessage = await sendChatMessage(selectedUser.roomId, messageText);
-        setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === tempMessage.id ? { ...sentMessage, status: sentMessage.status ?? 'sent' } : msg
-          )
-        );
-      } catch (error) {
-        console.error('Failed to send message', error);
-        setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === tempMessage.id ? { ...msg, status: 'failed' } : msg
-          )
-        );
-      }
+    if (!client?.connected) {
+      alert('채팅 서버에 연결되지 않았습니다. 잠시 후 다시 시도해주세요.');
+      return;
     }
+
+    const messageText = inputValue.trim();
+    setInputValue('');
+
+    client.publish({
+      destination: `/pub/chatrooms/${selectedUser.roomId}/messages`,
+      body: JSON.stringify({ content: messageText }),
+    });
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -192,7 +208,7 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
 
   return (
     <>
-      <section className="hidden md:flex flex-col w-2/3 bg-surface-container-lowest h-full relative border-l border-zinc-200 overflow-hidden">
+      <section className="flex flex-col w-full md:w-2/3 bg-surface-container-lowest h-full relative border-l border-zinc-200 overflow-hidden">
         {/* Chat Header */}
         <div className="h-[84px] px-6 border-b border-zinc-200 flex justify-between items-center bg-white w-full z-20 shrink-0">
           <button
@@ -241,6 +257,7 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
             </div>
           ) : (
           <>
+            <div className="flex-grow" />
             {isLoadingMore && (
               <div className="flex justify-center py-2">
                 <span className="text-xs text-zinc-400">이전 메시지를 불러오는 중...</span>
@@ -319,7 +336,7 @@ export function ChatWindow({ selectedUser, onExit }: ChatWindowProps) {
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              onKeyPress={handleKeyPress}
+              onKeyDown={handleKeyPress}
               placeholder="메시지를 입력하세요..."
               className="flex-grow pl-4 pr-4 py-3 bg-surface border border-zinc-200 rounded-full font-body-md text-body-md focus:outline-none focus:border-primary-600 focus:ring-1 focus:ring-primary-600 transition-all"
             />
