@@ -7,7 +7,7 @@ interface UserProfilePanelProps {
   user: MatchedUser;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onReport: () => void;
+  onReport?: () => void;
 }
 
 export function UserProfilePanel({ user, open, onOpenChange, onReport }: UserProfilePanelProps) {

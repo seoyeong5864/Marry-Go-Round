@@ -67,7 +67,7 @@ export function SplitChatInterface() {
   };
 
   return (
-    <div className="w-full overflow-hidden flex flex-col h-[calc(100vh-4rem)] pt-[88px]">
+    <div className="w-full overflow-hidden flex flex-col h-[calc(100vh-88px)] mt-[88px]">
       <main className="flex-1 flex flex-col md:flex-row w-full overflow-hidden bg-surface-container-lowest">
         <UserList
           users={matchedUsers}

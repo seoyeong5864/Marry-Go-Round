@@ -27,7 +27,7 @@ interface UserListProps {
 
 export function UserList({ users, selectedUserId, isLoading = false, onSelectUser }: UserListProps) {
   return (
-    <aside className={`${selectedUserId ? 'hidden md:flex' : 'flex'} flex-col w-full md:w-1/3 border-r border-zinc-200 bg-surface-container-lowest h-full overflow-hidden`}>
+    <aside className={`${selectedUserId ? 'hidden md:flex' : 'flex'} flex-col w-full md:w-1/3 bg-surface-container-lowest h-full overflow-hidden`}>
       {/* Header */}
       <div className="h-[84px] px-6 border-b border-zinc-200 flex items-center bg-surface-container-lowest z-10 shrink-0">
         <h1 className="font-headline-md text-headline-md text-primary-600">Marry Talk</h1>
@@ -66,6 +66,11 @@ export function UserList({ users, selectedUserId, isLoading = false, onSelectUse
                     alt={`${user.name} 프로필`}
                     className="w-14 h-14 rounded-full object-cover object-top border-2 border-white shadow-sm"
                   />
+                  {user.unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-primary-600 text-white text-xs font-bold rounded-full min-w-[22px] h-[22px] px-1 flex items-center justify-center">
+                      {user.unreadCount > 99 ? '99+' : user.unreadCount}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex-grow min-w-0 flex items-center gap-2">
