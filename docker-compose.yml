@@ -277,15 +277,17 @@ services:
     container_name: marry-go-round-openvidu
     restart: unless-stopped
     # 호스트 127.0.0.1:OPENVIDU_HOST_PORT → 컨테이너 OPENVIDU_HTTPS_PORT(배포 443, 로컬 4443)
-    # Kurento·TURN 미디어 포트 — EC2 보안 그룹에도 동일 범위 인바운드 필요 (ICE FAILED 방지)
+    # Kurento 미디어 포트: 40000-57000 전체 매핑은 호스트 포트 충돌로 기동 실패할 수 있음 → 좁은 구간만
     ports:
       - "127.0.0.1:${OPENVIDU_HOST_PORT:-4443}:${OPENVIDU_HTTPS_PORT:-4443}"
       - "3478:3478/tcp"
       - "3478:3478/udp"
-      - "40000-57000:40000-57000/tcp"
-      - "40000-57000:40000-57000/udp"
+      - "${OPENVIDU_KMS_MIN_PORT:-40000}-${OPENVIDU_KMS_MAX_PORT:-40200}:${OPENVIDU_KMS_MIN_PORT:-40000}-${OPENVIDU_KMS_MAX_PORT:-40200}/tcp"
+      - "${OPENVIDU_KMS_MIN_PORT:-40000}-${OPENVIDU_KMS_MAX_PORT:-40200}:${OPENVIDU_KMS_MIN_PORT:-40000}-${OPENVIDU_KMS_MAX_PORT:-40200}/udp"
     environment:
       TZ: Asia/Seoul
+      KMS_MIN_PORT: ${OPENVIDU_KMS_MIN_PORT:-40000}
+      KMS_MAX_PORT: ${OPENVIDU_KMS_MAX_PORT:-40200}
       OPENVIDU_SECRET: ${OPENVIDU_SECRET}
       # 브라우저 토큰 주소. 배포: marrygoround.co.kr + HTTPS_PORT=443 (nginx 프록시)
       DOMAIN_OR_PUBLIC_IP: ${OPENVIDU_PUBLIC_DOMAIN:-localhost}
