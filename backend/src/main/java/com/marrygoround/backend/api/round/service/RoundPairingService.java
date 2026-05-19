@@ -217,6 +217,32 @@ public class RoundPairingService {
         LocalDateTime now = LocalDateTime.now();
         boolean checkedIn = sessionCheckInRedisRepository.isCheckedIn(sessionId, userId);
 
+        // 라운드 진행 구간을 대기방보다 먼저 판별 (라운드 시작 직전·직후 경계에서 WAITING 토큰이 나가는 것 방지)
+        if (session.isRoundInProgressAt(now)) {
+            boolean withinBuffer = now.isBefore(session.getScheduledAt().plusMinutes(5));
+            if (!checkedIn) {
+                if (!withinBuffer) {
+                    throw new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED);
+                }
+                markCheckedIn(sessionId, userId, session, now);
+            }
+
+            int currentRound = session.calculateCurrentRound(now);
+            RoundPairingInfo pairingInfo = getOrInitializePairing(session, currentRound, userId);
+            io.openvidu.java.client.Session openViduSession = getOrCreateOpenViduSession(pairingInfo.getOpenViduSessionId());
+            String token = createConnectionToken(openViduSession);
+
+            return SessionEntryTokenResponse.builder()
+                    .roomType("ROUND")
+                    .openViduToken(token)
+                    .openViduSessionId(pairingInfo.getOpenViduSessionId())
+                    .roundNumber(currentRound)
+                    .totalRounds(session.getTotalRounds())
+                    .partnerUserId(pairingInfo.getPartnerId())
+                    .remainSeconds(session.calculateRemainSeconds(now))
+                    .build();
+        }
+
         if (session.isWaitingRoomActiveAt(now)) {
             markCheckedIn(sessionId, userId, session, now);
             String waitingRoomSessionId = buildWaitingRoomSessionId(sessionId.toString(), userId.toString());
@@ -234,32 +260,7 @@ public class RoundPairingService {
                     .build();
         }
 
-        if (!session.isRoundInProgressAt(now)) {
-            throw new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED);
-        }
-
-        boolean withinBuffer = now.isBefore(session.getScheduledAt().plusMinutes(5));
-        if (!checkedIn) {
-            if (!withinBuffer) {
-                throw new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED);
-            }
-            markCheckedIn(sessionId, userId, session, now);
-        }
-
-        int currentRound = session.calculateCurrentRound(now);
-        RoundPairingInfo pairingInfo = getOrInitializePairing(session, currentRound, userId);
-        io.openvidu.java.client.Session openViduSession = getOrCreateOpenViduSession(pairingInfo.getOpenViduSessionId());
-        String token = createConnectionToken(openViduSession);
-
-        return SessionEntryTokenResponse.builder()
-                .roomType("ROUND")
-                .openViduToken(token)
-                .openViduSessionId(pairingInfo.getOpenViduSessionId())
-                .roundNumber(currentRound)
-                .totalRounds(session.getTotalRounds())
-                .partnerUserId(pairingInfo.getPartnerId())
-                .remainSeconds(session.calculateRemainSeconds(now))
-                .build();
+        throw new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED);
     }
 
     private void markCheckedIn(UUID sessionId, UUID userId,

@@ -60,7 +60,7 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
         }
 
         if (data.roomType !== 'WAITING') {
-          alert('?ê¾©ì­… ?ë‚†ì˜£ ???ë†ë’¿?ëˆë–Ž.');
+          alert('지금은 대기방에 입장할 수 없습니다.');
           navigate('/lobby', { replace: true });
           return;
         }
@@ -110,7 +110,7 @@ export function VideoWaitingRoom({ sessionId: propSessionId, onClose }: VideoWai
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [sessionId, isTokenLoading, navigate]);
+  }, [sessionId, isTokenLoading, memo, navigate]);
 
   useEffect(() => {
     if (!sessionId) return;
