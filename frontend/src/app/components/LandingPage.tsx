@@ -210,7 +210,7 @@ export function LandingPage({ onLogin, onSignupClick }: LandingPageProps) {
         </section>
 
         {/* 섹션 4: 최종 CTA */}
-        <section className="bg-[#FDFBF7] py-32 px-8 md:px-12 text-center border-t border-gray-100">
+        <section className="bg-[#FCFAF8] py-32 px-8 md:px-12 text-center border-t border-gray-100">
           <div className="max-w-3xl mx-auto">
             <h2 className="font-serif-kr font-bold text-4xl md:text-6xl leading-[1.3] text-[#111111] mb-8">
               지금, 당신의 인연을<br />만나볼 시간입니다.
