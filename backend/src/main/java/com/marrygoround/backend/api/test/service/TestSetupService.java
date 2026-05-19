@@ -39,7 +39,7 @@ public class TestSetupService {
     private final JwtProvider jwtProvider;
 
     // AI 응답으로 생성된 READY 세션을 즉시 시작하고 참가자별 accessToken을 반환한다.
-    public TestSetupResponseDto setup(UUID sessionId, int roundDurationMin, int totalRounds) {
+    public TestSetupResponseDto setup(UUID sessionId, int roundDurationMin, int totalRounds, LocalDateTime scheduledAt, int waitingRoomMinutes) {
         Session session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new GlobalException(ResultCode.SESSION_NOT_FOUND));
 
@@ -49,8 +49,10 @@ public class TestSetupService {
 
         // 페어링 초기화 전에 라운드 설정을 덮어써야 totalRounds가 Redis에 올바르게 반영된다.
         session.configureTestDuration(roundDurationMin, totalRounds);
+        session.configureWaitingRoomOpenMin(waitingRoomMinutes);
         roundPairingService.initializePairingsFromParticipants(session);
-        session.startSessionAt(LocalDateTime.now());
+        // scheduledAt = 대기방 오픈 시각 + waitingRoomMinutes → 실제 라운드 시작 시각
+        session.startSessionAt((scheduledAt != null ? scheduledAt : LocalDateTime.now()).plusMinutes(waitingRoomMinutes));
 
         List<SessionParticipant> participantsInSession = participantRepository.findBySessionId(sessionId);
         List<UUID> userIds = participantsInSession.stream()

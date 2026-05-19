@@ -8,6 +8,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
@@ -23,7 +24,6 @@ import java.time.temporal.ChronoUnit;
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Session extends BaseEntity {
 
-    private static final long WAITING_ROOM_OPEN_MINUTES = 10L;
     private static final long INTER_ROUND_BREAK_MINUTES = 1L;
     private static final long MEMO_EXPIRE_HOURS = 3L;
     private static final long VOTE_OPEN_HOURS = 1L;
@@ -33,6 +33,10 @@ public class Session extends BaseEntity {
 
     @Column(name = "round_duration_min", nullable = false)
     private int roundDurationMin;
+
+    @Builder.Default
+    @Column(name = "waiting_room_open_min", nullable = false, columnDefinition = "integer default 10")
+    private int waitingRoomOpenMin = 10;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -76,9 +80,13 @@ public class Session extends BaseEntity {
         this.voteClosedAt = getVoteDeadlineAt();
     }
 
-    // 세션 시작 10분 전부터 대기방 입장이 가능하다.
     public LocalDateTime getWaitingRoomOpenAt() {
-        return scheduledAt.minusMinutes(WAITING_ROOM_OPEN_MINUTES);
+        return scheduledAt.minusMinutes(waitingRoomOpenMin);
+    }
+
+    // 테스트용으로 대기방 오픈 시간을 덮어쓴다.
+    public void configureWaitingRoomOpenMin(int minutes) {
+        this.waitingRoomOpenMin = minutes;
     }
 
     // 전체 라운드 기준 세션 종료 시각을 계산한다.
