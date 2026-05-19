@@ -123,7 +123,7 @@ export function ProfileTab() {
               />
             ) : (
               <p className="text-gray-900 text-sm">
-                {formData.weight ? `${formData.weight}kg` : <span className="text-gray-400">미입력</span>}
+                {formData.weight ? `${formData.weight}kg` : <span className="text-gray-400">내용을 입력하세요</span>}
               </p>
             )}
           </div>
