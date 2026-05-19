@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { OpenVidu, Session as OVSession, Publisher, Subscriber } from 'openvidu-browser';
 // 🚀 [추가] api.ts 파일 경로에 맞게 수정해주세요!
 import { getOpenViduToken, getCurrentRound, getSessionMemo, updateSessionMemo } from '../../api/session';
+import { useUserProfileModal, UserProfileModal } from './UserProfileModal';
 import {
   fastForwardDurationSeconds,
   fastForwardMaxRounds,
@@ -74,11 +75,11 @@ function HeartHourglass() {
 }
 
 // ─── Pill Label (unified video badge) ────────────────────────
-function PillLabel({ children }: { children: React.ReactNode }) {
+function PillLabel({ children, onClick }: { children: React.ReactNode, onClick?: () => void }) {
   return (
-    <span className="absolute bottom-3 left-3 z-10 bg-black/60 backdrop-blur-sm text-white text-xs px-3 py-1 rounded-full font-semibold select-none">
+    <button onClick={onClick} className="absolute bottom-3 left-3 z-10 bg-black/60 backdrop-blur-sm text-white text-xs px-3 py-1 rounded-full font-semibold select-none hover:bg-black/70 transition-colors">
       {children}
-    </span>
+    </button>
   );
 }
 
@@ -88,7 +89,9 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
   const sessionId = propSessionId || paramSessionId;
   const navigate = useNavigate();
 
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  // 🚀 [추가] 모달 훅 가져오기
+  const { isOpen, profileData, isLoading, openProfile, closeProfile } = useUserProfileModal();
+
   const [memo, setMemo] = useState('');
   const [timeRemaining, setTimeRemaining] = useState(0);
   const isMemoLoaded = useRef(false);
@@ -100,6 +103,9 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
   const sessionRef = useRef<OVSession | undefined>(undefined);
   const publisherRef = useRef<Publisher | undefined>(undefined);
   const isNavigatingToVoteRef = useRef(false);
+
+  // 🚀 [추가] 현재 라운드의 상대방 userId를 저장하는 상태
+  const [opponentUserId, setOpponentUserId] = useState<string | null>(null);
 
   // 🚀 [추가] 백엔드에서 받아올 실제 파트너 정보 (우선 더미 데이터 연결)
   const [partner, setPartner] = useState(mockPartner);
@@ -215,6 +221,8 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
       try {
         const res = await getCurrentRound(sessionId);
         setTimeRemaining(res.remainSeconds);
+        // 상대방 ID 상태 업데이트
+        setOpponentUserId(res.opponentUserId);
 
         // 🚀 [추가] 라운드 간 대기 시간일 경우 대기방으로 리다이렉트
         if (res.roomType === 'WAITING') {
@@ -283,55 +291,14 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
     `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 
   return (
-    <div className="h-[calc(100vh-64px)] w-full flex overflow-hidden font-sans">
-      {/* ① LEFT: Profile Sidebar (기존 UI 완벽 유지!) */}
-      <div className={`shrink-0 overflow-hidden transition-all duration-300 ease-in-out ${isProfileOpen ? 'w-[300px]' : 'w-0'}`}>
-        <div className="w-[300px] h-full overflow-y-auto bg-white/70 backdrop-blur-2xl border-r border-white/50 shadow-[4px_0_24px_rgba(0,0,0,0.04)] flex flex-col gap-5 p-6">
-          <div className="flex flex-col items-center gap-3 text-center pt-2">
-            <img src={partner.imageUrl} alt="프로필" className="w-20 h-20 rounded-full border-4 border-white object-cover object-top shadow-md" />
-            <div>
-              <h2 className="text-xl font-extrabold text-zinc-900 tracking-tight">{partner.name}, {partner.age}</h2>
-              <p className="text-sm text-zinc-500 mt-0.5">{partner.job}</p>
-            </div>
-          </div>
-          <hr className="border-zinc-200" />
-          <section className="flex flex-col gap-1.5">
-            <h3 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">기본 정보</h3>
-            {[
-              { label: '닉네임', value: partner.nickname },
-              { label: '생년월일', value: partner.birthday },
-              { label: '신체 정보', value: partner.physical },
-            ].map(({ label, value }) => (
-              <div key={label} className="flex justify-between py-1.5 border-b border-zinc-100">
-                <span className="text-xs text-zinc-500">{label}</span>
-                <span className="text-xs font-semibold text-zinc-800">{value}</span>
-              </div>
-            ))}
-            <div className="flex justify-between py-1.5">
-              <span className="text-xs text-zinc-500">MBTI</span>
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-600">{partner.mbti}</span>
-            </div>
-          </section>
-          <hr className="border-zinc-200" />
-          <section className="flex flex-col gap-2">
-            <h3 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">관심사</h3>
-            <div className="flex flex-wrap gap-1.5">
-              {partner.interests.map(i => (
-                <span key={i} className="text-xs px-3 py-1 rounded-full bg-primary-50 border border-primary-100 text-primary-600 font-semibold">{i}</span>
-              ))}
-            </div>
-          </section>
-          <hr className="border-zinc-200" />
-          <section className="flex-1 flex flex-col gap-2">
-            <h3 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">자기소개</h3>
-            <p className="text-xs text-zinc-600 leading-relaxed bg-zinc-50 rounded-xl p-3">{partner.intro}</p>
-          </section>
-        </div>
-      </div>
-
+    <>
+      <UserProfileModal isOpen={isOpen} profileData={profileData} isLoading={isLoading} onClose={closeProfile} />
+      <div className="h-[calc(100vh-64px)] w-full flex overflow-hidden font-sans">
+      {/* ① LEFT: Profile Sidebar (모달로 교체되면서 제거됨) */}
+      
       {/* ② RIGHT MAIN GROUP */}
       <div className="flex-1 flex overflow-hidden min-w-0">
-        <div className={`flex-1 flex flex-col py-0 gap-2 min-w-0 overflow-hidden transition-all duration-300 ${isProfileOpen ? 'px-16' : 'px-32'}`}>
+        <div className={`flex-1 flex flex-col py-0 gap-2 min-w-0 overflow-hidden transition-all duration-300 px-32`}>
 
           {/* 🚀 상대방 비디오 (Subscriber) */}
           <div className="relative flex-1 overflow-hidden rounded-[20px] bg-gradient-to-br from-purple-900 via-purple-700 to-indigo-800 min-h-0">
@@ -344,9 +311,12 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
               </div>
             )}
             <button
-              onClick={() => setIsProfileOpen(p => !p)}
+              onClick={() => {
+                if (opponentUserId) openProfile(opponentUserId);
+                else alert('상대방 정보가 아직 준비되지 않았습니다.');
+              }}
               title="프로필 보기"
-              className={`absolute top-3 left-3 z-20 w-10 h-10 rounded-full border-2 overflow-hidden shadow-lg transition-all duration-200 active:scale-90 hover:scale-105 ${isProfileOpen ? 'border-primary-400 ring-2 ring-primary-300' : 'border-white/80'}`}
+              className={`absolute top-3 left-3 z-20 w-10 h-10 rounded-full border-2 overflow-hidden shadow-lg transition-all duration-200 active:scale-90 hover:scale-105 ${isOpen ? 'border-primary-400 ring-2 ring-primary-300' : 'border-white/80'}`}
             >
               <img src={partner.imageUrl} alt="프로필" className="w-full h-full object-cover object-top" />
             </button>
@@ -417,5 +387,6 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
         </button>
       )}
     </div>
+    </>
   );
 }

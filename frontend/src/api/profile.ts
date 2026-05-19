@@ -116,6 +116,25 @@ export const getMyProfile = async (): Promise<UserProfile> => {
   }
 };
 
+export const getUserProfile = async (userId: string): Promise<UserProfile> => {
+  const token = localStorage.getItem('accessToken');
+
+  if (!token) {
+    throw new ApiError('로그인이 필요합니다.', 401);
+  }
+
+  try {
+    const profile = await apiRequest<UserProfile>(`/api/users/${userId}/profile`);
+    return normalizeProfile(profile);
+  } catch (error) {
+    if (shouldUseFallback(error)) {
+      return fallbackProfile;
+    }
+
+    throw error;
+  }
+};
+
 export const updateMyProfile = async (payload: UpdateProfilePayload): Promise<UserProfile> => {
   try {
     const profile = await apiRequest<UserProfile>('/api/users/me', {

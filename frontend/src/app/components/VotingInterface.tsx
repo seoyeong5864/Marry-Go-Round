@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FileText, X } from 'lucide-react';
 import { VoteConfirmationModal } from './voting/VoteConfirmationModal';
 import { getVotingSession, saveVotingMemo, submitVotingSelections, VoteCandidate } from '../../api/session';
+import { useUserProfileModal, UserProfileModal } from './UserProfileModal';
 
 interface VotingInterfaceProps {
   onSubmit: (selectedIds: number[]) => void;
@@ -106,7 +107,7 @@ function formatTime(seconds: number) {
 export function VotingInterface({ onSubmit, onCancel }: VotingInterfaceProps) {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [showConfirmation, setShowConfirmation] = useState(false);
-  const [profileCandidate, setProfileCandidate] = useState<Candidate | null>(null);
+  const { isOpen, profileData, isLoading, openProfile, closeProfile } = useUserProfileModal();
   const [memo, setMemo] = useState('');
   const [sessionId, setSessionId] = useState('featured-session');
   const [votingCandidates, setVotingCandidates] = useState<Candidate[]>(candidates);
@@ -214,7 +215,7 @@ export function VotingInterface({ onSubmit, onCancel }: VotingInterfaceProps) {
                 >
                   <button
                     type="button"
-                    onClick={() => setProfileCandidate(candidate)}
+                    onClick={() => openProfile(candidate.id.toString())}
                     className="rounded-full transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:ring-offset-2"
                     aria-label={`${candidate.name} 프로필 보기`}
                   >
@@ -302,135 +303,12 @@ export function VotingInterface({ onSubmit, onCancel }: VotingInterfaceProps) {
         onConfirm={handleConfirmVote}
       />
 
-      {profileCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/35 px-6">
-          <div className="relative w-full max-w-[840px] rounded-2xl bg-surface-container-lowest p-6 shadow-[0_30px_90px_rgba(31,41,55,0.24)]">
-            <button
-              type="button"
-              onClick={() => setProfileCandidate(null)}
-              className="absolute right-5 top-5 rounded-full p-2 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
-              aria-label="프로필 닫기"
-            >
-              <X className="h-5 w-5" />
-            </button>
-
-            <div className="grid grid-cols-[280px_1fr] gap-6">
-              <section className="flex flex-col gap-5 rounded-xl bg-white p-5 shadow-sm">
-                <div className="flex flex-col items-center gap-4 text-center">
-                <img
-                  src={profileCandidate.image}
-                  alt={`${profileCandidate.name} 프로필`}
-                  className="h-36 w-36 rounded-full border-4 border-white object-cover object-top shadow-sm"
-                />
-                <div>
-                  <h2 className="font-headline-md text-2xl text-on-background">{profileCandidate.name}</h2>
-                  <p className="mt-1 font-body-md text-sm text-zinc-500">{profileCandidate.job}</p>
-                </div>
-                </div>
-                <hr className="border-zinc-200" />
-                <div>
-                  <h3 className="font-label-md text-sm text-zinc-500">자기소개</h3>
-                <p className="mt-1 rounded-lg bg-zinc-50 p-4 text-left font-body-md text-sm leading-6 text-on-background">
-                  {profileCandidate.intro}
-                </p>
-                </div>
-              </section>
-
-              <div className="grid grid-cols-2 gap-4 pr-8">
-                <section className="rounded-xl bg-white p-5 shadow-sm">
-                  <h3 className="font-label-md text-sm text-zinc-500">기본 정보</h3>
-                  <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
-                    <div>
-                      <p className="font-body-md text-xs text-zinc-400">닉네임</p>
-                      <p className="mt-1 font-body-md text-sm font-medium text-on-background">{profileCandidate.nickname}</p>
-                    </div>
-                    <div>
-                      <p className="font-body-md text-xs text-zinc-400">나이</p>
-                      <p className="mt-1 font-body-md text-sm font-medium text-on-background">{profileCandidate.age}세</p>
-                    </div>
-                    <div>
-                      <p className="font-body-md text-xs text-zinc-400">생년월일</p>
-                      <p className="mt-1 font-body-md text-sm font-medium text-on-background">{profileCandidate.birthday}</p>
-                    </div>
-                    <div>
-                      <p className="font-body-md text-xs text-zinc-400">신체 정보</p>
-                      <p className="mt-1 font-body-md text-sm font-medium text-on-background">{profileCandidate.physical}</p>
-                    </div>
-                  </div>
-                  <span className="mt-4 inline-flex rounded-md bg-primary-50 px-2.5 py-1 font-body-md text-sm font-medium text-primary-600">
-                    {profileCandidate.mbti}
-                  </span>
-                </section>
-
-                <section className="rounded-xl bg-white p-5 shadow-sm">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="font-label-md text-sm text-zinc-500">커리어 및 학력</h3>
-                    <span className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-label-md text-zinc-600 whitespace-nowrap">
-                      <span className="material-symbols-outlined text-[15px]">gpp_maybe</span>
-                      미인증
-                    </span>
-                  </div>
-                  <div className="mt-4 flex items-start gap-3">
-                    <span className="material-symbols-outlined mt-0.5 text-[20px] text-zinc-400">work</span>
-                    <div>
-                      <p className="font-body-md text-sm font-medium text-on-background">{profileCandidate.company}</p>
-                      <p className="font-label-md text-xs text-zinc-500">{profileCandidate.job}</p>
-                    </div>
-                  </div>
-                  <div className="mt-4 flex items-start gap-3">
-                    <span className="material-symbols-outlined mt-0.5 text-[20px] text-zinc-400">school</span>
-                    <div>
-                      <p className="font-body-md text-sm font-medium text-on-background">{profileCandidate.school}</p>
-                      <p className="font-label-md text-xs text-zinc-500">{profileCandidate.major}</p>
-                    </div>
-                  </div>
-                </section>
-
-                <section className="rounded-xl bg-white p-5 shadow-sm">
-                  <h3 className="font-label-md text-sm text-zinc-500">라이프스타일</h3>
-                  <div className="mt-3 space-y-3">
-                    <div className="flex items-start gap-3">
-                      <span className="material-symbols-outlined text-[20px] text-zinc-400">local_bar</span>
-                      <div>
-                        <p className="font-body-md text-xs text-zinc-400">음주</p>
-                        <p className="font-body-md text-sm font-medium text-on-background">{profileCandidate.drinking}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <span className="material-symbols-outlined text-[20px] text-zinc-400">smoking_rooms</span>
-                      <div>
-                        <p className="font-body-md text-xs text-zinc-400">흡연</p>
-                        <p className="font-body-md text-sm font-medium text-on-background">{profileCandidate.smoking}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <span className="material-symbols-outlined text-[20px] text-zinc-400">church</span>
-                      <div>
-                        <p className="font-body-md text-xs text-zinc-400">종교</p>
-                        <p className="font-body-md text-sm font-medium text-on-background">{profileCandidate.religion}</p>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-
-                <section className="rounded-xl bg-white p-5 shadow-sm">
-                  <h3 className="font-label-md text-sm text-zinc-500">선호 지역</h3>
-                  <div className="mt-3 flex flex-col gap-2">
-                    {profileCandidate.preferredSpots.map((spot) => (
-                      <span
-                        key={spot}
-                        className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-label-md text-zinc-600"
-                      >
-                        {spot}
-                      </span>
-                    ))}
-                  </div>
-                </section>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <UserProfileModal 
+        isOpen={isOpen} 
+        profileData={profileData} 
+        isLoading={isLoading} 
+        onClose={closeProfile} 
+      />
     </div>
   );
 }
