@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LoginModal } from './LoginModal';
 import { NotificationPanel } from './NotificationPanel';
 import { useNotificationsOptional } from '../../notifications/NotificationContext';
+import type { NotificationNavigateTarget } from '../../api/notification';
 
 interface HeaderProps {
   isLoggedIn: boolean;
@@ -13,7 +14,7 @@ interface HeaderProps {
   onSignupClick?: () => void;
   onPasswordResetClick?: () => void;
   activeTab?: 'home' | 'chat' | 'profile';
-  onNotificationNavigate?: (route: string) => void;
+  onNotificationNavigate?: (target: NotificationNavigateTarget) => void;
 }
 
 export function Header({
@@ -55,15 +56,15 @@ export function Header({
     onPasswordResetClick?.();
   };
 
-  const handleNotificationNavigate = (route: string) => {
+  const handleNotificationNavigate = (target: NotificationNavigateTarget) => {
     if (onNotificationNavigate) {
-      onNotificationNavigate(route);
+      onNotificationNavigate(target);
       return;
     }
 
-    if (route === 'splitChat') onChatClick();
-    if (route === 'profile') onProfileClick?.();
-    if (route === 'home') onHomeClick?.();
+    if (target.route === 'splitChat') onChatClick();
+    if (target.route === 'profile') onProfileClick?.();
+    if (target.route === 'home') onHomeClick?.();
   };
 
   const refreshNotificationsRef = useRef(notificationCtx?.refresh);

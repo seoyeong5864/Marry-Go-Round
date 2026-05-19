@@ -1,11 +1,11 @@
 import { Bell, CheckCircle, Heart, MessageCircle, Video, X } from 'lucide-react';
 import { useEffect } from 'react';
-import { NotificationItem, NotificationType } from '../../api/notification';
+import { NotificationItem, NotificationNavigateTarget, NotificationType } from '../../api/notification';
 import { useNotificationsOptional } from '../../notifications/NotificationContext';
 
 interface NotificationPanelProps {
   onClose: () => void;
-  onNavigate: (route: string) => void;
+  onNavigate: (target: NotificationNavigateTarget) => void;
   onUnreadCountChange?: (count: number) => void;
 }
 
@@ -37,7 +37,10 @@ export function NotificationPanel({ onClose, onNavigate, onUnreadCountChange }: 
     notificationCtx?.markAsRead(notification.id);
 
     if (notification.actionRoute) {
-      onNavigate(notification.actionRoute);
+      onNavigate({
+        route: notification.actionRoute,
+        chatRoomId: notification.actionChatRoomId,
+      });
     }
 
     onClose();

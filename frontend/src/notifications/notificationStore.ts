@@ -9,6 +9,7 @@ export type AddNotificationInput = {
   title: string;
   description: string;
   actionRoute?: string;
+  actionChatRoomId?: string;
   /** 동일 키 알림 중복 방지 */
   dedupeKey?: string;
 };
@@ -28,6 +29,15 @@ function saveRaw(items: NotificationItem[]) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, MAX_NOTIFICATIONS)));
 }
 
+function isRoundRotationNotification(item: NotificationItem): boolean {
+  return Boolean(item.dedupeKey?.includes(':round:')) || /^라운드 \d+ 시작$/.test(item.title);
+}
+
+/** 읽음 처리된 항목·라운드 알림은 목록에서 제외 */
+function visibleNotifications(items: NotificationItem[]): NotificationItem[] {
+  return items.filter((item) => !item.isRead && !isRoundRotationNotification(item));
+}
+
 export function formatRelativeTime(createdAt: number): string {
   const diffMs = Date.now() - createdAt;
   const diffMin = Math.floor(diffMs / 60_000);
@@ -41,7 +51,13 @@ export function formatRelativeTime(createdAt: number): string {
 }
 
 export function listNotifications(): NotificationItem[] {
-  return loadRaw()
+  const raw = loadRaw();
+  const visible = visibleNotifications(raw);
+  if (visible.length !== raw.length) {
+    saveRaw(visible);
+  }
+
+  return visible
     .map((item) => {
       const createdAt = item.createdAt ?? item.id;
       return {
@@ -54,7 +70,7 @@ export function listNotifications(): NotificationItem[] {
 }
 
 export function getUnreadCount(): number {
-  return loadRaw().filter((n) => !n.isRead).length;
+  return visibleNotifications(loadRaw()).length;
 }
 
 export function addNotification(input: AddNotificationInput): NotificationItem | null {
@@ -73,6 +89,7 @@ export function addNotification(input: AddNotificationInput): NotificationItem |
     createdAt,
     isRead: false,
     actionRoute: input.actionRoute,
+    actionChatRoomId: input.actionChatRoomId,
     dedupeKey: input.dedupeKey,
   };
 
@@ -81,14 +98,11 @@ export function addNotification(input: AddNotificationInput): NotificationItem |
 }
 
 export function markNotificationAsRead(notificationId: number): void {
-  const items = loadRaw().map((n) =>
-    n.id === notificationId ? { ...n, isRead: true } : n,
-  );
-  saveRaw(items);
+  saveRaw(loadRaw().filter((n) => n.id !== notificationId));
 }
 
 export function markAllNotificationsAsRead(): void {
-  saveRaw(loadRaw().map((n) => ({ ...n, isRead: true })));
+  saveRaw([]);
 }
 
 export const ACTIVE_SESSION_STORAGE_KEY = 'a102_activeSessionId';

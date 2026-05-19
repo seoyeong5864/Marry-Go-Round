@@ -63,6 +63,7 @@ export function useChatNotificationPoller(enabled: boolean) {
                 title: '새 메시지',
                 description,
                 actionRoute: 'splitChat',
+                actionChatRoomId: room.roomId,
                 dedupeKey: `chat:unread:${room.roomId}:${room.unreadCount}`,
               });
             }
@@ -72,6 +73,7 @@ export function useChatNotificationPoller(enabled: boolean) {
               title: '새 메시지',
               description,
               actionRoute: 'splitChat',
+              actionChatRoomId: room.roomId,
               dedupeKey: `chat:unread:${room.roomId}:${room.unreadCount}`,
             });
           } else if (
@@ -84,6 +86,7 @@ export function useChatNotificationPoller(enabled: boolean) {
               title: '새 메시지',
               description,
               actionRoute: 'splitChat',
+              actionChatRoomId: room.roomId,
               dedupeKey: `chat:msg:${room.roomId}:${room.lastMessage}`,
             });
           }
