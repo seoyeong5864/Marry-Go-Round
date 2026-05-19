@@ -20,6 +20,14 @@ if [ -n "$KMS_EXTERNAL_IPV4" ]; then
   echo "externalIPv4=${KMS_EXTERNAL_IPV4}" >> "${CONF}"
 fi
 
+RTP_CONF=/etc/kurento/modules/kurento/BaseRtpEndpoint.conf.ini
+if [ -n "$KMS_MIN_PORT" ] && [ -n "$KMS_MAX_PORT" ]; then
+  {
+    echo "minPort=${KMS_MIN_PORT}"
+    echo "maxPort=${KMS_MAX_PORT}"
+  } > "${RTP_CONF}"
+fi
+
 cat /etc/hosts | sed '/::1/d' | tee /etc/hosts > /dev/null
 
 export GST_DEBUG=Kurento*:5
