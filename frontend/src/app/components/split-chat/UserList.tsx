@@ -20,14 +20,14 @@ const formatTimestamp = (timestamp: string): string => {
 
 interface UserListProps {
   users: MatchedUser[];
-  selectedUserId: number | null;
+  selectedUserId: string | null;
   isLoading?: boolean;
-  onSelectUser: (userId: number) => void;
+  onSelectUser: (userId: string) => void;
 }
 
 export function UserList({ users, selectedUserId, isLoading = false, onSelectUser }: UserListProps) {
   return (
-    <aside className="w-full md:w-1/3 border-r border-zinc-200 flex flex-col bg-surface-container-lowest h-full overflow-hidden">
+    <aside className={`${selectedUserId ? 'hidden md:flex' : 'flex'} flex-col w-full md:w-1/3 border-r border-zinc-200 bg-surface-container-lowest h-full overflow-hidden`}>
       {/* Header */}
       <div className="h-[84px] px-6 border-b border-zinc-200 flex items-center bg-surface-container-lowest z-10 shrink-0">
         <h1 className="font-headline-md text-headline-md text-primary-600">Marry Talk</h1>

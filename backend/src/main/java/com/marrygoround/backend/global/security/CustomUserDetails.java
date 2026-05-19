@@ -41,6 +41,6 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public String getUsername() {
-        return username;
+        return username != null ? username : userId.toString();
     }
 }

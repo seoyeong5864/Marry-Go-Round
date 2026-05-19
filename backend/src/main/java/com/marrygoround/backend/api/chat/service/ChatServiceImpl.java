@@ -185,18 +185,25 @@ public class ChatServiceImpl implements ChatService {
 
     @Override
     @Transactional
-    public ChatMessageResponseDto sendMessage(UUID senderId, ChatMessageRequestDto request) {
-        ChatRoom chatRoom = chatRoomRepository.findById(request.getChatRoomId())
+    public ChatMessageResponseDto sendMessage(UUID senderId, UUID chatRoomId, ChatMessageRequestDto request) {
+        ChatRoom chatRoom = chatRoomRepository.findById(chatRoomId)
                 .orElseThrow(() -> new GlobalException(ResultCode.CHAT_ROOM_NOT_FOUND));
+
+        if (!chatRoom.getUserAId().equals(senderId) && !chatRoom.getUserBId().equals(senderId)) {
+            throw new GlobalException(ResultCode.CHAT_ROOM_FORBIDDEN);
+        }
+
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
 
         ChatMessage message = ChatMessage.builder()
                 .chatRoomId(chatRoom.getId())
                 .senderId(senderId)
                 .content(request.getContent())
+                .sentAt(now)
                 .build();
 
         ChatMessage saved = chatMessageRepository.save(message);
-        chatRoom.updateLastActivityAt(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
+        chatRoom.updateLastActivityAt(now);
 
         return ChatMessageResponseDto.builder()
                 .messageId(saved.getId())
@@ -204,6 +211,7 @@ public class ChatServiceImpl implements ChatService {
                 .senderId(saved.getSenderId())
                 .content(saved.getContent())
                 .sentAt(saved.getSentAt())
+                .clientMessageId(request.getClientMessageId())
                 .build();
     }
 

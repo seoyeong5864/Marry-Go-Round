@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import { Client } from '@stomp/stompjs';
+import SockJS from 'sockjs-client';
 import { UserList } from './split-chat/UserList';
 import { ChatWindow } from './split-chat/ChatWindow';
 import { getChatRooms, MatchedUser } from '../../api/chat';
@@ -6,9 +8,44 @@ import { useNotificationsOptional } from '../../notifications/NotificationContex
 
 export function SplitChatInterface() {
   const [matchedUsers, setMatchedUsers] = useState<MatchedUser[]>([]);
-  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
+  const [isConnected, setIsConnected] = useState(false);
+  const stompClientRef = useRef<Client | null>(null);
   const notifications = useNotificationsOptional();
+
+  // 앱 진입 시 WebSocket 연결
+  useEffect(() => {
+    const accessToken = localStorage.getItem('accessToken');
+
+    const client = new Client({
+      webSocketFactory: () => new SockJS(import.meta.env.VITE_WS_URL ?? 'https://marrygoround.co.kr/ws'),
+      connectHeaders: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      reconnectDelay: 5000,
+      onConnect: () => {
+        console.log('STOMP connected');
+        setIsConnected(true);
+      },
+      onStompError: (frame) => {
+        console.error('STOMP error:', frame.headers['message']);
+        console.error('STOMP detail:', frame.body);
+      },
+      onWebSocketError: (error) => {
+        console.error('WebSocket error:', error);
+      },
+    });
+
+    client.activate();
+    stompClientRef.current = client;
+
+    return () => {
+      client.deactivate();
+      stompClientRef.current = null;
+      setIsConnected(false);
+    };
+  }, []);
 
   useEffect(() => {
     const loadRooms = async () => {
@@ -16,7 +53,6 @@ export function SplitChatInterface() {
         setIsLoadingRooms(true);
         const rooms = await getChatRooms();
         setMatchedUsers(rooms);
-        setSelectedUserId((currentId) => currentId ?? null);
       } catch (error) {
         console.error('Failed to load chat rooms', error);
       } finally {
@@ -50,6 +86,8 @@ export function SplitChatInterface() {
 
         <ChatWindow
           selectedUser={selectedUser}
+          stompClient={stompClientRef}
+          isConnected={isConnected}
           onExit={handleExitClick}
         />
       </main>
