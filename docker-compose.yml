@@ -47,7 +47,8 @@ services:
       AI_SERVER_BASE_URL: ${AI_SERVER_BASE_URL}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       # Spring → OpenVidu REST (Docker 내부). 브라우저 주소는 openvidu 서비스 DOMAIN_OR_PUBLIC_IP.
-      OPENVIDU_URL: ${OPENVIDU_URL:-https://openvidu:4443}
+      # OPENVIDU_URL 포트는 openvidu 컨테이너 listen 포트(= OPENVIDU_HTTPS_PORT)와 같아야 함
+      OPENVIDU_URL: ${OPENVIDU_URL:-https://openvidu:443}
       OPENVIDU_SECRET: ${OPENVIDU_SECRET}
       SMTP_HOST: ${SMTP_HOST}
       SMTP_PORT: ${SMTP_PORT}
@@ -77,7 +78,7 @@ services:
       ai-api:
         condition: service_healthy
       openvidu:
-        condition: service_started
+        condition: service_healthy
     networks:
       - app-net
 
@@ -275,9 +276,9 @@ services:
     image: openvidu/openvidu-dev:2.30.0
     container_name: marry-go-round-openvidu
     restart: unless-stopped
-    # 배포: nginx(443)만 공개. 로컬 디버그용으로 127.0.0.1:4443 만 바인딩
+    # 호스트 127.0.0.1:OPENVIDU_HOST_PORT → 컨테이너 OPENVIDU_HTTPS_PORT(배포 443, 로컬 4443)
     ports:
-      - "127.0.0.1:${OPENVIDU_HOST_PORT:-4443}:4443"
+      - "127.0.0.1:${OPENVIDU_HOST_PORT:-4443}:${OPENVIDU_HTTPS_PORT:-4443}"
     environment:
       TZ: Asia/Seoul
       OPENVIDU_SECRET: ${OPENVIDU_SECRET}
@@ -285,6 +286,16 @@ services:
       DOMAIN_OR_PUBLIC_IP: ${OPENVIDU_PUBLIC_DOMAIN:-localhost}
       HTTPS_PORT: ${OPENVIDU_HTTPS_PORT:-4443}
       CERTIFICATE_TYPE: ${OPENVIDU_CERTIFICATE_TYPE:-selfsigned}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "timeout 3 bash -c 'echo >/dev/tcp/127.0.0.1/'\"$$HTTPS_PORT\" || exit 1",
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 120s
     networks:
       - app-net
 
