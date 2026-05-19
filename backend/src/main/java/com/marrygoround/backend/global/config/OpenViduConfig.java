@@ -1,10 +1,13 @@
 package com.marrygoround.backend.global.config;
 
 import io.openvidu.java.client.OpenVidu;
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.util.StringUtils;
 
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
@@ -12,6 +15,7 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 import java.security.cert.X509Certificate;
 
+@Slf4j
 @Configuration
 public class OpenViduConfig {
 
@@ -20,6 +24,22 @@ public class OpenViduConfig {
 
     @Value("${openvidu.secret}")
     private String openViduSecret;
+
+    @PostConstruct
+    void validateOpenViduConfig() {
+        if (!StringUtils.hasText(openViduSecret)) {
+            throw new IllegalStateException(
+                    "openvidu.secret(OPENVIDU_SECRET)이 비어 있습니다. /opt/marry-go-round/.env 를 확인하세요.");
+        }
+        if (!StringUtils.hasText(openViduUrl)) {
+            throw new IllegalStateException("openvidu.url(OPENVIDU_URL)이 비어 있습니다.");
+        }
+        if (openViduUrl.trim().toLowerCase().startsWith("http://")) {
+            log.warn(
+                    "OPENVIDU_URL이 http:// 입니다. openvidu-dev는 HTTPS만 제공합니다. "
+                            + "OPENVIDU_HTTPS_PORT(배포 443)와 동일한 포트로 https://openvidu:<포트> 를 설정하세요.");
+        }
+    }
 
     /**
      * Docker 내부 openvidu-dev(4443)는 selfsigned HTTPS만 제공한다.

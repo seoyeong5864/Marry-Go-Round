@@ -411,15 +411,15 @@ public class RoundPairingService {
                     openViduSessionCache.put(openViduSessionId, existing);
                     return existing;
                 } catch (OpenViduJavaClientException | OpenViduHttpException fetchEx) {
-                    log.error("Failed to fetch existing OpenVidu session: {}", openViduSessionId, fetchEx);
+                    logOpenViduFailure("fetch existing OpenVidu session", openViduSessionId, fetchEx);
                     throw new GlobalException(ResultCode.OPENVIDU_SESSION_CREATE_FAILED);
                 }
             }
 
-            log.error("Failed to create OpenVidu session: {}", openViduSessionId, e);
+            logOpenViduFailure("create OpenVidu session", openViduSessionId, e);
             throw new GlobalException(ResultCode.OPENVIDU_SESSION_CREATE_FAILED);
         } catch (OpenViduJavaClientException e) {
-            log.error("Failed to communicate with OpenVidu: {}", openViduSessionId, e);
+            logOpenViduFailure("communicate with OpenVidu", openViduSessionId, e);
             throw new GlobalException(ResultCode.OPENVIDU_SESSION_CREATE_FAILED);
         }
     }
@@ -489,5 +489,25 @@ public class RoundPairingService {
      */
     private String buildWaitingRoomSessionId(String sessionId, String userId) {
         return String.format("waiting-%s-%s", sessionId, userId);
+    }
+
+    private void logOpenViduFailure(String action, String openViduSessionId, Exception e) {
+        if (e instanceof OpenViduHttpException httpEx) {
+            log.error(
+                    "Failed to {}: sessionId={}, httpStatus={}, message={}. "
+                            + "401이면 OPENVIDU_SECRET 불일치, 연결 오류면 openvidu 컨테이너·OPENVIDU_URL(https://openvidu:4443) 확인",
+                    action,
+                    openViduSessionId,
+                    httpEx.getStatus(),
+                    httpEx.getMessage(),
+                    e);
+            return;
+        }
+        log.error(
+                "Failed to {}: sessionId={}, message={}. OPENVIDU_URL·openvidu 컨테이너(docker ps) 확인",
+                action,
+                openViduSessionId,
+                e.getMessage(),
+                e);
     }
 }
