@@ -288,7 +288,7 @@ export function VideoCallInterface({ sessionId: propSessionId }: VideoCallInterf
     return () => {
       disconnectOpenVidu();
     };
-  }, [disconnectOpenVidu, navigate, sessionId]);
+  }, [disconnectOpenVidu, moveToWaitingRoom, navigate, sessionId]);
 
   // 🚀 [수정] 1초 주기 라운드 정보 폴링 및 자동 라우팅
   useEffect(() => {
