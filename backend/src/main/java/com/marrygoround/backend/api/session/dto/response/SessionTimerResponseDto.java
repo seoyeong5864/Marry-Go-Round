@@ -15,8 +15,8 @@ public class SessionTimerResponseDto {
     @Schema(description = "세션 시작 예정 시각", example = "2025-05-11T19:00:00")
     private LocalDateTime scheduledAt;
 
-    @Schema(description = "라운드당 진행 시간 (분)", example = "10")
-    private int roundDurationMin;
+    @Schema(description = "라운드당 진행 시간 (초)", example = "600")
+    private int roundDurationSec;
 
     @Schema(description = "총 라운드 수", example = "4")
     private int totalRounds;

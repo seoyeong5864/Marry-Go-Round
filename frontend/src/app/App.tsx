@@ -41,6 +41,10 @@ function AuthLayout({
     return 'home';
   };
 
+  const hideHeader =
+    location.pathname.startsWith('/video-call') ||
+    location.pathname.startsWith('/waiting-room');
+
   const handleNotificationNavigate = (target: NotificationNavigateTarget) => {
     navigateFromNotification(navigate, target);
   };
@@ -48,17 +52,19 @@ function AuthLayout({
   return (
     <div className="bg-[#FCFCFC] text-[#111111] font-pretendard min-h-screen flex flex-col pb-safe relative selection:bg-[#8B0000] selection:text-white">
       <NotificationListeners enabled={isLoggedIn} />
-      <Header
-        isLoggedIn={isLoggedIn}
-        onLoginToggle={handleLoginToggle}
-        onChatClick={() => navigate('/split-chat')}
-        onHomeClick={() => navigate('/lobby')}
-        onProfileClick={() => navigate('/profile')}
-        onSignupClick={() => navigate('/register')}
-        onPasswordResetClick={() => navigate('/password-reset')}
-        activeTab={getActiveTab()}
-        onNotificationNavigate={handleNotificationNavigate}
-      />
+      {!hideHeader && (
+        <Header
+          isLoggedIn={isLoggedIn}
+          onLoginToggle={handleLoginToggle}
+          onChatClick={() => navigate('/split-chat')}
+          onHomeClick={() => navigate('/lobby')}
+          onProfileClick={() => navigate('/profile')}
+          onSignupClick={() => navigate('/register')}
+          onPasswordResetClick={() => navigate('/password-reset')}
+          activeTab={getActiveTab()}
+          onNotificationNavigate={handleNotificationNavigate}
+        />
+      )}
       <Outlet />
     </div>
   );
@@ -161,9 +167,9 @@ export default function App() {
       <Route element={<AuthLayout isLoggedIn={isLoggedIn} handleLoginToggle={handleLoginToggle} />}>
         <Route path="/lobby" element={
           <HomePage
-            onJoin={(id) => {
+            onJoin={(id, entryRoute = 'waiting-room') => {
               if (id) setActiveSessionId(id);
-              navigate(id ? `/waiting-room/${id}` : '/waiting-room');
+              navigate(id ? `/${entryRoute}/${id}` : `/${entryRoute}`);
             }}
             onVote={(id) => {
               if (id) setActiveSessionId(id);
@@ -218,7 +224,7 @@ export default function App() {
         } />
 
         <Route path="/video-call/:sessionId?" element={
-          <VideoCallInterface onExit={() => navigate('/voting')} />
+          <VideoCallInterface />
         } />
 
         <Route path="/voting/:sessionId?" element={<VoteScreen />} />

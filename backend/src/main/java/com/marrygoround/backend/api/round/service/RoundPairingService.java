@@ -5,11 +5,13 @@ import com.marrygoround.backend.api.round.dto.RoundPairingInfo;
 import com.marrygoround.backend.api.round.dto.SessionEntryTokenResponse;
 import com.marrygoround.backend.api.round.repository.RoundPairingRedisRepository;
 import com.marrygoround.backend.api.session.entity.SessionParticipant;
+import com.marrygoround.backend.api.session.repository.SessionCheckInRedisRepository;
 import com.marrygoround.backend.api.session.repository.SessionParticipantRepository;
 import com.marrygoround.backend.api.session.repository.SessionRepository;
 import com.marrygoround.backend.api.user.entity.Gender;
 import com.marrygoround.backend.api.user.entity.User;
 import com.marrygoround.backend.api.user.repository.UserRepository;
+import com.marrygoround.backend.global.config.OpenViduTokenNormalizer;
 import com.marrygoround.backend.global.exception.GlobalException;
 import com.marrygoround.backend.global.response.ResultCode;
 import io.openvidu.java.client.Connection;
@@ -25,6 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -42,9 +45,11 @@ import java.util.stream.Collectors;
 public class RoundPairingService {
 
     private final OpenVidu openVidu;
+    private final OpenViduTokenNormalizer openViduTokenNormalizer;
     private final RoundPairingRedisRepository redisRepository;
     private final SessionRepository sessionRepository;
     private final SessionParticipantRepository participantRepository;
+    private final SessionCheckInRedisRepository sessionCheckInRedisRepository;
     private final UserRepository userRepository;
 
     // OpenVidu 세션 로컬 캐시 — 409(이미 존재) 시 전체 세션 스캔을 방지
@@ -210,8 +215,10 @@ public class RoundPairingService {
                 .orElseThrow(() -> new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED));
 
         LocalDateTime now = LocalDateTime.now();
+        boolean checkedIn = sessionCheckInRedisRepository.isCheckedIn(sessionId, userId);
 
         if (session.isWaitingRoomActiveAt(now)) {
+            markCheckedIn(sessionId, userId, session, now);
             String waitingRoomSessionId = buildWaitingRoomSessionId(sessionId.toString(), userId.toString());
             io.openvidu.java.client.Session openViduSession = getOrCreateOpenViduSession(waitingRoomSessionId);
             String token = createConnectionToken(openViduSession);
@@ -231,6 +238,14 @@ public class RoundPairingService {
             throw new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED);
         }
 
+        boolean withinBuffer = now.isBefore(session.getScheduledAt().plusMinutes(5));
+        if (!checkedIn) {
+            if (!withinBuffer) {
+                throw new GlobalException(ResultCode.SESSION_ENTRY_NOT_ALLOWED);
+            }
+            markCheckedIn(sessionId, userId, session, now);
+        }
+
         int currentRound = session.calculateCurrentRound(now);
         RoundPairingInfo pairingInfo = getOrInitializePairing(session, currentRound, userId);
         io.openvidu.java.client.Session openViduSession = getOrCreateOpenViduSession(pairingInfo.getOpenViduSessionId());
@@ -245,6 +260,13 @@ public class RoundPairingService {
                 .partnerUserId(pairingInfo.getPartnerId())
                 .remainSeconds(session.calculateRemainSeconds(now))
                 .build();
+    }
+
+    private void markCheckedIn(UUID sessionId, UUID userId,
+                               com.marrygoround.backend.api.session.entity.Session session,
+                               LocalDateTime now) {
+        Duration ttl = Duration.between(now, session.getMemoExpireAt());
+        sessionCheckInRedisRepository.markCheckedIn(sessionId, userId, ttl);
     }
 
     /**
@@ -438,7 +460,7 @@ public class RoundPairingService {
                     .role(OpenViduRole.PUBLISHER)
                     .build();
             Connection connection = session.createConnection(connectionProperties);
-            return connection.getToken();
+            return openViduTokenNormalizer.toBrowserToken(connection.getToken());
 
         } catch (OpenViduHttpException e) {
             if (e.getStatus() == 404) {
@@ -450,7 +472,8 @@ public class RoundPairingService {
                             .type(ConnectionType.WEBRTC)
                             .role(OpenViduRole.PUBLISHER)
                             .build();
-                    return newSession.createConnection(retryProperties).getToken();
+                    return openViduTokenNormalizer.toBrowserToken(
+                            newSession.createConnection(retryProperties).getToken());
                 } catch (OpenViduJavaClientException | OpenViduHttpException retryEx) {
                     log.error("Failed to create OpenVidu token after session recreation", retryEx);
                     throw new GlobalException(ResultCode.OPENVIDU_TOKEN_CREATE_FAILED);
@@ -495,7 +518,7 @@ public class RoundPairingService {
         if (e instanceof OpenViduHttpException httpEx) {
             log.error(
                     "Failed to {}: sessionId={}, httpStatus={}, message={}. "
-                            + "401이면 OPENVIDU_SECRET 불일치, 연결 오류면 openvidu 컨테이너·OPENVIDU_URL(https://openvidu:4443) 확인",
+                            + "401이면 OPENVIDU_SECRET 불일치, SSL(35)이면 OPENVIDU_URL을 http://openvidu:443(배포)로 확인",
                     action,
                     openViduSessionId,
                     httpEx.getStatus(),

@@ -42,6 +42,9 @@ public class MySessionResponseDto {
     @Schema(description = "대기방 최초 진입 여부. 대기방에 한 번이라도 들어간 적 있으면 true", example = "false")
     private Boolean isCheckedIn;
 
+    @Schema(description = "투표 완료 여부. ATTENDED 상태에서 이미 투표한 경우 true", example = "false")
+    private Boolean hasVoted;
+
     @Schema(description = "투표 마감 시각. ATTENDED 상태에서만 노출", example = "2025-05-17T18:00:00")
     private String voteClosedAt;
 }
