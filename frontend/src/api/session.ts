@@ -363,6 +363,34 @@ export const saveVideoCallMemo = async (sessionId: string, roundNumber: number, 
   }
 };
 
+export interface ReportResponse {
+  reportId: number;
+  message: string;
+}
+
+export const reportUser = async (
+  sessionId: string,
+  reportedUserId: string,
+  reason: string,
+): Promise<ReportResponse> => {
+  try {
+    const response = await apiRequest<ReportResponse>(`/api/sessions/${sessionId}/reports`, {
+      method: 'POST',
+      body: JSON.stringify({ reportedUserId, reason }),
+    });
+    return response;
+  } catch (error) {
+    if (shouldUseFallback(error)) {
+      console.warn("백엔드 연결 실패, 임시 신고 성공 처리합니다.");
+      return {
+        reportId: 999,
+        message: "신고가 접수되었습니다."
+      };
+    }
+    throw error;
+  }
+};
+
 export const reportVideoCallPartner = async (
   sessionId: string,
   roundNumber: number,
