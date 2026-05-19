@@ -3,6 +3,7 @@ import type { UpdateProfilePayload, UserProfile } from './profile';
 import { preferredRegionFromApi, type DrinkingApi, type ReligionApi } from './profileMappers';
 
 export type ProfileFormSnapshot = {
+  nickname: string;
   bio: string;
   mbti: string;
   height: number | null;
@@ -21,6 +22,7 @@ export function snapshotFromProfile(
   preferredRegionsDisplay: string[],
 ): ProfileFormSnapshot {
   return {
+    nickname: profile.nickname ?? '',
     bio: profile.bio ?? '',
     mbti: profile.mbti ?? '',
     height: profile.height > 0 ? profile.height : null,
@@ -52,6 +54,7 @@ export function buildProfilePatchDiff(
 ): UpdateProfilePayload {
   const patch: UpdateProfilePayload = {};
 
+  if (baseline.nickname !== current.nickname) patch.nickname = current.nickname;
   if (baseline.bio !== current.bio) patch.bio = current.bio;
   if (baseline.mbti !== current.mbti) patch.mbti = current.mbti;
   if (baseline.height !== current.height) patch.height = current.height ?? undefined;

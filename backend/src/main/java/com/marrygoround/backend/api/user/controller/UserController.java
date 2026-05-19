@@ -26,8 +26,9 @@ public class UserController {
     @GetMapping("/check")
     public ResponseEntity<CommonResponse<Map<String, Object>>> checkDuplicate(
             @RequestParam String type,
-            @RequestParam String value) {
-        return ResponseEntity.ok(CommonResponse.success(userService.checkDuplicate(type, value)));
+            @RequestParam String value,
+            @RequestParam(required = false) UUID excludeUserId) {
+        return ResponseEntity.ok(CommonResponse.success(userService.checkDuplicate(type, value, excludeUserId)));
     }
 
     @Operation(summary = "내 프로필 조회", description = "로그인한 사용자의 프로필 정보를 조회합니다.")

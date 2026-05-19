@@ -173,7 +173,12 @@ export const registerUser = async (
   return login(payload.email, passwordForAutoLogin);
 };
 
-export const checkDuplicate = async (params: { email?: string; nickname?: string }): Promise<boolean> => {
+export const checkDuplicate = async (params: {
+  email?: string;
+  nickname?: string;
+  /** 프로필 수정 시 본인 계정은 중복에서 제외 */
+  excludeUserId?: string;
+}): Promise<boolean> => {
   const queryParams = new URLSearchParams();
   
   // [수정] 백엔드 최신 스펙: 파라미터명을 직접 쓰지 않고 type과 value를 사용합니다.
@@ -183,6 +188,9 @@ export const checkDuplicate = async (params: { email?: string; nickname?: string
   } else if (params.nickname) {
     queryParams.append('type', 'nickname');
     queryParams.append('value', params.nickname);
+    if (params.excludeUserId) {
+      queryParams.append('excludeUserId', params.excludeUserId);
+    }
   }
 
   try {
