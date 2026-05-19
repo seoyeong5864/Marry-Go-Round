@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 // 🚀 [추가] 오픈비두 라이브러리 임포트 (npm install openvidu-browser 하셨죠?)
 import { OpenVidu, Session as OVSession, Publisher, Subscriber } from 'openvidu-browser';
 // 🚀 [추가] api.ts 파일 경로에 맞게 수정해주세요!
-import { getOpenViduToken, getCurrentRound, getSessionMemo, updateSessionMemo } from '../../api/session';
+import { getOpenViduToken, getCurrentRound, getSessionMemo, updateSessionMemo, reportUser } from '../../api/session';
 import {
   fastForwardDurationSeconds,
   fastForwardMaxRounds,
@@ -13,6 +13,7 @@ import {
 } from './video-fast-forward-mode';
 
 import { useParams, useNavigate } from 'react-router';
+import { toast } from 'sonner';
 
 interface VideoCallInterfaceProps {
   sessionId?: string; // 🚀 [추가] 입장할 방 ID를 받아야 합니다
@@ -104,6 +105,39 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
   // 🚀 [추가] 백엔드에서 받아올 실제 파트너 정보 (우선 더미 데이터 연결)
   const [partner, setPartner] = useState(mockPartner);
 
+  // 🚀 [신고 기능 추가] 신고 관련 상태 및 핸들러
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reportError, setReportError] = useState('');
+  const [partnerUserId, setPartnerUserId] = useState<string | null>(null);
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+
+  const handleReportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reportReason.trim()) {
+      setReportError('신고 사유를 입력해 주세요.');
+      return;
+    }
+    if (!sessionId) return;
+
+    // 만약 파트너 ID가 없는 경우 더미 UUID 제공 (폴백)
+    const targetUserId = partnerUserId || '00000000-0000-4000-8000-00000000001b';
+
+    setIsSubmittingReport(true);
+    try {
+      await reportUser(sessionId, targetUserId, reportReason);
+      toast.success('신고가 정상적으로 접수되었습니다.');
+      setIsReportModalOpen(false);
+      disconnectOpenVidu();
+      navigate('/lobby', { replace: true });
+    } catch (err) {
+      console.error('신고 실패:', err);
+      toast.error('신고 접수 중 에러가 발생했습니다.');
+    } finally {
+      setIsSubmittingReport(false);
+    }
+  };
+
   const disconnectOpenVidu = useCallback(() => {
     try {
       const currentPublisher = publisherRef.current;
@@ -157,6 +191,9 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
         // 1. API 찔러서 토큰 받아오기!
         const tokenRes = await getOpenViduToken(sessionId);
         setTimeRemaining(tokenRes.remainSeconds);
+        if (tokenRes.partnerUserId) {
+          setPartnerUserId(tokenRes.partnerUserId);
+        }
 
         // 2. OpenVidu 세션 초기화
         ov = new OpenVidu();
@@ -215,6 +252,10 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
       try {
         const res = await getCurrentRound(sessionId);
         setTimeRemaining(res.remainSeconds);
+
+        if (res.opponentUserId) {
+          setPartnerUserId(res.opponentUserId);
+        }
 
         // 🚀 [추가] 라운드 간 대기 시간일 경우 대기방으로 리다이렉트
         if (res.roomType === 'WAITING') {
@@ -355,6 +396,19 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
               상대방 비디오
             </div>
             <PillLabel>{partner.name}</PillLabel>
+            
+            {/* 신고하기 버튼 (우측 하단) */}
+            <button
+              onClick={() => {
+                setReportReason('');
+                setReportError('');
+                setIsReportModalOpen(true);
+              }}
+              className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5 bg-rose-500/90 hover:bg-rose-600 backdrop-blur-sm px-3.5 py-1.5 rounded-full text-xs font-semibold text-white transition-all shadow-md active:scale-95 cursor-pointer hover:scale-105"
+            >
+              <span className="material-symbols-outlined text-sm">report</span>
+              신고하기
+            </button>
           </div>
 
           {/* 🚀 내 비디오 (Publisher) */}
@@ -415,6 +469,92 @@ export function VideoCallInterface({ sessionId: propSessionId, onExit }: VideoCa
         >
           🛠️ 종료
         </button>
+      )}
+
+      {/* ─── 신고하기 모달 (Report Modal) ────────── */}
+      {isReportModalOpen && (
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-white/50 shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+            {/* Header */}
+            <div className="px-6 py-5 border-b border-zinc-100 flex justify-between items-center bg-zinc-50/50">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-rose-500 text-2xl">report</span>
+                <h3 className="text-lg font-bold text-zinc-900">사용자 신고하기</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsReportModalOpen(false)}
+                className="text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 p-1 rounded-full transition-all cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-xl">close</span>
+              </button>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleReportSubmit} className="p-6 flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">신고 상세 사유</label>
+                <textarea
+                  value={reportReason}
+                  onChange={(e) => {
+                    setReportReason(e.target.value);
+                    if (e.target.value.trim()) {
+                      setReportError('');
+                    }
+                  }}
+                  maxLength={200}
+                  placeholder="부적절한 발언이나 행동 등의 신고 사유를 상세히 입력해 주세요. 허위 신고 시 이용 제한 등의 불이익을 받을 수 있습니다."
+                  className={`w-full h-32 bg-zinc-50 rounded-xl p-4 text-zinc-700 text-sm resize-none focus:outline-none focus:ring-2 border transition-all placeholder:text-zinc-400 ${
+                    reportError ? 'border-rose-300 focus:ring-rose-200' : 'border-zinc-200 focus:ring-primary-200'
+                  }`}
+                />
+                <div className="flex justify-between items-center mt-1">
+                  <span className="text-xs text-rose-500 font-medium">{reportError}</span>
+                  <span className="text-xs text-zinc-400 font-medium">
+                    {reportReason.length} / 200자
+                  </span>
+                </div>
+              </div>
+
+              {/* Warning Notice */}
+              <div className="bg-rose-50 border border-rose-100 rounded-xl p-3 flex gap-2.5">
+                <span className="material-symbols-outlined text-rose-500 text-lg shrink-0">info</span>
+                <p className="text-[11px] text-rose-700 font-medium leading-relaxed">
+                  신고 미처리 시 방 나가기가 불가하며, 신고가 성공적으로 접수되면 화상 대화방에서 즉시 퇴장 처리되어 메인 화면으로 이동합니다.
+                </p>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-2.5 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsReportModalOpen(false)}
+                  disabled={isSubmittingReport}
+                  className="flex-1 py-3 px-4 rounded-xl border border-zinc-200 text-zinc-700 font-semibold text-sm hover:bg-zinc-50 active:scale-98 transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingReport}
+                  className="flex-[2] py-3 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-semibold text-sm active:scale-98 transition-all shadow-md hover:shadow-rose-200 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  {isSubmittingReport ? (
+                    <>
+                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      접수 중...
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-base">gavel</span>
+                      신고 접수 및 방 나가기
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );
