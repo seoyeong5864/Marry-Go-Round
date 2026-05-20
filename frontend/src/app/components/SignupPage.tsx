@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { Check, Circle, CircleCheck, CircleAlert } from 'lucide-react';
 import { mapSignupPayload, registerUser, sendVerificationCode, verifyCode, verifyIdCard, pickMaskedImageBase64, checkDuplicate } from '../../api/auth';
 import { OcrResultModal } from './OcrResultModal';
 
@@ -433,7 +434,7 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
 
           <form onSubmit={handleNext} className="space-y-8">
             {currentStep === 1 && (
-              <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-x-12 gap-y-8 animate-in slide-in-from-right-8 fade-in duration-500">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-8 animate-in slide-in-from-right-8 fade-in duration-500">
                 <div className="space-y-6">
                   <h3 className="font-playfair italic text-xl border-b border-rose-100 pb-2 text-[#8B0000] font-bold">Account Info</h3>
 
@@ -459,8 +460,8 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                           <span>{emailVerified ? '인증 완료' : isSending ? '발송 중...' : verificationSent ? '재발송' : '인증하기'}</span>
                         </button>
                       </div>
-                      {emailCheckStatus === 'available' && <p className="mt-1.5 text-xs text-green-600 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">check_circle</span>사용 가능한 이메일입니다</p>}
-                      {emailCheckStatus === 'duplicate' && <p className="mt-1.5 text-xs text-red-500 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">error</span>이미 사용 중인 이메일입니다</p>}
+                      {emailCheckStatus === 'available' && <p className="mt-1.5 text-xs text-green-600 flex items-center gap-0.5"><Check size={14} strokeWidth={2.5} />사용 가능한 이메일입니다</p>}
+                      {emailCheckStatus === 'duplicate' && <p className="mt-1.5 text-xs text-red-500 flex items-center gap-0.5"><CircleAlert size={14} strokeWidth={2.5} />이미 사용 중인 이메일입니다</p>}
                       {emailCheckStatus === 'none' && errors.email && <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.email}</p>}
                     </div>
 
@@ -508,16 +509,16 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                         placeholder="안전한 비밀번호를 입력해주세요"
                       />
                       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-                        <p className={`text-xs flex items-center gap-1.5 font-medium ${passwordRules.length ? 'text-green-600' : 'text-zinc-400'}`}>
-                          <span className="material-symbols-outlined text-[15px]">{passwordRules.length ? 'check_circle' : 'radio_button_unchecked'}</span>
+                        <p className={`text-xs flex items-center gap-1 font-medium ${passwordRules.length ? 'text-green-600' : 'text-zinc-400'}`}>
+                          {passwordRules.length ? <CircleCheck size={14} strokeWidth={2.5} /> : <Circle size={14} strokeWidth={2.5} />}
                           8자 이상
                         </p>
-                        <p className={`text-xs flex items-center gap-1.5 font-medium ${passwordRules.hasLetterAndNumber ? 'text-green-600' : 'text-zinc-400'}`}>
-                          <span className="material-symbols-outlined text-[15px]">{passwordRules.hasLetterAndNumber ? 'check_circle' : 'radio_button_unchecked'}</span>
+                        <p className={`text-xs flex items-center gap-1 font-medium ${passwordRules.hasLetterAndNumber ? 'text-green-600' : 'text-zinc-400'}`}>
+                          {passwordRules.hasLetterAndNumber ? <CircleCheck size={14} strokeWidth={2.5} /> : <Circle size={14} strokeWidth={2.5} />}
                           영문, 숫자 포함
                         </p>
-                        <p className={`text-xs flex items-center gap-1.5 font-medium ${passwordRules.hasSpecial ? 'text-green-600' : 'text-zinc-400'}`}>
-                          <span className="material-symbols-outlined text-[15px]">{passwordRules.hasSpecial ? 'check_circle' : 'radio_button_unchecked'}</span>
+                        <p className={`text-xs flex items-center gap-1 font-medium ${passwordRules.hasSpecial ? 'text-green-600' : 'text-zinc-400'}`}>
+                          {passwordRules.hasSpecial ? <CircleCheck size={14} strokeWidth={2.5} /> : <Circle size={14} strokeWidth={2.5} />}
                           특수문자 포함
                         </p>
                       </div>
@@ -535,8 +536,8 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                         placeholder="비밀번호를 한 번 더 입력해주세요"
                       />
                       {formData.confirmPassword && (
-                        <p className={`mt-2 text-xs flex items-center gap-1.5 font-medium ${isPasswordMatch ? 'text-green-600' : 'text-red-500'}`}>
-                          <span className="material-symbols-outlined text-[15px]">{isPasswordMatch ? 'check_circle' : 'error'}</span>
+                        <p className={`mt-2 text-xs flex items-center gap-1 font-medium ${isPasswordMatch ? 'text-green-600' : 'text-red-500'}`}>
+                          {isPasswordMatch ? <Check size={14} strokeWidth={2.5} /> : <CircleAlert size={14} strokeWidth={2.5} />}
                           {isPasswordMatch ? '비밀번호가 일치합니다' : '비밀번호가 일치하지 않습니다'}
                         </p>
                       )}
@@ -576,14 +577,14 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                         className={inputClass(nicknameCheckStatus === 'duplicate' || !!errors.nickname, nicknameCheckStatus === 'available')}
                         placeholder="어떻게 불러드릴까요?"
                       />
-                      {nicknameCheckStatus === 'available' && <p className="mt-1.5 text-xs text-green-600 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">check_circle</span>사용 가능한 닉네임입니다</p>}
-                      {nicknameCheckStatus === 'duplicate' && <p className="mt-1.5 text-xs text-red-500 flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">error</span>이미 사용 중인 닉네임입니다</p>}
+                      {nicknameCheckStatus === 'available' && <p className="mt-1.5 text-xs text-green-600 flex items-center gap-0.5"><Check size={14} strokeWidth={2.5} />사용 가능한 닉네임입니다</p>}
+                      {nicknameCheckStatus === 'duplicate' && <p className="mt-1.5 text-xs text-red-500 flex items-center gap-0.5"><CircleAlert size={14} strokeWidth={2.5} />이미 사용 중인 닉네임입니다</p>}
                       {errors.nickname && <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.nickname}</p>}
                     </div>
 
                     <div>
                       <label className="block font-pretendard text-xs font-bold text-zinc-500 mb-1.5 uppercase tracking-wider">생년월일 <span className="text-red-500">*</span></label>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 w-full">
                         <input
                           type="text"
                           inputMode="numeric"
@@ -591,9 +592,9 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                           maxLength={4}
                           value={birthYear}
                           onChange={(e) => handleBirthInput('year', e.target.value)}
-                          className="w-24 rounded-xl border border-rose-200/60 bg-white/50 px-4 py-3 text-center focus:bg-white focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/10 transition-all text-sm font-semibold"
+                          className="flex-[2] min-w-0 rounded-xl border border-rose-200/60 bg-white/50 px-4 py-3 text-center focus:bg-white focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/10 transition-all text-sm font-semibold"
                         />
-                        <span className="text-sm font-semibold text-zinc-500 font-pretendard">년</span>
+                        <span className="shrink-0 text-sm font-semibold text-zinc-500 font-pretendard">년</span>
                         <input
                           ref={birthMonthRef}
                           type="text"
@@ -602,9 +603,9 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                           maxLength={2}
                           value={birthMonth}
                           onChange={(e) => handleBirthInput('month', e.target.value)}
-                          className="w-16 rounded-xl border border-rose-200/60 bg-white/50 px-4 py-3 text-center focus:bg-white focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/10 transition-all text-sm font-semibold"
+                          className="flex-1 min-w-0 rounded-xl border border-rose-200/60 bg-white/50 px-4 py-3 text-center focus:bg-white focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/10 transition-all text-sm font-semibold"
                         />
-                        <span className="text-sm font-semibold text-zinc-500 font-pretendard">월</span>
+                        <span className="shrink-0 text-sm font-semibold text-zinc-500 font-pretendard">월</span>
                         <input
                           ref={birthDayRef}
                           type="text"
@@ -613,9 +614,9 @@ export function SignupPage({ onComplete, onBack, onLogin }: SignupPageProps) {
                           maxLength={2}
                           value={birthDay}
                           onChange={(e) => handleBirthInput('day', e.target.value)}
-                          className="w-16 rounded-xl border border-rose-200/60 bg-white/50 px-4 py-3 text-center focus:bg-white focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/10 transition-all text-sm font-semibold"
+                          className="flex-1 min-w-0 rounded-xl border border-rose-200/60 bg-white/50 px-4 py-3 text-center focus:bg-white focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/10 transition-all text-sm font-semibold"
                         />
-                        <span className="text-sm font-semibold text-zinc-500 font-pretendard">일</span>
+                        <span className="shrink-0 text-sm font-semibold text-zinc-500 font-pretendard">일</span>
                       </div>
                       {errors.dateOfBirth && <p className="mt-1.5 text-xs text-red-500 font-medium">{errors.dateOfBirth}</p>}
                     </div>
