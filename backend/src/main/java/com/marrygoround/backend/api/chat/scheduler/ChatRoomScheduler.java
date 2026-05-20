@@ -34,7 +34,7 @@ public class ChatRoomScheduler {
      * 상호 투표한 사용자 간 채팅방을 생성한다.
      * 처리 완료된 세션은 chatRoomsCreated = true 로 표시되어 재처리되지 않는다.
      */
-    @Scheduled(fixedDelay = 60_000)
+    @Scheduled(fixedDelay = 10_000)
     public void createChatRoomsForEndedSessions() {
         LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
 
