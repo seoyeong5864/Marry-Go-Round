@@ -188,17 +188,23 @@ async def handle_matching_message(
             )
             embed_map: dict[UUID, list[float]] = {}
             embed_uids, embed_inputs = _build_embedding_inputs(uids, detail_map)
-            if embed_inputs:
-                vectors = await embed_client.embed(embed_inputs)
-                if len(vectors) == len(embed_uids):
-                    embed_map = {uid: vec for uid, vec in zip(embed_uids, vectors, strict=False)}
-                else:
-                    logger.warning(
-                        "embedding size mismatch expected=%d got=%d; disable embed for this round",
-                        len(embed_uids),
-                        len(vectors),
-                    )
+            if settings.ollama_enable_embeddings and embed_inputs:
+                try:
+                    vectors = await embed_client.embed(embed_inputs)
+                    if len(vectors) == len(embed_uids):
+                        embed_map = {uid: vec for uid, vec in zip(embed_uids, vectors, strict=False) if vec}
+                    else:
+                        logger.warning(
+                            "embedding size mismatch expected=%d got=%d; disable embed for this round",
+                            len(embed_uids),
+                            len(vectors),
+                        )
+                        embed_map = {}
+                except Exception as e:
+                    logger.warning("embedding disabled due to error err=%s", e)
                     embed_map = {}
+            elif not settings.ollama_enable_embeddings and embed_inputs:
+                logger.info("embedding disabled by config; skip embed for this round")
 
             groups_tuples, leftovers = build_groups_greedy(males, females, tag_map, embed=embed_map or None)
             unmatched = unmatched + leftovers
