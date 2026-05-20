@@ -58,12 +58,12 @@ class TagResponse(BaseModel):
     user_id: UUID = Field(..., examples=[_TAG_EXAMPLE_USER])
     tags: list[str] = Field(
         ...,
-        description="상위 카테고리(12종, 매칭용). 하위 태그에서 자동 매핑.",
+        description="상위 카테고리(매칭용). 알려진 디테일 태그에만 자동 매핑되며, 없으면 빈 배열.",
         examples=[["감성카페", "반려동물"]],
     )
     tags_detail: list[str] = Field(
         default_factory=list,
-        description="하위 태그(36종 화이트리스트). 최대 2개.",
+        description="VLM이 생성한 디테일 태그(자유 형식, 최대 3개). 표시·분석용.",
         examples=[["로스터리카페", "강아지"]],
     )
     elapsed_ms: int = Field(..., examples=[12345])
