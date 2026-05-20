@@ -85,7 +85,7 @@ export function UserProfileModal({
           <>
             <div className="h-64 bg-zinc-200 relative overflow-hidden">
               {repImage ? (
-                <img src={repImage} alt="프로필" className="w-full h-full object-cover object-top" />
+                <img src={repImage} alt="프로필" className="w-full h-full object-cover object-center" />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-zinc-400">
                   <span className="material-symbols-outlined text-[64px]">person</span>
