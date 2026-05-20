@@ -76,17 +76,62 @@ class OllamaClient:
         return await self.generate_json(prompt, temperature=temperature, num_predict=128)
 
     async def embed(self, inputs: list[str]) -> list[list[float]]:
-        """Ollama /api/embed 호출. 입력 순서대로 embedding 벡터 목록을 반환."""
-        url = f"{self._base_url}/api/embed"
-        payload: dict[str, Any] = {"model": self._model, "input": inputs}
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
-            r = await client.post(url, json=payload)
-            r.raise_for_status()
-            data = r.json()
-        if isinstance(data, dict):
-            # 단일 입력이면 embedding, 다중이면 embeddings
+        """Ollama 임베딩 호출. 입력 순서대로 embedding 벡터 목록을 반환.
+
+        Ollama 버전에 따라 임베딩 API가 `/api/embed` 또는 `/api/embeddings`로 다를 수 있다.
+        - 1차: `/api/embed`에 batch 요청 (input=list[str])
+        - 폴백: `/api/embeddings`로 단건 반복 (prompt=str)
+        """
+
+        async def _parse_vectors(data: Any) -> list[list[float]]:
+            if not isinstance(data, dict):
+                return []
             if isinstance(data.get("embeddings"), list):
                 return [e for e in data["embeddings"] if isinstance(e, list)]
             if isinstance(data.get("embedding"), list):
                 return [data["embedding"]]
-        return []
+            return []
+
+        if not inputs:
+            return []
+
+        # 과도한 배치로 타임아웃이 나는 것을 방지하기 위해 chunk 처리
+        chunk_size = 16
+        out: list[list[float]] = []
+
+        async with httpx.AsyncClient(timeout=self._timeout) as client:
+            for i in range(0, len(inputs), chunk_size):
+                chunk = inputs[i : i + chunk_size]
+
+                # 1) /api/embed (batch)
+                try:
+                    url = f"{self._base_url}/api/embed"
+                    payload: dict[str, Any] = {"model": self._model, "input": chunk}
+                    r = await client.post(url, json=payload)
+                    if r.status_code == 400:
+                        raise httpx.HTTPStatusError(
+                            f"/api/embed rejected payload: {r.text}",
+                            request=r.request,
+                            response=r,
+                        )
+                    r.raise_for_status()
+                    vectors = await _parse_vectors(r.json())
+                    if vectors:
+                        out.extend(vectors)
+                        continue
+                except httpx.HTTPError as e:
+                    logger.warning("Ollama /api/embed failed; fallback to /api/embeddings err=%s", e)
+
+                # 2) /api/embeddings (single)
+                url2 = f"{self._base_url}/api/embeddings"
+                for text in chunk:
+                    payload2: dict[str, Any] = {"model": self._model, "prompt": text}
+                    r2 = await client.post(url2, json=payload2)
+                    r2.raise_for_status()
+                    vectors2 = await _parse_vectors(r2.json())
+                    if vectors2:
+                        out.extend(vectors2[:1])
+                    else:
+                        out.append([])
+
+        return out
