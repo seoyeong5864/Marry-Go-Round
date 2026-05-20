@@ -255,12 +255,8 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
   if (!selectedUser) {
     return (
       <section className="hidden md:flex flex-col w-2/3 bg-surface-container-lowest h-full relative items-center justify-center text-center p-8">
-        <div className="w-20 h-20 rounded-full bg-surface-variant flex items-center justify-center mb-4">
-          <span className="material-symbols-outlined text-4xl text-zinc-400">forum</span>
-        </div>
-        <h3 className="text-on-surface font-headline-md mb-2">대화를 시작할 상대를 선택해주세요</h3>
-        <p className="text-on-surface-variant font-body-md text-sm">
-          왼쪽 목록에서 매칭된 상대를 선택하세요
+        <p className="font-pretendard text-sm text-zinc-400">
+          매칭된 상대를 선택하면 대화가 시작됩니다
         </p>
       </section>
     );
@@ -311,6 +307,13 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
           ) : (
           <>
             <div className="flex-grow" />
+            {messages.length === 0 && (
+              <div className="flex justify-center pb-4">
+                <p className="font-pretendard text-sm text-zinc-400">
+                  상대와 첫 대화를 시작해보세요
+                </p>
+              </div>
+            )}
             {isLoadingMore && (
               <div className="flex justify-center py-2">
                 <span className="text-xs text-zinc-400">이전 메시지를 불러오는 중...</span>
