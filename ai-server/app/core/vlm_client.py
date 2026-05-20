@@ -74,3 +74,19 @@ class OllamaClient:
     async def generate_text_json(self, prompt: str, *, temperature: float = 0.1) -> dict[str, Any]:
         """텍스트만 (2단 상위 매핑용)."""
         return await self.generate_json(prompt, temperature=temperature, num_predict=128)
+
+    async def embed(self, inputs: list[str]) -> list[list[float]]:
+        """Ollama /api/embed 호출. 입력 순서대로 embedding 벡터 목록을 반환."""
+        url = f"{self._base_url}/api/embed"
+        payload: dict[str, Any] = {"model": self._model, "input": inputs}
+        async with httpx.AsyncClient(timeout=self._timeout) as client:
+            r = await client.post(url, json=payload)
+            r.raise_for_status()
+            data = r.json()
+        if isinstance(data, dict):
+            # 단일 입력이면 embedding, 다중이면 embeddings
+            if isinstance(data.get("embeddings"), list):
+                return [e for e in data["embeddings"] if isinstance(e, list)]
+            if isinstance(data.get("embedding"), list):
+                return [data["embedding"]]
+        return []

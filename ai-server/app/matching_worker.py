@@ -28,7 +28,8 @@ from app.repositories.matching_idempotency_repo import (
     fetch_completed_payload,
     insert_completed_payload,
 )
-from app.repositories.user_image_tags_read_repo import fetch_completed_tag_sets
+from app.core.vlm_client import OllamaClient
+from app.repositories.user_image_tags_read_repo import fetch_completed_tag_payloads
 from app.schemas.matching_events import (
     EVENT_MATCHING_ROUND_COMPLETED,
     EVENT_MATCHING_ROUND_FAILED,
@@ -38,6 +39,29 @@ from app.services.matching_service import build_groups_greedy
 
 logger = logging.getLogger(__name__)
 _KST = ZoneInfo("Asia/Seoul")
+_EMBED_PREFIX = "passage: "
+
+
+def _detail_text(detail: list[str]) -> str | None:
+    cleaned = [d.strip() for d in detail if isinstance(d, str) and d.strip()]
+    if not cleaned:
+        return None
+    return _EMBED_PREFIX + " ".join(cleaned)
+
+
+def _build_embedding_inputs(
+    uids: list[UUID],
+    detail_map: dict[UUID, list[str]],
+) -> tuple[list[UUID], list[str]]:
+    ids: list[UUID] = []
+    inputs: list[str] = []
+    for uid in uids:
+        text = _detail_text(detail_map.get(uid, []))
+        if not text:
+            continue
+        ids.append(uid)
+        inputs.append(text)
+    return ids, inputs
 
 
 def _configure_logging() -> None:
@@ -152,10 +176,31 @@ async def handle_matching_message(
                 )
                 return
 
-            tag_map = await fetch_completed_tag_sets(conn, uids)
+            tag_map, detail_map = await fetch_completed_tag_payloads(conn, uids)
 
             males, females, unmatched = _partition_eligible(req, tag_map)
-            groups_tuples, leftovers = build_groups_greedy(males, females, tag_map)
+            # 의미 유사도(임베딩). detail이 비어있으면 해당 사용자는 0으로 처리된다.
+            settings = get_settings()
+            embed_client = OllamaClient(
+                base_url=settings.ollama_base_url,
+                model=settings.ollama_embed_model,
+                timeout_sec=settings.ollama_timeout_sec,
+            )
+            embed_map: dict[UUID, list[float]] = {}
+            embed_uids, embed_inputs = _build_embedding_inputs(uids, detail_map)
+            if embed_inputs:
+                vectors = await embed_client.embed(embed_inputs)
+                if len(vectors) == len(embed_uids):
+                    embed_map = {uid: vec for uid, vec in zip(embed_uids, vectors, strict=False)}
+                else:
+                    logger.warning(
+                        "embedding size mismatch expected=%d got=%d; disable embed for this round",
+                        len(embed_uids),
+                        len(vectors),
+                    )
+                    embed_map = {}
+
+            groups_tuples, leftovers = build_groups_greedy(males, females, tag_map, embed=embed_map or None)
             unmatched = unmatched + leftovers
 
             groups_payload = []
