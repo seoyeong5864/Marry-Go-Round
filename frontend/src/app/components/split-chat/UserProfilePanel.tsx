@@ -53,7 +53,7 @@ function ImageCarousel({ images, fallback, name }: { images: PartnerProfileImage
       <img
         src={list[index].imageUrl}
         alt={`${name} 사진 ${index + 1}`}
-        className="w-full h-full object-cover object-top"
+        className="w-full h-full object-cover object-center"
       />
       {list.length > 1 && (
         <>
