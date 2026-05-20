@@ -10,6 +10,8 @@ class Settings(BaseSettings):
 
     ollama_base_url: str = "http://ollama:11434"
     ollama_model: str = "gemma4:e2b"
+    # 매칭 의미 유사도(임베딩) 모델. Ollama embedding 모델을 사용한다.
+    ollama_embed_model: str = "qllama/multilingual-e5-small"
     ollama_timeout_sec: int = 120
     image_download_timeout_sec: int = 10
     image_max_edge_px: int = 896
