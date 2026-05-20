@@ -72,7 +72,7 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
     };
 
     loadMessages();
-  }, [selectedUser]);
+  }, [selectedUser?.roomId]);
 
   // 채팅방 입장 시 구독, 퇴장/변경 시 구독 해제
   useEffect(() => {
@@ -300,11 +300,7 @@ export function ChatWindow({ selectedUser, stompClient, isConnected, onExit }: C
 
         {/* Chat Messages Area */}
         <div ref={messagesContainerRef} className="flex-grow overflow-y-auto p-6 bg-zinc-100 flex flex-col gap-3 z-10">
-          {isLoadingMessages ? (
-            <div className="flex h-full items-center justify-center text-sm text-zinc-500">
-              메시지를 불러오는 중입니다...
-            </div>
-          ) : (
+          {isLoadingMessages ? null : (
           <>
             <div className="flex-grow" />
             {messages.length === 0 && (
