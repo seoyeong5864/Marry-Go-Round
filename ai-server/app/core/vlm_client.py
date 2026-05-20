@@ -1,4 +1,4 @@
-# Ollama VLM HTTP 클라이언트 (JSON mode 강제)
+# Ollama VLM/LLM HTTP 클라이언트 (JSON mode)
 from __future__ import annotations
 
 import json
@@ -20,16 +20,28 @@ class OllamaClient:
         self._model = model
         self._timeout = httpx.Timeout(timeout_sec)
 
-    async def generate_tags(self, image_base64: str, prompt: str) -> dict[str, Any]:
-        """이미지 한 장 + 프롬프트로 Ollama 호출. JSON으로 파싱한 dict를 반환."""
-        payload = {
+    async def generate_json(
+        self,
+        prompt: str,
+        *,
+        image_base64: str | None = None,
+        temperature: float = 0.25,
+        num_predict: int | None = None,
+    ) -> dict[str, Any]:
+        options: dict[str, Any] = {"temperature": temperature}
+        if num_predict is not None:
+            options["num_predict"] = num_predict
+
+        payload: dict[str, Any] = {
             "model": self._model,
             "prompt": prompt,
-            "images": [image_base64],
             "format": "json",
             "stream": False,
-            "options": {"temperature": 0.1},
+            "options": options,
         }
+        if image_base64:
+            payload["images"] = [image_base64]
+
         url = f"{self._base_url}/api/generate"
 
         try:
@@ -54,3 +66,11 @@ class OllamaClient:
         except json.JSONDecodeError:
             logger.warning("Ollama response is not valid JSON: %r", response_text)
             return {}
+
+    async def generate_tags(self, image_base64: str, prompt: str) -> dict[str, Any]:
+        """이미지 + 프롬프트 (1단 디테일 추출용)."""
+        return await self.generate_json(prompt, image_base64=image_base64, temperature=0.3)
+
+    async def generate_text_json(self, prompt: str, *, temperature: float = 0.1) -> dict[str, Any]:
+        """텍스트만 (2단 상위 매핑용)."""
+        return await self.generate_json(prompt, temperature=temperature, num_predict=128)
