@@ -1,0 +1,24 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: false
+  sql:
+    init:
+      mode: never
+
+logging:
+  level:
+    root: info
+
+cookie:
+  secure: true
+
+email:
+  dev-mode: false
+
+# OpenVidu REST (세션·토큰 발급). 브라우저 접속 주소는 OpenVidu 컨테이너 DOMAIN_OR_PUBLIC_IP.
+openvidu:
+  url: ${OPENVIDU_URL:http://openvidu:443}
+  secret: ${OPENVIDU_SECRET}

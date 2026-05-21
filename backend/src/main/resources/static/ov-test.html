@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>OpenVidu 테스트</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      max-width: 1180px;
+      margin: 32px auto;
+      padding: 0 20px 40px;
+      color: #222;
+    }
+    h1, h2 { margin: 0 0 12px; }
+    .section {
+      background: #f6f7f9;
+      border: 1px solid #e2e5ea;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      max-width: 420px;
+      padding: 8px 10px;
+      border: 1px solid #cfd6df;
+      border-radius: 8px;
+      box-sizing: border-box;
+    }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .btn-primary { background: #1f6feb; color: #fff; }
+    .btn-success { background: #1a7f37; color: #fff; }
+    .btn-danger { background: #cf222e; color: #fff; }
+    .status {
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 10px;
+    }
+    .hint {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #666;
+    }
+    .participants {
+      display: grid;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .participant {
+      display: grid;
+      grid-template-columns: 40px 1fr 90px 90px;
+      gap: 10px;
+      align-items: center;
+      background: #fff;
+      border: 1px solid #e4e7eb;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .meta {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 8px 12px;
+      font-size: 14px;
+      background: #fff;
+      border: 1px solid #e4e7eb;
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .meta-label { color: #666; }
+    .meta-value { font-weight: 700; word-break: break-all; }
+    .videos {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .video-card {
+      background: #fff;
+      border: 1px solid #e4e7eb;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .video-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .video-slot {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+    }
+    .video-slot video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 14px;
+      text-align: center;
+      padding: 16px;
+      background: rgba(0, 0, 0, 0.65);
+      z-index: 2;
+    }
+    @media (max-width: 900px) {
+      .videos {
+        grid-template-columns: 1fr;
+      }
+      .participant {
+        grid-template-columns: 32px 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>OpenVidu 테스트</h1>
+  <p class="hint">
+    `POST /api/test/session/setup`으로 테스트 세션을 만들고,
+    `GET /api/sessions/{sessionId}/rounds/current`를 polling 하면서
+    라운드가 바뀌면 `GET /api/sessions/{sessionId}/entry-token`으로 자동 재입장합니다.
+  </p>
+
+  <div class="section">
+    <h2>1. 테스트 세션 생성</h2>
+    <div class="row">
+      <div>
+        <label for="setup-round-min">라운드 시간(분)</label>
+        <input id="setup-round-min" type="number" min="1" value="1">
+      </div>
+      <div>
+        <label for="setup-total-rounds">총 라운드 수</label>
+        <input id="setup-total-rounds" type="number" min="1" max="4" value="4">
+      </div>
+      <div>
+        <button class="btn-primary" id="setup-button" onclick="runSetup()">세션 만들기</button>
+      </div>
+    </div>
+    <div class="hint">
+      먼저 소개팅 참여 API로 8명의 신청 데이터를 만든 뒤 이 버튼을 눌러야 합니다.
+    </div>
+    <div id="setup-status" class="status"></div>
+    <div id="setup-result" style="display:none; margin-top:14px;">
+      <div class="meta" style="margin-bottom:14px;">
+        <div class="meta-label">Session ID</div>
+        <div class="meta-value" id="setup-session-id"></div>
+        <div class="meta-label">설정</div>
+        <div class="meta-value" id="setup-config"></div>
+        <div class="meta-label">시작 시각</div>
+        <div class="meta-value" id="setup-scheduled-at"></div>
+      </div>
+      <div id="setup-participants" class="participants"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>2. 참가자 입장</h2>
+    <div class="row">
+      <div>
+        <label for="session-id">Session ID</label>
+        <input id="session-id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+      </div>
+      <div>
+        <label for="jwt-token">JWT Access Token</label>
+        <input id="jwt-token" placeholder="setup 응답의 accessToken">
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn-success" id="join-button" onclick="joinSession()" disabled>입장</button>
+      <button class="btn-danger" id="leave-button" onclick="leaveSession()" disabled>퇴장</button>
+    </div>
+    <div id="join-status" class="status">OpenVidu 라이브러리 로딩 중입니다.</div>
+  </div>
+
+  <div class="section">
+    <h2>3. 현재 상태</h2>
+    <div class="meta">
+      <div class="meta-label">라운드 상태</div>
+      <div class="meta-value" id="meta-round-status">-</div>
+      <div class="meta-label">현재 라운드</div>
+      <div class="meta-value" id="meta-round-number">-</div>
+      <div class="meta-label">방 타입</div>
+      <div class="meta-value" id="meta-room-type">-</div>
+      <div class="meta-label">상대 userId</div>
+      <div class="meta-value" id="meta-partner-id">-</div>
+      <div class="meta-label">남은 시간</div>
+      <div class="meta-value" id="meta-remain">-</div>
+      <div class="meta-label">OpenVidu 세션</div>
+      <div class="meta-value" id="meta-openvidu-session">-</div>
+    </div>
+  </div>
+
+  <div class="videos">
+    <div class="video-card">
+      <div class="video-title">내 화면</div>
+      <div id="local-video-container" class="video-slot">
+        <div id="local-placeholder" class="placeholder">입장 후 카메라를 연결합니다.</div>
+      </div>
+    </div>
+    <div class="video-card">
+      <div class="video-title">상대 화면</div>
+      <div id="remote-video-container" class="video-slot">
+        <div id="remote-placeholder" class="placeholder">상대방 연결 대기 중입니다.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let ovSession = null;
+    let publisher = null;
+    let subscriber = null;
+    let localPreviewStream = null;
+    let pollTimer = null;
+    let isSyncing = false;
+    let currentJwtToken = null;
+    let currentSessionId = null;
+    let currentRoomKey = null;
+
+    const joinButton = document.getElementById('join-button');
+    const leaveButton = document.getElementById('leave-button');
+    const joinStatus = document.getElementById('join-status');
+    const localContainer = document.getElementById('local-video-container');
+    const remoteContainer = document.getElementById('remote-video-container');
+    const localPlaceholder = document.getElementById('local-placeholder');
+    const remotePlaceholder = document.getElementById('remote-placeholder');
+
+    function setJoinStatus(message, color = '#444') {
+      joinStatus.textContent = message;
+      joinStatus.style.color = color;
+    }
+
+    function showPlaceholder(element, message) {
+      element.textContent = message;
+      element.style.display = 'flex';
+    }
+
+    function hidePlaceholder(element) {
+      element.style.display = 'none';
+    }
+
+    function clearVideos(container) {
+      container.querySelectorAll('video').forEach((video) => video.remove());
+    }
+
+    async function startLocalPreviewOnly() {
+      try {
+        showPlaceholder(remotePlaceholder, '대기방입니다. 내 화면/음성만 로컬 미리보기로 유지합니다.');
+        localPreviewStream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: true
+        });
+
+        const previewVideo = document.createElement('video');
+        previewVideo.autoplay = true;
+        previewVideo.playsInline = true;
+        previewVideo.muted = true;
+        previewVideo.srcObject = localPreviewStream;
+        localContainer.appendChild(previewVideo);
+        hidePlaceholder(localPlaceholder);
+      } catch (error) {
+        console.error('local preview init failed', error);
+        showPlaceholder(localPlaceholder, '카메라/마이크 미리보기를 시작하지 못했습니다.');
+        setJoinStatus(`로컬 미리보기 시작 실패: ${error?.message || error}`, '#cf222e');
+        throw error;
+      }
+    }
+
+    function resetVideoUi() {
+      clearVideos(localContainer);
+      clearVideos(remoteContainer);
+      showPlaceholder(localPlaceholder, '입장 후 카메라를 연결합니다.');
+      showPlaceholder(remotePlaceholder, '상대방 연결 대기 중입니다.');
+      document.getElementById('meta-openvidu-session').textContent = '-';
+    }
+
+    function updateMeta(state) {
+      document.getElementById('meta-round-status').textContent = state.roundStatus ?? '-';
+      document.getElementById('meta-round-number').textContent = state.currentRound ?? '-';
+      document.getElementById('meta-room-type').textContent = state.roomType ?? '-';
+      document.getElementById('meta-partner-id').textContent = state.opponentUserId ?? '-';
+      document.getElementById('meta-remain').textContent = `${state.remainSeconds ?? 0}s`;
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (currentJwtToken) {
+        headers.Authorization = `Bearer ${currentJwtToken}`;
+      }
+
+      const response = await fetch(url, { ...options, headers });
+      const payload = await response.json();
+
+      if (!response.ok) {
+        throw new Error(payload?.message || JSON.stringify(payload));
+      }
+
+      return payload.data;
+    }
+
+    async function runSetup() {
+      const roundDurationMin = document.getElementById('setup-round-min').value;
+      const totalRounds = document.getElementById('setup-total-rounds').value;
+      const statusEl = document.getElementById('setup-status');
+      const resultEl = document.getElementById('setup-result');
+      const button = document.getElementById('setup-button');
+
+      button.disabled = true;
+      resultEl.style.display = 'none';
+      statusEl.style.color = '#444';
+      statusEl.textContent = '테스트 세션을 생성 중입니다.';
+
+      try {
+        const data = await apiFetch(
+          `/api/test/session/setup?roundDurationMin=${roundDurationMin}&totalRounds=${totalRounds}`,
+          { method: 'POST' }
+        );
+
+        statusEl.style.color = '#1a7f37';
+        statusEl.textContent = '테스트 세션 생성 완료';
+        document.getElementById('setup-session-id').textContent = data.sessionId;
+        document.getElementById('setup-config').textContent = `${data.roundDurationMin}분 x ${data.totalRounds}라운드`;
+        document.getElementById('setup-scheduled-at').textContent = data.scheduledAt;
+
+        const participantsEl = document.getElementById('setup-participants');
+        participantsEl.innerHTML = data.participants.map((participant, index) => `
+          <div class="participant">
+            <div>${index + 1}</div>
+            <div>${participant.email}</div>
+            <div>${participant.gender}</div>
+            <button class="btn-primary" onclick="fillParticipant('${data.sessionId}', '${participant.accessToken}')">사용</button>
+          </div>
+        `).join('');
+
+        document.getElementById('session-id').value = data.sessionId;
+        resultEl.style.display = 'block';
+      } catch (error) {
+        statusEl.style.color = '#cf222e';
+        statusEl.textContent = `생성 실패: ${error.message}`;
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function fillParticipant(sessionId, accessToken) {
+      document.getElementById('session-id').value = sessionId;
+      document.getElementById('jwt-token').value = accessToken;
+    }
+
+    async function joinSession() {
+      currentSessionId = document.getElementById('session-id').value.trim();
+      currentJwtToken = document.getElementById('jwt-token').value.trim();
+
+      if (!window.OpenVidu) {
+        setJoinStatus('OpenVidu 라이브러리를 불러오지 못했습니다.', '#cf222e');
+        return;
+      }
+
+      if (!currentSessionId || !currentJwtToken) {
+        setJoinStatus('Session ID와 JWT 토큰을 입력해야 합니다.', '#cf222e');
+        return;
+      }
+
+      joinButton.disabled = true;
+      leaveButton.disabled = false;
+      setJoinStatus('세션 상태를 확인 중입니다.');
+
+      startPolling();
+      await syncState();
+    }
+
+    async function leaveSession() {
+      stopPolling();
+      await disconnectFromRoom();
+      currentJwtToken = null;
+      currentSessionId = null;
+      currentRoomKey = null;
+      setJoinStatus('퇴장했습니다.');
+      joinButton.disabled = !window.OpenVidu;
+      leaveButton.disabled = true;
+      resetVideoUi();
+      updateMeta({
+        roundStatus: '-',
+        currentRound: '-',
+        roomType: '-',
+        opponentUserId: '-',
+        remainSeconds: 0
+      });
+    }
+
+    function startPolling() {
+      stopPolling();
+      pollTimer = setInterval(() => {
+        syncState().catch((error) => {
+          setJoinStatus(`상태 조회 실패: ${error.message}`, '#cf222e');
+        });
+      }, 1000);
+    }
+
+    function stopPolling() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    async function syncState() {
+      if (isSyncing || !currentSessionId || !currentJwtToken) {
+        return;
+      }
+
+      isSyncing = true;
+      try {
+        const state = await apiFetch(`/api/sessions/${currentSessionId}/rounds/current`);
+        updateMeta(state);
+
+        if (state.roundStatus === 'END') {
+          setJoinStatus('모든 라운드가 종료되었습니다.', '#cf222e');
+          stopPolling();
+          await disconnectFromRoom();
+          return;
+        }
+
+        if (!state.entryAllowed || state.roomType === 'NONE') {
+          setJoinStatus(`현재 상태: ${state.roundStatus}`);
+          return;
+        }
+
+        const nextRoomKey = `${state.roomType}:${state.currentRound}:${state.opponentUserId || ''}`;
+        if (nextRoomKey !== currentRoomKey) {
+          await reconnectToActiveRoom(nextRoomKey);
+        } else {
+          setJoinStatus(`연결 유지 중: ${state.roomType} / round ${state.currentRound}`);
+        }
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    async function reconnectToActiveRoom(nextRoomKey) {
+      setJoinStatus('방 이동 중입니다.');
+      const entry = await apiFetch(`/api/sessions/${currentSessionId}/entry-token`);
+
+      await disconnectFromRoom();
+      await connectToRoom(entry);
+
+      currentRoomKey = nextRoomKey;
+      document.getElementById('meta-openvidu-session').textContent = entry.openViduSessionId;
+      setJoinStatus(`연결 완료: ${entry.roomType} / round ${entry.roundNumber}`, '#1a7f37');
+    }
+
+    async function connectToRoom(entry) {
+
+      clearVideos(localContainer);
+      clearVideos(remoteContainer);
+      showPlaceholder(localPlaceholder, '카메라 연결 중입니다.');
+
+      if (entry.roomType === 'WAITING') {
+        await startLocalPreviewOnly();
+        return;
+        showPlaceholder(remotePlaceholder, '대기방입니다. 상대 화면은 아직 없습니다.');
+      } else {
+        showPlaceholder(remotePlaceholder, '상대방 연결 대기 중입니다.');
+      }
+
+      const OV = new window.OpenVidu();
+      const nextSession = OV.initSession();
+      ovSession = nextSession;
+
+      nextSession.on('streamCreated', async (event) => {
+        if (subscriber && subscriber.stream.streamId === event.stream.streamId) {
+          return;
+        }
+
+        clearVideos(remoteContainer);
+        subscriber = await nextSession.subscribeAsync(event.stream, remoteContainer, {
+          insertMode: 'APPEND',
+          subscribeToAudio: true,
+          subscribeToVideo: true
+        });
+        hidePlaceholder(remotePlaceholder);
+      });
+
+      nextSession.on('streamDestroyed', (event) => {
+        if (subscriber && subscriber.stream.streamId === event.stream.streamId) {
+          subscriber = null;
+          clearVideos(remoteContainer);
+          showPlaceholder(remotePlaceholder, '상대방 연결 대기 중입니다.');
+        }
+      });
+
+      nextSession.on('sessionDisconnected', () => {
+        subscriber = null;
+      });
+
+      nextSession.on('exception', (event) => {
+        console.error('OpenVidu session exception', event);
+        setJoinStatus(`OpenVidu 오류: ${event?.name || 'unknown'}`, '#cf222e');
+      });
+
+      await nextSession.connect(entry.openViduToken);
+
+      try {
+        publisher = await OV.initPublisherAsync(localContainer, {
+          audioSource: undefined,
+          videoSource: undefined,
+          publishAudio: true,
+          publishVideo: true,
+          resolution: '640x480',
+          frameRate: 30,
+          insertMode: 'APPEND',
+          mirror: true
+        });
+
+        publisher.on('videoElementCreated', () => {
+          hidePlaceholder(localPlaceholder);
+        });
+
+        publisher.on('streamPlaying', () => {
+          hidePlaceholder(localPlaceholder);
+        });
+
+        await nextSession.publish(publisher);
+        hidePlaceholder(localPlaceholder);
+      } catch (error) {
+        console.error('publisher init failed', error);
+        showPlaceholder(localPlaceholder, '카메라를 시작하지 못했습니다.');
+        setJoinStatus(`카메라 시작 실패: ${error?.message || error}`, '#cf222e');
+        throw error;
+      }
+    }
+
+    async function disconnectFromRoom() {
+      try {
+        if (ovSession && subscriber) {
+          await ovSession.unsubscribe(subscriber);
+        }
+      } catch (error) {
+        console.warn('unsubscribe failed', error);
+      }
+
+      try {
+        if (ovSession) {
+          ovSession.disconnect();
+        }
+      } catch (error) {
+        console.warn('disconnect failed', error);
+      }
+
+      try {
+        const mediaStream = publisher?.stream?.getMediaStream?.();
+        mediaStream?.getTracks?.().forEach((track) => track.stop());
+      } catch (error) {
+        console.warn('track stop failed', error);
+      }
+
+      try {
+        localPreviewStream?.getTracks?.().forEach((track) => track.stop());
+      } catch (error) {
+        console.warn('local preview stop failed', error);
+      }
+
+      ovSession = null;
+      publisher = null;
+      subscriber = null;
+      localPreviewStream = null;
+      resetVideoUi();
+    }
+
+    function onLibLoaded() {
+      document.getElementById('join-button').disabled = false;
+      setJoinStatus('OpenVidu 라이브러리 로드 완료');
+    }
+
+    function onLibError() {
+      setJoinStatus('OpenVidu 라이브러리를 불러오지 못했습니다.', '#cf222e');
+      document.getElementById('join-button').disabled = true;
+    }
+  </script>
+  <script src="/openvidu-browser-global.js" onload="onLibLoaded()" onerror="onLibError()"></script>
+</body>
+</html>

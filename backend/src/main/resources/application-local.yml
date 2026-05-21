@@ -1,0 +1,31 @@
+openvidu:
+  url: ${OPENVIDU_URL:https://localhost:4443}
+  secret: ${OPENVIDU_SECRET}
+
+spring:
+  config:
+    import: optional:classpath:application-local-secret.yml
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+    show-sql: true
+  sql:
+    init:
+      mode: never
+
+server:
+  address: 0.0.0.0
+
+logging:
+  level:
+    org.hibernate.SQL: debug
+    org.hibernate.orm.jdbc.bind: trace
+
+cookie:
+  secure: false
+
+email:
+  dev-mode: true
